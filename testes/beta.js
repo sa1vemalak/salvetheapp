@@ -39,7 +39,7 @@ async function servidor() {
   const db = fakeDb(dados);
   const chama = async (body, ip = '1.2.3.4', metodo = 'POST') => { let st = 200, js = null;
     const res = { status(c) { st = c; return this; }, json(j) { js = j; return this; } };
-    await beta.handler(db)({ method: metodo, headers: { 'x-forwarded-for': ip + ', 10.0.0.1' }, body }, res); return { st, js }; };
+    await beta.handler(db)({ method: metodo, headers: { 'x-forwarded-for': 'falso-' + Math.random() + ', ' + ip }, body }, res); return { st, js }; };
   const pedidos = () => Object.keys(dados).filter(k => k.startsWith('pedidosBeta/'));
 
   confere('GET é recusado', (await chama(null, '9.9.9.9', 'GET')).st === 405);
@@ -55,16 +55,25 @@ async function servidor() {
   confere('nome limpo, e-mail em minúsculas, status novo', p.nome === 'Zé Carlos' && p.email === 'ze@banda.com' && p.status === 'novo' && p.vezes === 1 && p.de === 'video', JSON.stringify(p));
   confere('guarda banda, papel, tamanho, como conheceu e mensagem', p.banda === 'Banda do Zé' && p.papel === 'lider' && p.tamanho === '5-8' && p.conheceu === 'video' && p.mensagem === 'Tocamos samba.');
   confere('não guarda o campo escondido, o tempo nem o "aceite"', !('site' in p) && !('t' in p) && !('aceite' in p));
-  await chama({ ...certo, email: 'ZE@banda.com', banda: 'Banda Nova' }, '5.5.5.6');
-  confere('a mesma pessoa pedindo de novo atualiza o mesmo pedido', pedidos().length === 1 && dados[k].vezes === 2 && dados[k].banda === 'Banda Nova');
+  await chama({ ...certo, email: 'ZE@banda.com', banda: 'Banda Nova', whatsapp: '11 90000-0000' }, '5.5.5.6');
+  confere('a mesma pessoa pedindo de novo cai no mesmo pedido, sem trocar as respostas da 1ª vez', pedidos().length === 1 && dados[k].vezes === 2 &&
+    dados[k].banda === 'Banda do Zé' && dados[k].whatsapp === '(11) 91234-5678' && dados[k].ultimaResposta.banda === 'Banda Nova', JSON.stringify(dados[k]));
   confere('papel e escolhas fora da lista viram vazio', (await chama({ ...certo, email: 'x@y.com', papel: 'hacker', tamanho: '1000', de: '<script>' }, '7.7.7.7')).st === 200 &&
     Object.values(dados).some(d => d.email === 'x@y.com' && d.papel === '' && d.tamanho === '' && d.de === ''));
   const antes = pedidos().length;
   confere('robô que preenche o campo escondido: parece ok, nada gravado', (await chama({ ...certo, email: 'robo@x.com', site: 'http://spam' }, '8.8.8.8')).js.ok && pedidos().length === antes);
   confere('preenchido rápido demais (robô): nada gravado', (await chama({ ...certo, email: 'robo2@x.com', t: 300 }, '8.8.8.8')).js.ok && pedidos().length === antes);
+  confere('sem o tempo da página (robô): nada gravado', (await chama({ ...certo, email: 'robo3@x.com', t: undefined }, '8.8.8.8')).js.ok && (await chama({ ...certo, email: 'robo4@x.com', t: 0 }, '8.8.8.8')).js.ok && pedidos().length === antes);
+  confere('o endereço real é o último do x-forwarded-for (o Google põe no fim)', beta.ipDe({ headers: { 'x-forwarded-for': '1.1.1.1, 2.2.2.2' } }) === '2.2.2.2' && beta.ipDe({ headers: {}, ip: '3.3.3.3' }) === '3.3.3.3');
   let ult; for (let i = 0; i < 7; i++) ult = await chama({ ...certo, email: `p${i}@x.com` }, '6.6.6.6');
-  confere('mais de 6 pedidos do mesmo endereço no dia: 429', ult.st === 429 && pedidos().length === antes + 6, ult.st);
-  confere('o endereço de internet não fica guardado, só um resumo (hash)', !JSON.stringify(dados).includes('6.6.6.6') && Object.keys(dados).some(k => k.startsWith('sistema/beta/ips/')));
+  confere('mais de 6 pedidos do mesmo endereço no dia: 429, mesmo trocando o começo do x-forwarded-for', ult.st === 429 && pedidos().length === antes + 6, ult.st);
+  const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  confere('o endereço de internet não fica guardado, só um HMAC com chave secreta', !JSON.stringify(dados).includes('6.6.6.6') && dados['sistemaBetaIps/' + hoje] &&
+    Object.keys(dados['sistemaBetaIps/' + hoje]).every(h => /^[a-f0-9]{20}$/.test(h)) && /^[a-f0-9]{48}$/.test(dados['sistema/beta'].chave));
+  const ontem = new Date(Date.now() - 3 * 3600e3 - 864e5).toISOString().slice(0, 10);
+  delete dados['sistemaBetaIps/' + hoje]; dados['sistemaBetaIps/' + ontem] = { abc: 3 };
+  await chama({ ...certo, email: 'novo-dia@x.com' }, '9.9.9.1');
+  confere('os dias anteriores são apagados', !dados['sistemaBetaIps/' + ontem] && dados['sistemaBetaIps/' + hoje]);
 
   console.log('Painel: aprovar, recusar, apagar');
   const chamaP = async (metodo, token, body) => { let st = 200, js = null;
@@ -80,13 +89,15 @@ async function servidor() {
   const cod = ap.js.codigo;
   confere('aprovar devolve um código de 8 letras', ap.st === 200 && /^[A-HJ-NP-Z2-9]{8}$/.test(cod), JSON.stringify(ap.js));
   confere('o código vale para 1 banda, ativo, com o nome na nota', dados['codigos/' + cod] && dados['codigos/' + cod].ativo === true && dados['codigos/' + cod].limite === 1 &&
-    dados['codigos/' + cod].usados === 0 && /Beta: Zé Carlos \(Banda Nova\)/.test(dados['codigos/' + cod].nota), JSON.stringify(dados['codigos/' + cod]));
+    dados['codigos/' + cod].usados === 0 && dados['codigos/' + cod].nota === 'Pedido de teste ' + id.slice(0, 8), JSON.stringify(dados['codigos/' + cod]));
+  confere('o código não guarda nome nem banda (apagar o pedido apaga os dados)', !/Zé|Banda/.test(JSON.stringify(dados['codigos/' + cod])));
   confere('o código tem só os campos que as regras aceitam', Object.keys(dados['codigos/' + cod]).every(x => ['ativo', 'limite', 'usados', 'nota', 'criadoEm', 'ultimaBanda'].includes(x)));
   confere('pedido aprovado com código e quem decidiu', dados[k].status === 'aprovado' && dados[k].codigo === cod && dados[k].decididoPor === 'dono');
   confere('aprovar de novo devolve o mesmo código (não cria outro)', (await chamaP('POST', 'tk-dono', { acao: 'beta', id, decisao: 'aprovar' })).js.codigo === cod &&
     Object.keys(dados).filter(x => x.startsWith('codigos/')).length === 1);
   await chama({ ...certo, banda: 'Tentou mudar' }, '4.4.4.4');
-  confere('pedir de novo depois de aprovado não muda a decisão', dados[k].status === 'aprovado' && dados[k].codigo === cod && dados[k].banda === 'Banda Nova');
+  confere('pedir de novo depois de aprovado não muda a decisão', dados[k].status === 'aprovado' && dados[k].codigo === cod && dados[k].banda === 'Banda do Zé');
+  confere('o painel mostra o que a pessoa escreveu da última vez', (await chamaP('GET', 'tk-dono')).js.beta.find(x => x.id === id).ultimaResposta.banda === 'Tentou mudar');
   dados['bands/b9'] = { name: 'Banda do Zé', owner: 'z1', createdAt: Date.now(), codigo: cod };
   rel = (await chamaP('GET', 'tk-dono')).js;
   confere('o painel mostra a banda criada com o código', rel.beta.find(x => x.id === id).bandaCriada === 'Banda do Zé');
@@ -114,8 +125,9 @@ async function telas() {
     resumo: { pessoas: 0, novas7: 0, novasNaoVistas: 0, ativosHoje: 0, ativos7: 0, ativos30: 0, bandas: 0, bandasNoLimite: 0, gastoMes: 0, mes: '2026-12', caio14: 0, sugestoesAbertas: 0, bugsNaFila: 0, prsParaJuntar: 0, betaNovos: 2 },
     config: { cadastroAberto: false, limiteReais: 20, dolar: 6 },
     beta: [
-      { id: 'a'.repeat(32), nome: 'Zé Carlos', email: 'ze@banda.com', whatsapp: '(11) 91234-5678', cidade: 'Santos', banda: 'Banda do Zé', papel: 'lider', instrumento: 'trompete', tamanho: '5-8', conheceu: 'video', mensagem: 'Tocamos samba e pagode, 3 sopros.', de: 'video', status: 'novo', criadoEm: Date.now() - 3600e3, vezes: 1 },
+      { id: 'a'.repeat(32), nome: 'Zé Carlos', ultimaResposta: null, email: 'ze@banda.com', whatsapp: '(11) 91234-5678', cidade: 'Santos', banda: 'Banda do Zé', papel: 'lider', instrumento: 'trompete', tamanho: '5-8', conheceu: 'video', mensagem: 'Tocamos samba e pagode, 3 sopros.', de: 'video', status: 'novo', criadoEm: Date.now() - 3600e3, vezes: 1 },
       { id: 'b'.repeat(32), nome: 'Bia Lima', email: 'bia@gmail.com', whatsapp: '', cidade: 'Recife', banda: 'Frevo Novo', papel: 'arranjador', instrumento: 'sax', tamanho: '9+', conheceu: 'instagram', mensagem: '', de: '', status: 'novo', criadoEm: Date.now() - 2 * 3600e3, vezes: 2, temConta: true },
+      { id: 'd'.repeat(32), nome: '=HYPERLINK("http://x","clique")', email: 'spam@x.com', status: 'recusado', criadoEm: Date.now() - 3 * 86400e3, vezes: 1 },
       { id: 'c'.repeat(32), nome: 'Teo', email: 'teo@x.com', whatsapp: '81 99999-0000', status: 'aprovado', codigo: 'K7QX2M9P', bandaCriada: 'Metais do Sul', criadoEm: Date.now() - 86400e3, vezes: 1 },
     ] };
   let recebido = null;
@@ -172,7 +184,7 @@ async function telas() {
 
   for (const [nome, opc] of [['iPad', { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2 }], ['celular', devices['iPhone 13']]]) {
     console.log(`Painel: Pedidos de teste (${nome})`);
-    const ctx = await b.newContext(opc); const p = await ctx.newPage(); p.on('pageerror', e => erros.push('admin ' + nome + ': ' + e.stack));
+    const ctx = await b.newContext({ ...opc, acceptDownloads: true }); const p = await ctx.newPage(); p.on('pageerror', e => erros.push('admin ' + nome + ': ' + e.stack));
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
     await p.goto(url + 'admin.html'); await p.waitForSelector('.nums');
     confere(`${nome}: resumo mostra os pedidos esperando`, /2\s*pedidos de teste esperando/.test(await p.textContent('.nums')));
@@ -191,15 +203,22 @@ async function telas() {
     const zeRow = `[data-id="${'a'.repeat(32)}"]`;
     confere(`${nome}: depois de aprovar mostra o código novo e o número cai`, /QW3E4R5T/.test(await p.textContent(zeRow)) && /Pedidos de teste\s*1/.test(await p.textContent('[data-k="beta"]')));
     const wa = await p.getAttribute(`${zeRow} a:has-text("Mandar no WhatsApp")`, 'href');
-    confere(`${nome}: WhatsApp com DDI 55 e a mensagem com o código`, /^https:\/\/wa\.me\/5511912345678\?text=/.test(wa) && decodeURIComponent(wa).includes('use o código QW3E4R5T') && decodeURIComponent(wa).includes('https://salvetheapp.web.app'), wa);
+    confere(`${nome}: WhatsApp com DDI 55 e a mensagem com o código`, /^https:\/\/wa\.me\/5511912345678\?text=/.test(wa) && decodeURIComponent(wa).includes('ponha o código QW3E4R5T') && decodeURIComponent(wa).includes('https://salvetheapp.web.app'), wa);
     const mail = await p.getAttribute(`${zeRow} a:has-text("Mandar por e-mail")`, 'href');
     confere(`${nome}: e-mail pronto para a pessoa`, /^mailto:ze%40banda\.com\?subject=/.test(mail) && decodeURIComponent(mail).includes('QW3E4R5T'), mail);
     if (nome === 'iPad') {
       await p.click(`${zeRow} button:has-text("Copiar mensagem")`); await p.waitForTimeout(100);
       const txt = await p.evaluate(() => navigator.clipboard.readText()).catch(() => '');
-      confere('copiar a mensagem: oi, passo a passo e o código', /^Oi, Zé! Seu acesso ao teste do salvetheapp foi aprovado\./.test(txt) && /3\. Toque em "Criar banda" e use o código QW3E4R5T/.test(txt), txt);
+      confere('copiar a mensagem: oi, passo a passo e o código', /^Oi, Zé! Seu acesso ao teste do salvetheapp foi aprovado\./.test(txt) && /3\. Escreva o nome da banda, ponha o código QW3E4R5T em "Código de acesso" e toque em "Criar banda"/.test(txt) && /"Link para músico" e "Link para editor"/.test(txt), txt);
     }
     if (FOTOS) await p.screenshot({ path: path.join(FOTOS, `${nome}-5-aprovado.png`), fullPage: true });
+    if (nome === 'iPad') {
+      await p.click('[data-k="relatorios"]');
+      const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-rel="beta"]')]);
+      const csv = fs.readFileSync(await dl.path(), 'utf8');
+      confere('planilha dos pedidos: texto com = não vira fórmula', /'=HYPERLINK/.test(csv) && /Zé Carlos/.test(csv), csv.slice(0, 300));
+      await p.click('[data-k="beta"]');
+    }
     await p.click(`[data-id="${'b'.repeat(32)}"] [data-decisao="recusar"]`); await p.waitForTimeout(150);
     confere(`${nome}: recusar tira da lista de esperando`, /Nenhum pedido esperando/.test(await p.textContent('main')) && !/\d/.test(await p.textContent('[data-k="beta"]')));
     await ctx.close();

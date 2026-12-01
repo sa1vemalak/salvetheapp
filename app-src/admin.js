@@ -160,8 +160,8 @@ const LINK_BETA = 'https://salvetheapp.web.app/beta';
 const PAPEL = { lider: 'dono ou líder da banda', musico: 'músico', arranjador: 'arranjador ou copista', professor: 'professor ou maestro', outro: 'outro' };
 const CONHECEU = { video: 'pelo vídeo', instagram: 'pelo Instagram', amigo: 'por um amigo', banda: 'pela banda', outro: 'outro jeito' };
 const conviteBeta = p => `Oi, ${(p.nome || '').split(' ')[0] || 'tudo bem'}! Seu acesso ao teste do salvetheapp foi aprovado.\n\n` +
-  `1. Abra https://salvetheapp.web.app\n2. Crie a sua conta (Google ou e-mail)\n3. Toque em "Criar banda" e use o código ${p.codigo}\n\n` +
-  `Depois é só chamar a sua banda pelo botão "Link para músico/editor". Qualquer dúvida, responda esta mensagem.`;
+  `1. Abra https://salvetheapp.web.app\n2. Crie a sua conta (Google ou e-mail)\n3. Escreva o nome da banda, ponha o código ${p.codigo} em "Código de acesso" e toque em "Criar banda"\n\n` +
+  `Depois chame a sua banda pelos botões "Link para músico" e "Link para editor", no menu da banda. Qualquer dúvida, responda esta mensagem.`;
 function enviar(p) {
   const d = el('div', 'row');
   const cp = el('button', 'btn primary', 'Copiar mensagem'); cp.type = 'button';
@@ -179,6 +179,8 @@ function linhaBeta(p) {
     CONHECEU[p.conheceu] && 'conheceu ' + CONHECEU[p.conheceu], p.de && 'veio de: ' + p.de, p.vezes > 1 && `pediu ${p.vezes} vezes`, p.temConta && 'já tem conta no app'];
   row.append(el('p', 'muted small', info.filter(Boolean).join(' · ')));
   if (p.mensagem) row.append(el('p', 'texto small', p.mensagem));
+  if (p.ultimaResposta) { const u = p.ultimaResposta;
+    row.append(el('p', 'muted small', 'Última vez escreveu: ' + [u.nome, u.whatsapp && 'WhatsApp ' + u.whatsapp, u.banda && 'banda ' + u.banda, u.mensagem].filter(Boolean).join(' · '))); }
   const acoes = el('div', 'row end');
   const faz = (rot, decisao, cls, depois) => { const b = el('button', 'btn ' + (cls || ''), rot); b.type = 'button'; b.dataset.decisao = decisao;
     b.onclick = async () => {
@@ -372,7 +374,8 @@ async function acesso(main) {
 
 /* ---------- Relatórios (planilhas) ---------- */
 function csv(nome, cols, linhas) {
-  const q = v => { const s = v == null ? '' : String(v); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  // a text that starts with = + - @ would become a formula in Excel/Sheets (the beta requests come from anyone)
+  const q = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const txt = '﻿' + [cols.map(c => q(c[0])).join(';'), ...linhas.map(l => cols.map(c => q(c[1](l))).join(';'))].join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
   a.download = `salvetheapp-${nome}-${new Date().toISOString().slice(0, 10)}.csv`; document.body.append(a); a.click(); a.remove();

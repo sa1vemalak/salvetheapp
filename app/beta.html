@@ -12,6 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
 /* Noite: o mesmo preto e branco do app */
@@ -64,7 +65,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .chips label { font-weight: 500; font-size: 14.5px; border: 1px solid var(--line2); border-radius: 999px; padding: 8px 14px; cursor: pointer; background: var(--chrome);
-  display: inline-flex; align-items: center; min-height: 40px; transition: background-color .2s, color .2s, box-shadow .3s; }
+  display: inline-flex; align-items: center; min-height: 44px; transition: background-color .2s, color .2s, box-shadow .3s; }
 .chips input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .chips input:checked + span { color: var(--bg); }
 .chips label:has(input:checked) { background: var(--fg); border-color: var(--fg); color: var(--bg); box-shadow: 0 0 20px rgba(255,255,255,.14); }
@@ -92,6 +93,7 @@ button.enviar[disabled] { opacity: .6; cursor: progress; }
   background: var(--fg); color: var(--bg); font: 600 16px var(--f-body); text-decoration: none; box-shadow: 0 0 26px rgba(255,255,255,.16); } }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.ja a { display: inline-block; padding: 12px 4px; }
 .ja { margin: 16px 0 0; font-size: 14px; color: var(--muted); text-align: center; }
 footer { margin-top: 48px; color: var(--muted); font-size: 13px; text-align: center; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -202,9 +204,10 @@ footer { margin-top: 48px; color: var(--muted); font-size: 13px; text-align: cen
     var d = document.createElement('div'); d.className = 'pronto'; d.setAttribute('role', 'status');
     d.innerHTML = '<div class="ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
       '<h2></h2><p>A gente vai olhar o seu pedido. Quando for aprovado, você recebe um código por e-mail ou WhatsApp.</p>' +
-      '<ol class="passos"><li>Abra salvetheapp.web.app</li><li>Crie a sua conta</li><li>Toque em "Criar banda" e use o código</li></ol>';
+      '<ol class="passos"><li>Abra salvetheapp.web.app</li><li>Crie a sua conta</li><li>Escreva o nome da banda, ponha o código em "Código de acesso" e toque em "Criar banda"</li></ol>';
     d.querySelector('h2').textContent = 'Pedido recebido' + (nome ? ', ' + nome.split(' ')[0] : '') + '!';
-    caixa.append(d); caixa.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    caixa.append(d); var calmo = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    caixa.scrollIntoView({ behavior: calmo ? 'auto' : 'smooth', block: 'start' });
   }
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();

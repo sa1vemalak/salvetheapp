@@ -7,7 +7,10 @@
                         status: 'novo' | 'aprovado' | 'recusado', criadoEm, atualizadoEm, vezes, codigo?, decididoEm?, decididoPor? }
    O id vem do e-mail (sha256), então a mesma pessoa pedindo de novo atualiza o mesmo pedido em vez de repetir.
    Proteção contra robôs: campo escondido (site), tempo mínimo para preencher e até 6 pedidos por dia por endereço de
-   internet (guardado só como hash, em sistema/beta/ips/{dia-hash}). */
+   internet. O endereço nunca é guardado: só um HMAC com a chave secreta de sistema/beta (feita aqui na primeira vez),
+   num documento por dia (sistemaBetaIps/{dia} = { hash: n }); os dias anteriores são apagados.
+   A mesma pessoa pedindo de novo não troca as respostas da primeira vez (alguém com o e-mail dela poderia trocar):
+   a resposta nova fica em ultimaResposta. */
 'use strict';
 const crypto = require('crypto');
 
@@ -39,26 +42,45 @@ function confere(b) {
   } };
 }
 
-const robo = b => !!(b && (limpa(b.site, 200) || (Number(b.t) > 0 && Number(b.t) < 2500)));
+// a robot: filled the hidden field, or sent the form too fast (or without the time the page measures)
+const robo = b => !b || !!limpa(b.site, 200) || !(Number(b.t) >= 2500);
+
+// the secret key of the IP hash (made the first time; no rule lets the app read sistema/beta)
+let CHAVE = null;
+async function chave(db) {
+  if (CHAVE) return CHAVE;
+  const ref = db.collection('sistema').doc('beta'), d = await ref.get();
+  if (d.exists && (d.data() || {}).chave) return (CHAVE = d.data().chave);
+  const k = crypto.randomBytes(24).toString('hex');
+  await ref.set({ chave: k, criadaEm: Date.now() }, { merge: true });
+  return (CHAVE = k);
+}
+// counts one request from this internet address today; false when it already sent POR_DIA
+async function contaIp(db, ip) {
+  const h = crypto.createHmac('sha256', await chave(db)).update(String(ip || '?')).digest('hex').slice(0, 20);
+  const col = db.collection('sistemaBetaIps'), dia = diaBR(), ref = col.doc(dia), d = await ref.get();
+  if (!d.exists) for (let i = 1; i <= 3; i++) await col.doc(diaBR(Date.now() - i * 864e5)).delete().catch(() => {});   // the days before go away
+  const n = d.exists ? Number((d.data() || {})[h]) || 0 : 0;
+  if (n >= POR_DIA) return false;
+  await ref.set({ [h]: n + 1 }, { merge: true });
+  return true;
+}
+// the real address: Google adds it at the END of x-forwarded-for (the start is whatever the caller sent)
+const ipDe = req => { const xs = String(req.headers['x-forwarded-for'] || '').split(',').map(x => x.trim()).filter(Boolean); return xs[xs.length - 1] || req.ip || ''; };
 
 // saves (or updates) the request. Returns { code, erro } or { ok }
 async function guarda(db, b, ip) {
   if (robo(b)) return { ok: true };   // a robot: looks fine to it, nothing is saved
   const c = confere(b);
   if (c.erro) return { code: 400, erro: c.erro };
-  const lim = db.collection('sistema').doc('beta').collection('ips').doc(diaBR() + '-' + sha('ip:' + (ip || '?')).slice(0, 24));
-  const l = await lim.get();
-  const n = l.exists ? Number((l.data() || {}).n) || 0 : 0;
-  if (n >= POR_DIA) return { code: 429, erro: 'Muitos pedidos daqui hoje. Tente amanhã.' };
-  await lim.set({ n: n + 1, em: Date.now() }, { merge: true });
+  if (!(await contaIp(db, ip))) return { code: 429, erro: 'Muitos pedidos desta internet hoje. Tente amanhã.' };
 
   const ref = db.collection('pedidosBeta').doc(sha('email:' + c.pedido.email).slice(0, 32));
   const antes = await ref.get(), agora = Date.now();
   if (antes.exists) {
     const a = antes.data() || {};
     // already decided: keep the decision; only an open request gets the new answers
-    const upd = a.status === 'novo' ? { ...c.pedido, atualizadoEm: agora } : { atualizadoEm: agora };
-    await ref.set({ ...upd, vezes: (Number(a.vezes) || 1) + 1 }, { merge: true });
+    await ref.set({ ultimaResposta: { ...c.pedido, em: agora }, atualizadoEm: agora, vezes: (Number(a.vezes) || 1) + 1 }, { merge: true });
   } else {
     await ref.set({ ...c.pedido, status: 'novo', criadoEm: agora, atualizadoEm: agora, vezes: 1 });
   }
@@ -69,8 +91,7 @@ function handler(db) {
   return async (req, res) => {
     if (req.method !== 'POST') return res.status(405).json({ erro: 'use POST' });
     try {
-      const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
-      const r = await guarda(db, req.body, ip);
+      const r = await guarda(db, req.body, ipDe(req));
       return res.status(r.code || 200).json(r.erro ? { erro: r.erro } : { ok: true });
     } catch (e) { console.error('pedidoBeta:', e); return res.status(500).json({ erro: 'Não consegui guardar agora. Tente de novo em alguns minutos.' }); }
   };
@@ -87,7 +108,8 @@ async function lista(db) {
     return { id: d.id, nome: x.nome || '', email: x.email || '', whatsapp: x.whatsapp || '', cidade: x.cidade || '', banda: x.banda || '',
       papel: x.papel || '', instrumento: x.instrumento || '', tamanho: x.tamanho || '', conheceu: x.conheceu || '', mensagem: x.mensagem || '', de: x.de || '',
       status: x.status || 'novo', criadoEm: Number(x.criadoEm) || 0, atualizadoEm: Number(x.atualizadoEm) || 0, vezes: Number(x.vezes) || 1,
-      codigo: x.codigo || '', decididoEm: Number(x.decididoEm) || 0 }; })
+      codigo: x.codigo || '', decididoEm: Number(x.decididoEm) || 0,
+      ultimaResposta: x.ultimaResposta ? { nome: x.ultimaResposta.nome || '', whatsapp: x.ultimaResposta.whatsapp || '', banda: x.ultimaResposta.banda || '', mensagem: x.ultimaResposta.mensagem || '' } : null }; })
     .sort((a, b) => b.criadoEm - a.criadoEm).slice(0, 500);
 }
 
@@ -102,7 +124,7 @@ async function decide(db, uid, b) {
     if (p.status === 'aprovado' && p.codigo) return { ok: true, codigo: p.codigo };
     let c = novoCodigo();
     for (let i = 0; i < 5 && (await db.collection('codigos').doc(c).get()).exists; i++) c = novoCodigo();
-    const nota = `Beta: ${p.nome || p.email}${p.banda ? ' (' + p.banda + ')' : ''}`.slice(0, 200);
+    const nota = 'Pedido de teste ' + id.slice(0, 8);   // no name here: deleting the request deletes the person's data
     await db.collection('codigos').doc(c).set({ ativo: true, limite: 1, usados: 0, nota, criadoEm: agora });
     await ref.set({ status: 'aprovado', codigo: c, decididoEm: agora, decididoPor: uid }, { merge: true });
     return { ok: true, codigo: c };
@@ -116,4 +138,4 @@ async function decide(db, uid, b) {
   return { code: 400, erro: 'decisão desconhecida' };
 }
 
-module.exports = { handler, guarda, confere, lista, decide, PAPEIS, TAMANHOS, CONHECEU };
+module.exports = { handler, ipDe, guarda, confere, lista, decide, PAPEIS, TAMANHOS, CONHECEU };
