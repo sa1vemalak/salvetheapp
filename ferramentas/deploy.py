@@ -169,7 +169,9 @@ cfg = {'headers': [
     {'glob': '**/*.@(html|js|json|webmanifest)', 'headers': {'Cache-Control': 'no-cache'}},
     {'regex': '^/$', 'headers': {'Cache-Control': 'no-cache'}},
     {'glob': '/scores/**', 'headers': {'Cache-Control': 'no-cache'}}],
-    'cleanUrls': False}
+    'cleanUrls': False,
+    # salvetheapp.web.app/beta = a página pública de pedido de acesso ao teste
+    'rewrites': [{'glob': '/beta', 'path': '/beta.html'}]}
 
 for site in SITES:
     # o manifesto do modo local lista o app novo + os dados das bandas que estão no ar

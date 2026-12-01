@@ -1,6 +1,7 @@
 /* salvetheapp · Painel de admin (admin.html): só o dono do app. Tudo o que ele acompanha num lugar só: novos
    cadastros, quem usa e com que frequência, bandas e o custo dos robôs (limite por banda), sugestões e problemas
-   com o parecer do júri e a correção automática, quem entra na Equipe do Salve, códigos de acesso e cadastro aberto, e relatórios em planilha.
+   com o parecer do júri e a correção automática, os pedidos de acesso ao teste (página pública beta.html: aprovar cria um
+   código de acesso e a mensagem pronta para WhatsApp ou e-mail), quem entra na Equipe do Salve, códigos de acesso e cadastro aberto, e relatórios em planilha.
    O relatório vem da função `painel` (server/functions/painel.js), que confere no servidor se a conta está em
    admins/{uid}; os códigos, o cadastro aberto e o andamento das sugestões usam as regras do Firestore (só admin).
    Build: npx esbuild admin.js --bundle --minify --format=iife --target=es2019 --outfile=../app/admin.js */
@@ -95,6 +96,7 @@ function resumo(main) {
     numero(r.ativosHoje, 'usaram hoje', `${r.ativos7} na semana · ${r.ativos30} no mês`, 'pessoas'),
     numero(real(r.gastoMes), 'robôs em ' + nomeMes(r.mes), r.bandasNoLimite ? `${r.bandasNoLimite} banda${r.bandasNoLimite > 1 ? 's' : ''} no limite` : `limite ${real(R.config.limiteReais)} por banda`, 'bandas'),
     numero(r.sugestoesAbertas, 'sugestões abertas', r.bugsNaFila || r.prsParaJuntar ? `${r.bugsNaFila} na fila da correção · ${r.prsParaJuntar} PR para juntar` : 'nada na fila da correção', 'sugestoes'),
+    numero(r.betaNovos || 0, (r.betaNovos || 0) === 1 ? 'pedido de teste esperando' : 'pedidos de teste esperando', 'pela página salvetheapp.web.app/beta', 'beta'),
     numero(r.pessoas, 'pessoas com conta', `${r.bandas} bandas`, 'pessoas'),
     numero(r.caio14, 'perguntas ao Caio', 'nos últimos 14 dias'));
   main.append(nums);
@@ -151,6 +153,70 @@ function cadastros(main) {
     { t: 'Bandas', v: p => p.bandas.map(b => b.nome).join(', ') || '–' }],
     R.pessoas.map(p => ({ ...p, __cls: p.novo ? 'novo' : '' }))));
   main.append(todos);
+}
+
+/* ---------- Pedidos de teste (beta.html) ---------- */
+const LINK_BETA = 'https://salvetheapp.web.app/beta';
+const PAPEL = { lider: 'dono ou líder da banda', musico: 'músico', arranjador: 'arranjador ou copista', professor: 'professor ou maestro', outro: 'outro' };
+const CONHECEU = { video: 'pelo vídeo', instagram: 'pelo Instagram', amigo: 'por um amigo', banda: 'pela banda', outro: 'outro jeito' };
+const conviteBeta = p => `Oi, ${(p.nome || '').split(' ')[0] || 'tudo bem'}! Seu acesso ao teste do salvetheapp foi aprovado.\n\n` +
+  `1. Abra https://salvetheapp.web.app\n2. Crie a sua conta (Google ou e-mail)\n3. Escreva o nome da banda, ponha o código ${p.codigo} em "Código de acesso" e toque em "Criar banda"\n\n` +
+  `Depois chame a sua banda pelos botões "Link para músico" e "Link para editor", no menu da banda. Qualquer dúvida, responda esta mensagem.`;
+function enviar(p) {
+  const d = el('div', 'row');
+  const cp = el('button', 'btn primary', 'Copiar mensagem'); cp.type = 'button';
+  cp.onclick = async () => { try { await navigator.clipboard.writeText(conviteBeta(p)); toast('Mensagem copiada.'); } catch { prompt('Copie e mande:', conviteBeta(p)); } };
+  d.append(cp);
+  const n = String(p.whatsapp || '').replace(/\D/g, '');
+  if (n) { const w = el('a', 'btn', 'Mandar no WhatsApp'); w.href = `https://wa.me/${n.length <= 11 ? '55' + n : n}?text=${encodeURIComponent(conviteBeta(p))}`; w.target = '_blank'; w.rel = 'noopener'; d.append(w); }
+  const m = el('a', 'btn', 'Mandar por e-mail'); m.href = `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent('Seu acesso ao salvetheapp')}&body=${encodeURIComponent(conviteBeta(p))}`; d.append(m);
+  return d;
+}
+function linhaBeta(p) {
+  const row = el('article', 'cad beta' + (p.status === 'novo' ? ' novo' : '')); row.dataset.id = p.id;
+  const a = el('div', 'row between'); a.append(pessoaTxt(p), el('span', 'muted small', quando(p.criadoEm))); row.append(a);
+  const info = [p.whatsapp && 'WhatsApp ' + p.whatsapp, p.cidade, p.banda && 'banda ' + p.banda, PAPEL[p.papel], p.instrumento, p.tamanho && p.tamanho + ' pessoas na banda',
+    CONHECEU[p.conheceu] && 'conheceu ' + CONHECEU[p.conheceu], p.de && 'veio de: ' + p.de, p.vezes > 1 && `pediu ${p.vezes} vezes`, p.temConta && 'já tem conta no app'];
+  row.append(el('p', 'muted small', info.filter(Boolean).join(' · ')));
+  if (p.mensagem) row.append(el('p', 'texto small', p.mensagem));
+  if (p.ultimaResposta) { const u = p.ultimaResposta;
+    row.append(el('p', 'muted small', 'Última vez escreveu: ' + [u.nome, u.whatsapp && 'WhatsApp ' + u.whatsapp, u.banda && 'banda ' + u.banda, u.mensagem].filter(Boolean).join(' · '))); }
+  const acoes = el('div', 'row end');
+  const faz = (rot, decisao, cls, depois) => { const b = el('button', 'btn ' + (cls || ''), rot); b.type = 'button'; b.dataset.decisao = decisao;
+    b.onclick = async () => {
+      if (decisao === 'apagar' && !confirm(`Apagar o pedido de ${p.nome || p.email}? Os dados somem do app.`)) return;
+      b.disabled = true;
+      try { const r = await chamar('POST', { acao: 'beta', id: p.id, decisao });
+        if (decisao === 'apagar') R.beta = R.beta.filter(x => x.id !== p.id);
+        else { p.status = { aprovar: 'aprovado', recusar: 'recusado', reabrir: 'novo' }[decisao]; p.codigo = decisao === 'aprovar' ? (r && r.codigo) || p.codigo : ''; }
+        R.resumo.betaNovos = R.beta.filter(x => x.status === 'novo').length; marcaAba(); abrir('beta'); toast(depois);
+      } catch (e) { b.disabled = false; toast(e.message || 'Não consegui agora.'); } };
+    return b; };
+  if (p.status === 'novo') acoes.append(faz('Recusar', 'recusar', 'ghost', 'Pedido recusado.'), faz('Aprovar', 'aprovar', 'primary', 'Aprovado! Agora mande a mensagem.'));
+  else if (p.status === 'aprovado') {
+    const st = el('p', 'small', `Aprovado · código `); st.append(el('b', 'mono', p.codigo || '–'));
+    if (p.bandaCriada) st.append(document.createTextNode(` · já criou a banda ${p.bandaCriada}`)); else st.append(document.createTextNode(' · ainda não criou a banda'));
+    row.append(st, enviar(p));
+    acoes.append(faz('Voltar para esperando', 'reabrir', 'ghost', 'Voltou para esperando; o código foi desligado.'));
+  } else acoes.append(faz('Apagar', 'apagar', 'ghost', 'Pedido apagado.'), faz('Voltar para esperando', 'reabrir', '', 'Voltou para esperando.'));
+  row.append(acoes);
+  return row;
+}
+function betaAba(main) {
+  const lista = R.beta || [];
+  const novos = lista.filter(p => p.status === 'novo'), ok = lista.filter(p => p.status === 'aprovado'), nao = lista.filter(p => p.status === 'recusado');
+  const topo = card('Pedidos para testar o app', 'Quem pediu pela página pública. Aprovar cria um código de acesso para 1 banda e a mensagem pronta para mandar. Só você vê estes dados.');
+  const lk = el('div', 'row'); lk.append(el('span', 'mono', LINK_BETA));
+  const cl = el('button', 'btn', 'Copiar link da página'); cl.type = 'button';
+  cl.onclick = async () => { try { await navigator.clipboard.writeText(LINK_BETA); toast('Link copiado.'); } catch { prompt('Copie:', LINK_BETA); } };
+  const ab = el('a', 'btn ghost', 'Abrir a página'); ab.href = 'beta.html'; ab.target = '_blank'; ab.rel = 'noopener';
+  lk.append(cl, ab); topo.append(lk); main.append(topo);
+  const sec = (titulo, l, vazio, fechado) => { const c = el(fechado ? 'details' : 'section', 'card grupo');
+    c.append(el(fechado ? 'summary' : 'h2', '', `${titulo} (${l.length})`));
+    if (!l.length) c.append(el('p', 'muted', vazio)); l.forEach(p => c.append(linhaBeta(p))); main.append(c); };
+  sec('Esperando você', novos, 'Nenhum pedido esperando.');
+  sec('Aprovados', ok, 'Ninguém aprovado ainda.', !ok.length);
+  if (nao.length) sec('Recusados', nao, '', true);
 }
 
 /* ---------- Pessoas (frequência) ---------- */
@@ -308,7 +374,8 @@ async function acesso(main) {
 
 /* ---------- Relatórios (planilhas) ---------- */
 function csv(nome, cols, linhas) {
-  const q = v => { const s = v == null ? '' : String(v); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  // a text that starts with = + - @ would become a formula in Excel/Sheets (the beta requests come from anyone)
+  const q = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const txt = '﻿' + [cols.map(c => q(c[0])).join(';'), ...linhas.map(l => cols.map(c => q(c[1](l))).join(';'))].join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
   a.download = `salvetheapp-${nome}-${new Date().toISOString().slice(0, 10)}.csv`; document.body.append(a); a.click(); a.remove();
@@ -326,6 +393,10 @@ const RELATORIOS = [
   ['sugestoes', 'Sugestões e correções', 'As últimas 60 sugestões: tipo, texto, quem mandou, parecer do júri, andamento e PR da correção.', () => csv('sugestoes', [
     ['Data', s => quando(s.criadoEm)], ['Tipo', s => s.tipo], ['Texto', s => s.texto], ['Quem', s => s.nome], ['Banda', s => s.bandaNome], ['Situação', s => s.status],
     ['Júri', s => s.juri && s.juri.estado === 'pronto' ? (s.juri.vale ? 'vale' : 'não vale') + (s.juri.bug ? ' (problema)' : '') : (s.juri ? s.juri.estado : '')], ['Correção', s => s.correcao ? s.correcao.estado : ''], ['PR', s => s.correcao ? s.correcao.pr : '']], R.sugestoes)],
+  ['beta', 'Pedidos de teste', 'Quem pediu para testar: contato, banda, como conheceu, situação e código.', () => csv('pedidos-de-teste', [
+    ['Data', p => quando(p.criadoEm)], ['Nome', p => p.nome], ['E-mail', p => p.email], ['WhatsApp', p => p.whatsapp], ['Cidade', p => p.cidade], ['Banda', p => p.banda],
+    ['É', p => PAPEL[p.papel] || ''], ['Instrumento', p => p.instrumento], ['Pessoas na banda', p => p.tamanho], ['Conheceu', p => CONHECEU[p.conheceu] || ''], ['Veio de', p => p.de],
+    ['Mensagem', p => p.mensagem], ['Situação', p => p.status], ['Código', p => p.codigo], ['Banda criada', p => p.bandaCriada || '']], R.beta || [])],
   ['uso', 'Uso por dia', 'Nos últimos 14 dias: quantas pessoas abriram o app e quantas perguntas o Caio respondeu.', () => csv('uso-por-dia', [
     ['Dia', x => x.dia], ['Pessoas que abriram', x => x.pessoas], ['Perguntas ao Caio', x => (R.caio.find(c => c.dia === x.dia) || {}).perguntas || 0]], R.aberturas)],
 ];
@@ -338,12 +409,13 @@ function relatorios(main) {
 }
 
 /* ---------- page ---------- */
-const TABS = [['resumo', 'Resumo', resumo], ['cadastros', 'Cadastros', cadastros], ['pessoas', 'Pessoas', pessoas], ['equipe', 'Equipe do Salve', equipeCard], ['bandas', 'Bandas e custo', bandas],
+const TABS = [['resumo', 'Resumo', resumo], ['cadastros', 'Cadastros', cadastros], ['beta', 'Pedidos de teste', betaAba], ['pessoas', 'Pessoas', pessoas], ['equipe', 'Equipe do Salve', equipeCard], ['bandas', 'Bandas e custo', bandas],
   ['sugestoes', 'Sugestões', sugestoes], ['acesso', 'Acesso', acesso], ['relatorios', 'Relatórios', relatorios]];
 function marcaAba() {
-  const b = document.querySelector('[data-k="cadastros"]'); if (!b) return;
-  const n = R.resumo.novasNaoVistas; b.replaceChildren(document.createTextNode('Cadastros'));
-  if (n) b.append(el('span', 'ponto', n > 9 ? '9+' : String(n)));
+  [['cadastros', 'Cadastros', R.resumo.novasNaoVistas], ['beta', 'Pedidos de teste', R.resumo.betaNovos]].forEach(([k, t, n]) => {
+    const b = document.querySelector(`[data-k="${k}"]`); if (!b) return;
+    b.replaceChildren(document.createTextNode(t)); if (n) b.append(el('span', 'ponto', n > 9 ? '9+' : String(n)));
+  });
 }
 function abrir(key) {
   const t = TABS.find(x => x[0] === key) || TABS[0];

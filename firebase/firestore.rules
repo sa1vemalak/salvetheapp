@@ -189,6 +189,9 @@ service cloud.firestore {
     // who signed up (new accounts and who joined which band): written by the server only (functions cadastro and
     // entrouNaBanda); ONLY the app owner (admins/{uid}) reads it. Band owners, musicians and team partners never do.
     match /cadastros/{uid} { allow read: if isAdmin(); allow write: if false; }
+    // beta requests from the public page beta.html: written by the server only (function pedidoBeta, which checks
+    // them); ONLY the app owner reads them, and decides in the admin panel (function painel).
+    match /pedidosBeta/{id} { allow read: if isAdmin(); allow write: if false; }
     // the key the daily fixing routine uses to read confirmed bugs (created by the server; the owner copies it)
     match /sistema/rotina { allow read: if isAdmin(); }
     // the writing rules the AI arranger follows (one doc, every edit keeps the text before it in /versoes)
