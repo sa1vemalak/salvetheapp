@@ -17,6 +17,9 @@
 - `node testes/admin.js`: o ícone pequeno do painel de admin na tela inicial só para o dono (com o número de cadastros novos), o
   ícone "Equipe do Salve" só para quem o dono marcou, e a página admin.html: resumo, cadastros novos, pessoas e frequência,
   quem entra na Equipe do Salve (marcar/desmarcar), bandas e custo, sugestões, códigos e planilhas. `FOTOS=pasta` salva os prints.
+- `node testes/beta.js` (depois de `cd server/functions && npm ci`): a página pública de pedido de acesso ao teste
+  (salvetheapp.web.app/beta) no celular e no iPad, a função `pedidoBeta` (confere os dados, barra robôs, não repete a mesma
+  pessoa) e a aba "Pedidos de teste" do painel de admin (aprovar cria um código de 1 banda e a mensagem pronta). `FOTOS=pasta` salva os prints.
 - `node testes/painel.js` (depois de `cd server/functions && npm ci`): a função `painel` só responde ao admin (401/403 para os outros)
   e junta cadastros, frequência, custo por banda e sugestões; as ações mexem só no "visto", no limite e em quem entra na Equipe do Salve (equipe/{uid}).
 - `node testes/juri.js`: o júri das sugestões (três avaliadores, a maioria decide, bug confirmado vai para a correção

@@ -114,7 +114,7 @@ const foto = (p, n, full) => FOTOS ? p.screenshot({ path: path.join(FOTOS, n), f
   let ctx = await b.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, acceptDownloads: true }); let p = await ctx.newPage(); p.on('pageerror', e => erros.push('admin: ' + e.stack));
   await p.goto(url + 'admin.html'); await p.waitForSelector('.nums');
   const abas = await p.$$eval('[role=tab]', l => l.map(x => x.textContent));
-  confere('oito abas', abas.length === 8 && abas[0] === 'Resumo' && abas[3] === 'Equipe do Salve' && /Relatórios/.test(abas[7]), abas.join(' | '));
+  confere('nove abas (com Pedidos de teste)', abas.length === 9 && abas[0] === 'Resumo' && abas[2] === 'Pedidos de teste' && abas[4] === 'Equipe do Salve' && /Relatórios/.test(abas[8]), abas.join(' | '));
   confere('a aba Cadastros mostra o número de novos', /Cadastros\s*2/.test(abas[1]), abas[1]);
   confere('resumo: cadastros novos, uso, custo, sugestões', /2\s*cadastros novos/.test(await p.textContent('.nums')) && /R\$ 46,80/.test(await p.textContent('.nums')));
   confere('gráficos de uso e do Caio', (await p.$$('.barras')).length === 2);

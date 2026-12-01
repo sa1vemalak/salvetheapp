@@ -6,6 +6,8 @@
    POST { acao }     -> 'visto'                       marks the new signups as seen (admins/{uid}.painelVistoEm)
                         'limite', reais               the monthly robot budget per band (sistema/gasto.limiteReais)
                         'semLimite', banda, valor     a band with no budget limit (sistema/gasto.semLimite)
+                        'beta', id, decisao           a beta request (beta.js): aprovar (makes a 1-band access code), recusar,
+                                                      reabrir, apagar
                         'equipe', uid, valor          who opens the "Equipe do Salve" page (equipe/{uid}: created or
                                                       deleted only here; the Firestore and Storage rules read it)
 
@@ -15,6 +17,7 @@
 'use strict';
 const admin = require('firebase-admin');
 const gasto = require('./gasto');
+const beta = require('./beta');   // the beta requests from beta.html
 
 const DIA = 864e5;
 // a day in Brazil time, e.g. "2026-11-28"
@@ -57,7 +60,7 @@ function grupo(s) {
 async function relatorio(db, adm) {
   const meses = ultimosMeses(6), dias30 = ultimosDias(30), dias14 = ultimosDias(14);
   const hoje = dias30[0], d7 = new Set(dias30.slice(0, 7)), d30 = new Set(dias30);
-  const [contas, cad, users, bands, membros, usos, sug, cfgApp, cfgGasto, caioDias] = await Promise.all([
+  const [contas, cad, users, bands, membros, usos, sug, cfgApp, cfgGasto, caioDias, pedidosBeta] = await Promise.all([
     contasDoAuth().catch(e => { console.error('painel auth:', e); return []; }),
     db.collection('cadastros').get().catch(() => ({ docs: [] })),
     db.collection('users').get(),
@@ -68,6 +71,7 @@ async function relatorio(db, adm) {
     db.collection('config').doc('app').get(),
     db.collection('sistema').doc('gasto').get(),
     Promise.all(dias14.map(d => db.collection('sistema').doc('uso').collection(d).get().then(s => [d, s.docs], () => [d, []]))),
+    beta.lista(db),
   ]);
   const visto = Number(adm.painelVistoEm) || 0;
   const cadastros = new Map(cad.docs.map(d => [d.id, d.data() || {}]));
@@ -136,9 +140,14 @@ async function relatorio(db, adm) {
     bandas: bandas.length, bandasNoLimite: bandas.filter(b => !b.semLimite && b.mes.reais >= limite).length,
     gastoMes: r2(mesTotal), mes: meses[0], caio14: caio.reduce((t, d) => t + d.perguntas, 0),
     sugestoesAbertas: (grupos.aprovar || 0) + (grupos.juri || 0) + (grupos.andamento || 0), bugsNaFila: sugs.filter(s => s.correcao && s.correcao.estado === 'na fila').length,
+    betaNovos: pedidosBeta.filter(p => p.status === 'novo').length,
     prsParaJuntar: sugs.filter(s => s.correcao && s.correcao.estado === 'pr' && !['feita', 'descartada'].includes(s.status)).length,
   };
-  return { geradoEm: Date.now(), vistoEm: visto, resumo, pessoas, bandas, caio, aberturas, sugestoes, grupos,
+  // which beta requests already have an account (same e-mail) and whether their code made a band
+  const porEmail = new Map(pessoas.filter(p => p.email).map(p => [p.email.toLowerCase(), p]));
+  const bandaDoCodigo = new Map(bandas.filter(b => b.codigo).map(b => [b.codigo, b.nome]));
+  pedidosBeta.forEach(p => { const c = porEmail.get(p.email); p.temConta = !!c; p.bandaCriada = p.codigo ? bandaDoCodigo.get(p.codigo) || '' : ''; });
+  return { geradoEm: Date.now(), vistoEm: visto, resumo, pessoas, bandas, caio, aberturas, sugestoes, grupos, beta: pedidosBeta,
     config: { cadastroAberto: !!(cfgApp.exists && (cfgApp.data() || {}).cadastroAberto), limiteReais: limite, dolar: Number(g.dolar) > 0 ? Number(g.dolar) : gasto.DOLAR } };
 }
 
@@ -157,6 +166,7 @@ async function acao(db, uid, b) {
     const F = admin.firestore.FieldValue;
     await ref.set({ semLimite: b.valor ? F.arrayUnion(banda) : F.arrayRemove(banda) }, { merge: true }); return { ok: true };
   }
+  if (a === 'beta') return beta.decide(db, uid, b);
   if (a === 'equipe') {
     const alvo = String(b.uid || '');
     if (!/^[\w-]{1,128}$/.test(alvo)) return { code: 400, erro: 'pessoa não encontrada' };

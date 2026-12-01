@@ -128,8 +128,9 @@ async function novosCadastros() {
   const a = await getDoc(doc(fs, 'admins', CTX.user.uid)).catch(() => null);
   if (!a || !a.exists()) return null;
   const visto = Number(a.data().painelVistoEm) || 0;
-  const s = await getDocs(query(collection(fs, 'cadastros'), where('em', '>', visto))).catch(() => null);
-  return { admin: true, novos: s ? s.docs.filter(d => d.id !== CTX.user.uid).length : 0 };
+  const [s, b] = await Promise.all([getDocs(query(collection(fs, 'cadastros'), where('em', '>', visto))).catch(() => null),
+    getDocs(query(collection(fs, 'pedidosBeta'), where('status', '==', 'novo'))).catch(() => null)]);   // beta requests waiting
+  return { admin: true, novos: (s ? s.docs.filter(d => d.id !== CTX.user.uid).length : 0) + (b ? b.size : 0) };
 }
 // the app team (admins + partners such as the band's arranger): suggestions, the AI arranger's rules and lessons
 async function teamState() {
