@@ -103,13 +103,15 @@ const medir = (p, onde) => p.evaluate((onde) => {
       confere('a caixa da música tem 44 px e o topo não ficou mais alto', await p.evaluate(d => { const t = document.querySelector('.top').getBoundingClientRect().height, sel = document.querySelector('#song').getBoundingClientRect().height;
         return sel >= 44 && t <= (d === 'celular' ? 53 : 57); }, disp));
       await p.evaluate(() => document.querySelector('#caioBtn').click()); await p.waitForTimeout(700);
+      confere('Caio abriu', await p.evaluate(() => !!document.querySelector('.caio-hints button')?.getClientRects().length));
       const caio = await medir(p); const pc = caio.pequenos.filter(x => !PODE.test(x.txt) && !zoomOk(x));
       confere('Caio: botões e sugestões com área de 44 px', !pc.length, JSON.stringify(pc));
       await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelectorAll('.modal .x, .scrim').forEach(e => e.click())); await p.waitForTimeout(300);
       await p.evaluate(() => { document.querySelector('#home').hidden = false; document.body.classList.add('at-home'); }); await p.waitForTimeout(700);
+      confere('tela inicial abriu', await p.evaluate(() => !!document.querySelector('.setwrap')?.getClientRects().length));
       const ini = await medir(p); const pi = ini.pequenos.filter(x => !PODE.test(x.txt) && !zoomOk(x));
       confere('tela inicial: botões com área de 44 px', !pi.length, JSON.stringify(pi));
-      confere('tela inicial: a luz da setlist dá uma volta só', await p.evaluate(() => getComputedStyle(document.querySelector('.setwrap'), '::before').animationIterationCount === '1'));
+      confere('tela inicial: a luz da setlist dá uma volta só', await p.evaluate(() => (s => s.animationName === 'spin' && s.animationIterationCount === '1')(getComputedStyle(document.querySelector('.setwrap'), '::before'))));
       confere('menus e janelas abrem sem mola', await p.evaluate(() => { const m = document.createElement('div'); m.className = 'modal'; document.body.append(m); const c = getComputedStyle(m); const ok = parseFloat(c.animationDuration) <= .25 && !c.animationTimingFunction.includes('1.56'); m.remove(); return ok; }));
       await p.evaluate(() => { document.querySelector('#home').hidden = true; document.body.classList.remove('at-home'); });
       confere('número da página legível no papel branco', await p.evaluate(() => { const e = document.querySelector('.page .num'); return !!e && getComputedStyle(e).color === 'rgb(107, 107, 107)'; }));
