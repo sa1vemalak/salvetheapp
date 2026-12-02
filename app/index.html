@@ -1005,6 +1005,57 @@ body.pode-instalar #instalarSide { display: flex; }
   :root[data-theme="light"] .side { box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 0 40px rgba(0,0,0,.18); }
   :root[data-theme="light"] .side-scrim { background: rgba(20,20,25,.3); }
 }
+
+/* Acabamento (regras dos 5 guias do post): dedo, letra, contraste e toque calmo.
+   Só tamanho/cor/tempo: nenhum botão muda de lugar, nenhum id muda. */
+
+/* 1. Tudo que se toca tem pelo menos 44 px (medida do iPhone) */
+.side .sidex { min-width: 44px; min-height: 44px; }
+/* zoom e botões do topo: o desenho fica do mesmo tamanho (a partitura não desce),
+   só a área invisível do dedo cresce até 44 px */
+.zoom { gap: 8px; }
+.zoom button, .top .sidebtn { position: relative; }
+.zoom button::before { content: ""; position: absolute; inset: -5px -4px; }  /* − e + não se encostam */
+.top .sidebtn { min-width: 44px; }
+.top .sidebtn::before { content: ""; position: absolute; inset: -2px 0; }
+.side .iconbtn, .side-song, .side .chip, .side .tool, .side .btn { min-height: 44px; }
+.aviso .ok { min-width: 52px; height: 44px; }
+.aviso .ok + .ok, .aviso .ok:has(+ .ok) { min-width: 48px; }
+.pseek input { height: 44px; margin: -8px 0; }   /* a barra continua fina; só a área do dedo cresce */
+/* no player também: o desenho não cresce (a partitura não desce), só a área do dedo */
+.player .iconbtn, .player .btn { position: relative; }
+.player .iconbtn::before, .player .btn::before { content: ""; position: absolute; inset: -4px 0; }
+.player input[type=number] { padding-block: 5px; }
+.tool.annot { min-height: 44px; }
+
+.player input[type=number], .pfield input, .pfield select { box-sizing: border-box; }
+
+/* 2. Campo de digitar com 16 px: o iPhone para de dar zoom sozinho */
+.pfield input, .pfield select, input[type=number], .side input, .side select { font-size: 16px; }
+
+/* 3. Letras miúdas sobem para no mínimo 12 px */
+.side-h, .moremenu .mm-h { font-size: 12px; }
+.status { font-size: 12px; }   /* no celular o "carregando" do topo fica como está (dúvida) */
+.pbar span { font-size: 11px; }
+
+/* 4. Número da página no papel branco: dava 2,5 de contraste, agora 5,3 */
+.page .num, :root[data-theme="light"] .page .num { color: #6b6b6b; font-size: 12px; }
+
+/* 4b. Bolinha "MK" do Malak nos avisos: 4,1 → 5,7 */
+.aviso .av.malak { background: #66666e; }
+
+/* 5. Toque calmo: afunda pouco e volta sem pular (sem "mola"), igual em todo o app */
+.iconbtn, .btn, .chip, .tool, .cta, .songrow, .pplay, .seg button, .mixer button, .zoom button, .gate-btn, .gate-tab {
+  transition: transform .16s cubic-bezier(.23,1,.32,1), background-color .16s ease-out, color .16s ease-out, border-color .16s ease-out, box-shadow .16s ease-out; }
+.iconbtn:active, .btn:active, .chip:active, .tool:active, .cta:active, .pplay:active, .seg button:active, .mixer button:active, .zoom button:active, .gate-btn:active { transform: scale(.97); transition-duration: .1s; }
+.ensaio { transition: background-color .16s ease-out, color .16s ease-out, transform .16s cubic-bezier(.23,1,.32,1); }
+.ensaio:active { transition-duration: .1s; }
+.songrow .go { transition: transform .16s cubic-bezier(.23,1,.32,1); }
+.moremenu:not([hidden]), .modal { animation-timing-function: cubic-bezier(.23,1,.32,1); }
+@media (prefers-reduced-motion: reduce) {
+  .iconbtn, .btn, .chip, .tool, .cta, .songrow, .pplay, .seg button, .mixer button, .zoom button, .gate-btn, .gate-tab { transition: background-color .16s, color .16s; }
+  .iconbtn:active, .btn:active, .chip:active, .tool:active, .cta:active, .pplay:active, .seg button:active, .mixer button:active, .zoom button:active, .gate-btn:active { transform: none; }
+}
 </style>
 
 <div class="app">
