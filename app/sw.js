@@ -12,7 +12,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { corpo: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(String(d.titulo || 'salvetheapp'), {
-    body: String(d.corpo || ''), icon: 'icon-192.png', badge: 'icon-192.png', lang: 'pt-BR',
+    body: String(d.corpo || ''), icon: 'icon-192.png', lang: 'pt-BR',
     tag: d.tag ? String(d.tag) : undefined, data: { link: destino(d.link) },
   }));
 });
@@ -23,7 +23,8 @@ self.addEventListener('notificationclick', e => {
   u.searchParams.set('aviso', String(Date.now()));   // always a fresh load, even when the panel is already open on that tab
   const url = u.href;
   e.waitUntil((async () => {
-    const abertas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // a window already on the admin panel first; the app itself (maybe in the middle of a rehearsal) only if there is no other
+    const abertas = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(c => new URL(c.url).pathname.startsWith('/admin'));
     for (const c of abertas) {
       if (new URL(c.url).origin !== self.location.origin) continue;
       try { const n = 'navigate' in c ? await c.navigate(url) : null; return (n || c).focus(); } catch {}

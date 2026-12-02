@@ -29,7 +29,9 @@ async function chaves(db) {
   const x = d.exists ? d.data() || {} : {};
   if (x.publica && x.privada) return (CHAVES = { publica: x.publica, privada: x.privada });
   const k = webpush.generateVAPIDKeys();
-  await ref.set({ publica: k.publicKey, privada: k.privateKey, criadaEm: Date.now() }, { merge: true });
+  // create() fails if another call made the keys at the same moment: then use the ones it saved (never two pairs)
+  try { await ref.create({ publica: k.publicKey, privada: k.privateKey, criadaEm: Date.now() }); }
+  catch { const y = (await ref.get()).data() || {}; if (y.publica && y.privada) return (CHAVES = { publica: y.publica, privada: y.privada }); throw new Error('chaves do aviso'); }
   return (CHAVES = { publica: k.publicKey, privada: k.privateKey });
 }
 

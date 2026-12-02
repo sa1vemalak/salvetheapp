@@ -17,6 +17,7 @@ const FOTOS = process.env.FOTOS; if (FOTOS) fs.mkdirSync(FOTOS, { recursive: tru
 // a tiny fake of the Firestore admin API (the docs of a collection carry .ref, like the real one)
 function fakeDb(dados) {
   const docRef = p => ({ id: p.split('/').pop(), get: async () => snap(p), set: async (v, o) => { dados[p] = { ...(o && o.merge ? dados[p] || {} : {}), ...v }; },
+    create: async v => { if (p in dados) throw new Error('ALREADY_EXISTS'); dados[p] = { ...v }; },
     delete: async () => { delete dados[p]; }, collection: c => colRef(p + '/' + c) });
   const snap = p => ({ id: p.split('/').pop(), exists: p in dados, data: () => dados[p], ref: docRef(p) });
   const colRef = p => ({ doc: id => docRef(p + '/' + id),
@@ -61,6 +62,9 @@ async function servidor() {
   const chave = dados['sistema/avisos'];
   confere('estado: devolve a chave pública e nenhum aparelho', e1.st === 200 && e1.js.publica === chave.publica && e1.js.aparelhos.length === 0 && !('privada' in e1.js), JSON.stringify(e1.js));
   confere('as chaves do aviso são feitas uma vez e guardadas em sistema/avisos', /^[A-Za-z0-9_-]{87}$/.test(chave.publica) && /^[A-Za-z0-9_-]{43}$/.test(chave.privada));
+  { const d2 = { 'admins/dono': {} }, db2 = fakeDb(d2); avisos._zera();
+    const [a, b2] = await Promise.all([avisos.chaves(db2), (avisos._zera(), avisos.chaves(db2))]);
+    confere('duas funções fazendo as chaves ao mesmo tempo: fica um par só', a.publica === b2.publica && d2['sistema/avisos'].publica === a.publica, a.publica + ' / ' + b2.publica); }
   avisos._zera();
   confere('depois de reiniciar a função, usa as mesmas chaves', (await chamaP('tk-dono', { acao: 'avisos', fazer: 'estado' })).js.publica === chave.publica && dados['sistema/avisos'].privada === chave.privada);
 
@@ -216,16 +220,20 @@ async function telas() {
     const ctx = await b.newContext(opc); const p = await ctx.newPage(); p.on('pageerror', e => erros.push('admin ' + nome + ': ' + e.stack));
     await p.exposeFunction('__painel', c => painel.acao(db, 'dono', c));
     await p.exposeFunction('__inscricao', () => ap.json);
+    const velha = aparelho(); await p.exposeFunction('__velha', () => velha.json);
     // a fake push manager: the browser part we cannot run here (it talks to Google's push service)
     await p.addInitScript(() => { window.__avisoExtras = av => {
-      let sub = null; window.__pediu = 0;
-      const fazSub = j => ({ endpoint: j.endpoint, toJSON: () => j, unsubscribe: async () => { sub = null; return true; } });
+      let sub = null; window.__pediu = 0; window.__tirou = [];
+      const fazSub = j => ({ endpoint: j.endpoint, toJSON: () => j, unsubscribe: async () => { window.__tirou.push(j.endpoint); sub = null; return true; } });
+      window.__poeVelha = async () => { sub = fazSub(await window.__velha()); };
       av.pedePermissao = async () => { window.__pediu++; av.permissao = 'granted'; return 'granted'; };
       av.registro = { pushManager: { getSubscription: async () => sub, subscribe: async o => { window.__chaveUsada = Array.from(o.applicationServerKey).length; sub = fazSub(await window.__inscricao()); return sub; } } };
       Object.defineProperty(av, 'inscricao', { get: () => sub });
     }; });
     enviados.length = 0;
     await p.goto(url + 'admin.html#beta'); await p.waitForSelector('#aviso [data-estado]');
+    // the browser still keeps an old address that the server already threw away (it died / other keys)
+    await p.evaluate(() => window.__poeVelha()); await p.click('[data-k="resumo"]'); await p.click('[data-k="beta"]'); await p.waitForSelector('#aviso [data-estado]');
     confere(`${nome}: aparece na aba Pedidos de teste, desligado, com o botão Ativar`, (await p.getAttribute('#aviso .aviso', 'data-estado')) === 'desligado' && await p.isVisible('#aviso button:has-text("Ativar aviso neste aparelho")'));
     confere(`${nome}: mostra o outro aparelho que já recebe`, /Recebe o aviso: 1 aparelho/.test(await p.textContent('#aviso')) && /iPhone · ligado em/.test(await p.textContent('#aviso')));
     confere(`${nome}: botões com pelo menos 44 px e sem rolagem para o lado`, await p.evaluate(() => [...document.querySelectorAll('#aviso .btn')].every(e => e.getBoundingClientRect().height >= 44)) && await semRolagem(p),
@@ -237,6 +245,7 @@ async function telas() {
     confere(`${nome}: Ativar pede permissão, usa a chave do servidor e guarda este aparelho`, (await p.evaluate(() => window.__pediu)) === 1 && (await p.evaluate(() => window.__chaveUsada)) === 65 &&
       dados['avisosAdmin/' + id] && dados['avisosAdmin/' + id].uid === 'dono' && dados['avisosAdmin/' + id].aparelho === (nome === 'celular' ? 'Android' : 'computador'), JSON.stringify(dados['avisosAdmin/' + id] || {}));
     await p.waitForTimeout(150);
+    confere(`${nome}: o endereço velho que o servidor não tem é trocado por um novo`, (await p.evaluate(() => window.__tirou)).includes(velha.json.endpoint) && !dados['avisosAdmin/' + idDe(velha.json.endpoint)]);
     confere(`${nome}: logo depois de ativar já manda um aviso de teste para os aparelhos`, enviados.length === 2 && JSON.parse(enviados[0].corpo).titulo === 'Aviso de teste');
     confere(`${nome}: fica "Ligado neste aparelho" com teste e desligar`, /Ligado neste aparelho/.test(await p.textContent('#aviso')) && await p.isVisible('#aviso button:has-text("Mandar um aviso de teste")') && await p.isVisible('#aviso button:has-text("Desligar neste aparelho")'));
     if (FOTOS) await p.screenshot({ path: path.join(FOTOS, `${nome}-3-ligado.png`), fullPage: true });
@@ -246,6 +255,11 @@ async function telas() {
     confere(`${nome}: Tirar outro aparelho da lista`, !dados['avisosAdmin/' + idDe(outro.json.endpoint)] && /Recebe o aviso: 1 aparelho/.test(await p.textContent('#aviso')));
     await p.click('#aviso button:has-text("Desligar neste aparelho")'); await p.waitForSelector('#aviso [data-estado="desligado"]');
     confere(`${nome}: Desligar tira este aparelho do servidor e daqui`, !dados['avisosAdmin/' + id] && !/Recebe/.test(await p.textContent('#aviso')));
+    respostaDoServico = sub => sub.endpoint === ap.json.endpoint ? 410 : null;
+    await p.click('#aviso button:has-text("Ativar aviso neste aparelho")'); await p.waitForTimeout(300);
+    confere(`${nome}: se o aviso de teste não chega, não diz "Pronto" e volta para desligado`, /Não consegui entregar o aviso neste aparelho/.test(await p.textContent('#toast')) &&
+      (await p.getAttribute('#aviso .aviso', 'data-estado')) === 'desligado' && !dados['avisosAdmin/' + id]);
+    respostaDoServico = () => null;
     // the panel's list of beta requests still works under the card
     confere(`${nome}: a lista de pedidos continua embaixo`, /Zé Carlos/.test(await p.textContent('main')) && await p.isVisible(`[data-id="${'a'.repeat(32)}"] [data-decisao="aprovar"]`));
     await ctx.close();

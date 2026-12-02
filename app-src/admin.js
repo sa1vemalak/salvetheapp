@@ -272,12 +272,14 @@ function avisoCard(main) {
           const perm = await pedePermissao();   // first thing after the tap (the iPhone only asks from a tap)
           if (perm !== 'granted') { toast('Sem permissão o aviso não chega. Toque em Ativar de novo e escolha "Permitir".'); return desenha(); }
           const reg = await registro();
-          let s = await reg.pushManager.getSubscription();
-          if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(AVISOS.publica) });
-          const r = await chamar('POST', { acao: 'avisos', fazer: 'ligar', inscricao: s.toJSON ? s.toJSON() : s, aparelho: aparelhoAqui() });
-          AVISOS = null; await desenha();
+          // an old address this browser still keeps is not on the server (it died or used other keys): start a fresh one
+          const velha = await reg.pushManager.getSubscription();
+          if (velha) { try { await velha.unsubscribe(); } catch {} }
+          const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(AVISOS.publica) });
+          await chamar('POST', { acao: 'avisos', fazer: 'ligar', inscricao: s.toJSON ? s.toJSON() : s, aparelho: aparelhoAqui() });
           const t = await chamar('POST', { acao: 'avisos', fazer: 'testar' }).catch(() => null);
-          toast(t && t.enviados ? 'Pronto! Mandei um aviso de teste para este aparelho.' : r && r.ok ? 'Pronto! Aviso ligado neste aparelho.' : 'Não consegui ligar agora.');
+          AVISOS = null; await desenha();
+          toast(t && t.enviados ? 'Pronto! Mandei um aviso de teste para este aparelho.' : 'Não consegui entregar o aviso neste aparelho. Toque em Ativar de novo daqui a pouco.');
         }));
       }
     }
