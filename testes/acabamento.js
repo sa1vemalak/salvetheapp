@@ -1,5 +1,6 @@
-// Teste do acabamento (rápido, sem Firebase): área do dedo ≥ 44 px, campos com 16 px, letras ≥ 12 px, contraste, toque calmo.
-// Só sobram, de propósito: a caixa de escolher a música (40 px), o campo de andamento, o − e + do zoom (42 de largura); "COMPASSO" 11 px e o "carregando" 9 px no celular.
+// Teste do acabamento (rápido, sem Firebase): área do dedo ≥ 44 px (música, Caio, tela inicial), campos com 16 px, letras ≥ 12 px,
+// contraste, toque e menus sem mola, luz da setlist com uma volta só e topo da mesma altura.
+// Só sobram, de propósito: o campo de andamento, o − e + do zoom (42 de largura); "COMPASSO" 11 px e o "carregando" 9 px no celular.
 //   node testes/acabamento.js   (FOTOS=pasta para salvar prints)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -79,7 +80,7 @@ const medir = (p, onde) => p.evaluate((onde) => {
 (async () => {
   await new Promise(r => srv.listen(0, r)); const url = `http://localhost:${srv.address().port}/`;
   const b = await chromium.launch(); const erros = [];
-  const PODE = /^(Música|Andamento)/;
+  const PODE = /^Andamento/;
   const zoomOk = x => /^(Diminuir|Aumentar)/.test(x.txt) && x.w >= 42 && x.h >= 44;  // zoom: 42×44 para o − e o + não se encostarem
   for (const [disp, vp, extra] of [['ipad', { width: 1180, height: 820 }, {}], ['celular', { width: 390, height: 844 }, { isMobile: true, hasTouch: true }]]) {
     for (const tema of ['escuro', 'claro']) {
@@ -99,6 +100,20 @@ const medir = (p, onde) => p.evaluate((onde) => {
         const fraco = m.contraste.filter(c => c.cr < 4.5); confere(`${t}: contraste bom`, !fraco.length, JSON.stringify(fraco));
         const miudo = m.contraste.filter(c => c.miudo && !/^compasso/.test(c.txt) && !(disp === 'celular' && /^carregando/.test(c.txt))); confere(`${t}: nenhuma letra menor que 12 px`, !miudo.length, JSON.stringify(miudo));
       }
+      confere('a caixa da música tem 44 px e o topo não ficou mais alto', await p.evaluate(d => { const t = document.querySelector('.top').getBoundingClientRect().height, sel = document.querySelector('#song').getBoundingClientRect().height;
+        return sel >= 44 && t <= (d === 'celular' ? 53 : 57); }, disp));
+      await p.evaluate(() => document.querySelector('#caioBtn').click()); await p.waitForTimeout(700);
+      confere('Caio abriu', await p.evaluate(() => !!document.querySelector('.caio-hints button')?.getClientRects().length));
+      const caio = await medir(p); const pc = caio.pequenos.filter(x => !PODE.test(x.txt) && !zoomOk(x));
+      confere('Caio: botões e sugestões com área de 44 px', !pc.length, JSON.stringify(pc));
+      await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelectorAll('.modal .x, .scrim').forEach(e => e.click())); await p.waitForTimeout(300);
+      await p.evaluate(() => { document.querySelector('#home').hidden = false; document.body.classList.add('at-home'); }); await p.waitForTimeout(700);
+      confere('tela inicial abriu', await p.evaluate(() => !!document.querySelector('.setwrap')?.getClientRects().length));
+      const ini = await medir(p); const pi = ini.pequenos.filter(x => !PODE.test(x.txt) && !zoomOk(x));
+      confere('tela inicial: botões com área de 44 px', !pi.length, JSON.stringify(pi));
+      confere('tela inicial: a luz da setlist dá uma volta só', await p.evaluate(() => (s => s.animationName === 'spin' && s.animationIterationCount === '1')(getComputedStyle(document.querySelector('.setwrap'), '::before'))));
+      confere('menus e janelas abrem sem mola', await p.evaluate(() => { const m = document.createElement('div'); m.className = 'modal'; document.body.append(m); const c = getComputedStyle(m); const ok = parseFloat(c.animationDuration) <= .25 && !c.animationTimingFunction.includes('1.56'); m.remove(); return ok; }));
+      await p.evaluate(() => { document.querySelector('#home').hidden = true; document.body.classList.remove('at-home'); });
       confere('número da página legível no papel branco', await p.evaluate(() => { const e = document.querySelector('.page .num'); return !!e && getComputedStyle(e).color === 'rgb(107, 107, 107)'; }));
       confere('toque calmo: botões sem "mola"', await p.evaluate(() => { const e = document.querySelector('.iconbtn'); return !getComputedStyle(e).transitionTimingFunction.includes('1.56'); }));
       await ctx.close();

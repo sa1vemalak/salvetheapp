@@ -1056,6 +1056,49 @@ body.pode-instalar #instalarSide { display: flex; }
   .iconbtn, .btn, .chip, .tool, .cta, .songrow, .pplay, .seg button, .mixer button, .zoom button, .gate-btn, .gate-tab { transition: background-color .16s, color .16s; }
   .iconbtn:active, .btn:active, .chip:active, .tool:active, .cta:active, .pplay:active, .seg button:active, .mixer button:active, .zoom button:active, .gate-btn:active { transform: none; }
 }
+
+/* ===== Acabamento, 2ª rodada: o que ficou de fora ===== */
+
+/* 1. Dedo de 44 px no resto do app (tela inicial e Caio) */
+.hero-actions .btn, .temabtn { min-height: 44px; }
+.caio-head .btn { min-height: 44px; }
+.caio-hints button { min-height: 44px; padding: 10px 14px; font-size: 14px; }
+/* a caixa de escolher a música vai a 44 px e o topo fica 2 px mais justo em cima e embaixo:
+   a barra fica da mesma altura e a partitura não desce */
+.songpick select { min-height: 44px; }
+.top { padding-block: 6px; }
+@media (max-width: 700px) { .top { padding-block: 4px; } }
+
+/* 2. Movimento mais curto e sem mola (guia do Emil: menos de 300 ms, sai mais rápido do que entra) */
+.moremenu:not([hidden]), .modal { animation-duration: .2s; animation-timing-function: cubic-bezier(.23,1,.32,1); }
+.toast { animation: toastIn .24s cubic-bezier(.23,1,.32,1) both; }
+.drawer { animation-duration: .24s; animation-timing-function: cubic-bezier(.23,1,.32,1); }
+/* laterais e gavetas: curva de gaveta do iPhone, um pouco mais rápidas */
+.app { transition: grid-template-columns .3s cubic-bezier(.32,.72,0,1); }
+@media (min-width: 1000px) { .palette { transition: left .3s cubic-bezier(.32,.72,0,1); } }
+@media (max-width: 999px) {
+  .side { transition: transform .26s cubic-bezier(.32,.72,0,1), visibility 0s linear .26s; }
+  body.abreL .sideL, body.abreR .sideR { transition: transform .3s cubic-bezier(.32,.72,0,1), visibility 0s; }
+}
+/* tela inicial: a luz da borda da setlist dá UMA volta quando a tela abre e para (antes girava sem parar) */
+body.at-home .setwrap::before { animation: spin 2.4s cubic-bezier(.45,0,.2,1) .3s 1 both; }
+
+/* 3. Letras: títulos e textos sem palavra sozinha na última linha, números alinhados */
+.drawer h3, .modal h3, .hero h1, .empty h2, .caio-head h3 { text-wrap: balance; }
+.hint, .modal p, .drawer p, .caio-msg, .aviso p, .hero p { text-wrap: pretty; }
+.ptime, .pbar b, .side-song .n, .songrow .n, .ens-badge { font-variant-numeric: tabular-nums; }
+.cta small { font-size: 12px; }
+
+/* instrumentos do Ouvir (quando a música tem áudio): área invisível do dedo, sem crescer o desenho */
+#player .mixer > button { position: relative; overflow: visible; }
+#player .mixer > button::before { content: ""; position: absolute; inset: -4px 0; }
+
+/* botão Instalar o app (só celular/tablet) e os ícones do Malak e da equipe, no canto da tela inicial */
+.instbtn { min-height: 44px; }
+body.pode-instalar.at-home:not(.inst-adiado) .admbtn,
+body.pode-instalar.at-home:not(.inst-adiado) .eqbtn { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+.admbtn::before, .eqbtn::before { content: ""; position: absolute; inset: -5px -4px; }
+.admbtn::before { inset: -5px -6px -5px -4px; }   /* do lado da borda da tela dá para ir a 44 */
 </style>
 
 <div class="app">
@@ -1872,9 +1915,9 @@ const Band = (() => {
         <div class="brow"><button class="btn" data-inv="musico" type="button">Link para músico</button><button class="btn" data-inv="editor" type="button">Link para editor</button></div>
         <input id="bInvLink" readonly placeholder="o link aparece aqui" style="width:100%"></div>` : ''}
       ${editor ? `<div class="bsec" id="bUso"><b>Robôs neste mês</b><div class="hint" id="bUsoTxt">carregando…</div></div>` : ''}
-      ${editor ? `<div class="bsec"><b>Modo local (sem internet)</b><div class="hint">Baixa os dados deste show para o programa do modo local. Coloque o arquivo <b>dados.json</b> na pasta do modo local, no lugar do antigo, e abra o "Atualizar salvetheapp".</div><div class="brow" style="justify-content:flex-start"><button class="btn" id="bExport" type="button">Baixar dados deste show</button><button class="btn" id="bGuiaRede" type="button">Como tocar sem internet</button></div></div>` : ''}
+      ${editor ? `<div class="bsec"><b>Modo local (sem internet)</b><div class="hint">Baixa os dados deste show para o programa do modo local. Coloque o arquivo <b>dados.json</b> na pasta do modo local, no lugar do antigo, e abra o “Atualizar salvetheapp”.</div><div class="brow" style="justify-content:flex-start"><button class="btn" id="bExport" type="button">Baixar dados deste show</button><button class="btn" id="bGuiaRede" type="button">Como tocar sem internet</button></div></div>` : ''}
       <div class="bsec"><b>Pessoas da banda</b><div class="blist" id="bMembers"><div class="hint">carregando…</div></div></div>
-      <div class="bsec" id="bAdmin" hidden><b>Administração do salvetheapp</b><div class="hint">Só você vê isto. Enquanto o cadastro estiver fechado, criar banda nova exige um código de acesso. Entrar numa banda por convite continua livre. Para alguém testar o app com a própria banda (fora da sua), crie um código e toque em "Copiar convite".</div>
+      <div class="bsec" id="bAdmin" hidden><b>Administração do salvetheapp</b><div class="hint">Só você vê isto. Enquanto o cadastro estiver fechado, criar banda nova exige um código de acesso. Entrar numa banda por convite continua livre. Para alguém testar o app com a própria banda (fora da sua), crie um código e toque em “Copiar convite”.</div>
         <label class="brow" style="justify-content:flex-start"><input type="checkbox" id="bOpen"> Cadastro aberto para todos (qualquer pessoa cria banda, sem código)</label>
         <div class="brow" style="justify-content:flex-start"><input id="bCodeLim" type="number" min="1" max="10000" value="1" style="width:80px" aria-label="Quantas bandas o código pode criar"><input id="bCodeNote" placeholder="Para quem é (ex.: Banda do Zé)" style="flex:1;min-width:140px"><button class="btn" id="bCodeNew" type="button">Criar código</button></div>
         <div class="blist" id="bCodes"></div></div>
@@ -1960,7 +2003,7 @@ const Band = (() => {
           <div class="blist">${inShow.map((x, i) => `<div class="bitem"><span><small>${String(i + 1).padStart(2, '0')}</small> <b>${escH(x.title)}</b> <small>${escH(x.tag)}</small></span><span class="brow"><button class="btn" data-up="${i}" type="button" ${i ? '' : 'disabled'}>↑</button><button class="btn" data-down="${i}" type="button" ${i < inShow.length - 1 ? '' : 'disabled'}>↓</button><button class="btn" data-out="${x.id}" type="button">Tirar</button></span></div>`).join('') || '<div class="hint">Nenhuma música no show ainda.</div>'}</div></div>
         <div class="bsec"><b>Biblioteca da banda</b><div class="hint">Músicas que a banda já tem. Toque para pôr no fim do show.</div>
           <div class="blist">${out.map(x => `<div class="bitem"><span><b>${escH(x.title)}</b> <small>${escH(x.tag)}</small></span><button class="btn" data-in="${x.id}" type="button">+ Pôr no show</button></div>`).join('') || '<div class="hint">Todas as músicas da biblioteca já estão no show.</div>'}</div></div>
-        <div class="hint">Depois de montar o show, marque onde cada música começa no projeto da DAW: botão da DAW › "Marcar os inícios das músicas".</div>
+        <div class="hint">Depois de montar o show, marque onde cada música começa no projeto da DAW: botão da DAW › “Marcar os inícios das músicas”.</div>
         <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><button class="btn" id="sDel" type="button">Apagar show</button><span class="brow"><button class="btn" id="sBack" type="button">Voltar</button><button class="btn primary" id="sSave" type="button">Salvar</button></span></div>`;
       m.querySelector('#sName').oninput = e => { name = e.target.value; };
       m.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const i = +b.dataset.up; [order[i - 1], order[i]] = [order[i], order[i - 1]]; draw(); });
@@ -2055,7 +2098,7 @@ const Caio = (() => {
       log.append(el('div', 'caio-msg ele', 'Oi! Eu leio o show aberto: músicas, partes, compassos, anotações e marcadores da DAW. Posso responder dúvidas e preparar mudanças para você aprovar.'));
       const song = currentSong(), hints = el('div', 'caio-hints');
       [song ? `Quantos compassos tem cada parte de ${song.title}?` : 'Quais músicas estão no show?',
-       song ? `Escreve "respira" no compasso 9 do trompete em ${song.title}` : 'Muda a ordem do show',
+       song ? `Escreve “respira” no compasso 9 do trompete em ${song.title}` : 'Muda a ordem do show',
        'Em que compasso da DAW cada música começa?'].forEach(t => { const b = el('button', '', t); b.type = 'button'; b.onclick = () => { panel.querySelector('#caioTxt').value = t; send(); }; hints.append(b); });
       log.append(hints);
     }
@@ -2540,7 +2583,7 @@ const Robo = (() => {
     if (!song) { toast('Abra uma música primeiro.'); return; }
     if (!S.canWrite) { toast('Só o dono ou um editor pode gerar o áudio.'); return; }
     if (running(jobs.get(song.id))) { toast('O Malak já está trabalhando nesta música.'); return; }
-    if (!data) { toast('Esta música ainda não tem áudio: use o botão "Gerar áudio" no player.'); }
+    if (!data) { toast('Esta música ainda não tem áudio: use o botão “Gerar áudio” no player.'); }
     else { redo = song.id; ls.set('pmsgmin:' + song.id, false); }
     Player.open(); paint(...lastPaint);
   }
@@ -2575,7 +2618,7 @@ const Versions = (() => {
     const shut = () => { unsub && unsub(); scrim.remove(); m.remove(); };
     scrim.onclick = shut; m.querySelector('#vClose').onclick = shut;
     const vs = m.querySelector('#vSave');
-    if (vs) vs.onclick = async () => { const note = prompt('Nome desta versão (ex.: "antes da troca do trompete no B"):', ''); if (note === null) return; try { await snapshot(song.id, note); toast('Versão guardada.'); } catch { toast('Não consegui guardar.'); } };
+    if (vs) vs.onclick = async () => { const note = prompt('Nome desta versão (ex.: “antes da troca do trompete no B”):', ''); if (note === null) return; try { await snapshot(song.id, note); toast('Versão guardada.'); } catch { toast('Não consegui guardar.'); } };
     const list = m.querySelector('.vlist');
     const unsub = S.db.collection('versions').where('song', '==', song.id).onSnapshot(snap => {
       const vers = snap.docs.map(d => d.data()).sort((a, b) => b.at - a.at);
@@ -4176,7 +4219,7 @@ const Logic = (() => {
     try {
       L.midi = await navigator.requestMIDIAccess({ sysex: false });
     } catch (e) {
-      toast(window.top !== window ? 'Este navegador não deixa usar o MIDI aqui. Toque em "Abrir ponte MIDI".' : 'O Chrome não deixou usar o MIDI. Clique no cadeado da barra de endereço e permita o MIDI.');
+      toast(window.top !== window ? 'Este navegador não deixa usar o MIDI aqui. Toque em “Abrir ponte MIDI”.' : 'O Chrome não deixou usar o MIDI. Clique no cadeado da barra de endereço e permita o MIDI.');
       return false;
     }
     const hook = () => {
@@ -4185,7 +4228,7 @@ const Logic = (() => {
       paintPanel();
     };
     L.midi.onstatechange = hook; hook();
-    if (!L.ports.length) toast('Nenhuma entrada MIDI encontrada. No Mac, ligue o Driver IAC; no Windows, abra o loopMIDI. Veja "Como configurar" no painel.');
+    if (!L.ports.length) toast('Nenhuma entrada MIDI encontrada. No Mac, ligue o Driver IAC; no Windows, abra o loopMIDI. Veja “Como configurar” no painel.');
     return true;
   }
   /* A Song Position Pointer only counts up to 16384 sixteenths (bar 1024 in 4/4); later bars come back wrapped.
