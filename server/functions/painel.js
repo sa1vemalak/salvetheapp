@@ -10,6 +10,8 @@
                                                       reabrir, apagar
                         'equipe', uid, valor          who opens the "Equipe do Salve" page (equipe/{uid}: created or
                                                       deleted only here; the Firestore and Storage rules read it)
+                        'avisos', fazer               the phone alert of new beta requests (avisos.js): estado, ligar
+                                                      (inscricao, aparelho), desligar, testar
 
    Sources: Firebase Auth (who signed up, last sign-in), cadastros/{uid} (written by the functions in cadastros.js:
    how they entered and which bands they joined), users/{uid} (bands + acessos: { 'AAAA-MM-DD': n } written by the
@@ -18,6 +20,7 @@
 const admin = require('firebase-admin');
 const gasto = require('./gasto');
 const beta = require('./beta');   // the beta requests from beta.html
+const avisos = require('./avisos');   // the phone alert when a beta request arrives
 
 const DIA = 864e5;
 // a day in Brazil time, e.g. "2026-11-28"
@@ -167,6 +170,7 @@ async function acao(db, uid, b) {
     await ref.set({ semLimite: b.valor ? F.arrayUnion(banda) : F.arrayRemove(banda) }, { merge: true }); return { ok: true };
   }
   if (a === 'beta') return beta.decide(db, uid, b);
+  if (a === 'avisos') return avisos.painel(db, uid, b);
   if (a === 'equipe') {
     const alvo = String(b.uid || '');
     if (!/^[\w-]{1,128}$/.test(alvo)) return { code: 400, erro: 'pessoa não encontrada' };

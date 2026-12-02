@@ -202,6 +202,94 @@ function linhaBeta(p) {
   row.append(acoes);
   return row;
 }
+/* the phone alert when someone asks to test (server/functions/avisos.js + app/sw.js) */
+const AV = window.__testAvisos || {};   // tests: a fake browser (iPhone outside the app, blocked alerts…)
+const ehIOS = () => AV.ios != null ? AV.ios : /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const instalado = () => AV.instalado != null ? AV.instalado : (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
+const temPush = () => AV.temPush != null ? AV.temPush : ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
+const permissao = () => AV.permissao || (window.Notification ? Notification.permission : 'default');
+const pedePermissao = () => AV.pedePermissao ? AV.pedePermissao() : Notification.requestPermission();
+function aparelhoAqui() {
+  const u = navigator.userAgent;
+  if (/iPad/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'iPad';
+  if (/iPhone/.test(u)) return 'iPhone';
+  if (/Android/.test(u)) return 'Android';
+  return /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'computador';
+}
+const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+async function registro() {
+  if (AV.registro) return AV.registro;
+  const reg = await navigator.serviceWorker.register('sw.js', { scope: './' });
+  await navigator.serviceWorker.ready; return reg;
+}
+let AVISOS = null;   // { publica, aparelhos } from the server
+function avisoCard(main) {
+  const c = card('Aviso no celular', 'Receba uma notificação no celular cada vez que alguém pedir para testar o app. Tocar no aviso abre esta aba.');
+  c.id = 'aviso'; const corpo = el('div', 'aviso'); c.append(corpo); main.append(c);
+  const botao = (rot, cls, fn) => { const b = el('button', 'btn ' + (cls || ''), rot); b.type = 'button';
+    b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { toast(e.message || 'Não consegui agora.'); } b.disabled = false; }; return b; };
+  const lista = () => { const l = (AVISOS && AVISOS.aparelhos) || []; if (!l.length) return null;
+    const d = el('div', 'aparelhos'); d.append(el('p', 'muted small', l.length === 1 ? 'Recebe o aviso: 1 aparelho' : `Recebem o aviso: ${l.length} aparelhos`));
+    l.forEach(a => { const r = el('div', 'row between'); r.dataset.aparelho = a.id;
+      r.append(el('span', 'small', `${a.aparelho} · ligado em ${data(a.em)}`), botao('Tirar', 'ghost', async () => {
+        await chamar('POST', { acao: 'avisos', fazer: 'desligar', id: a.id }); AVISOS.aparelhos = AVISOS.aparelhos.filter(x => x.id !== a.id); toast('Esse aparelho não recebe mais o aviso.'); desenha(); }));
+      d.append(r); });
+    return d; };
+  const desenha = async () => {
+    corpo.replaceChildren(el('p', 'muted small', 'conferindo este aparelho…'));
+    if (!AVISOS) { try { AVISOS = await chamar('POST', { acao: 'avisos', fazer: 'estado' }); } catch { AVISOS = null; }
+      if (!AVISOS || !AVISOS.publica) { AVISOS = null; corpo.replaceChildren(el('p', 'muted small', 'O aviso ainda não está publicado no servidor. Depois de publicar as funções, toque em Atualizar.')); return; }
+      if (!Array.isArray(AVISOS.aparelhos)) AVISOS.aparelhos = []; }
+    const passos = [], botoes = el('div', 'row');
+    let sub = null;
+    if (ehIOS() && !instalado()) {
+      passos.push('No iPhone e no iPad o aviso só funciona com o app instalado na tela de início.', 'Na tela inicial do app toque em "Instalar o app" e siga os passos. Depois abra o salvetheapp pelo ícone, entre no painel de admin › Pedidos de teste e toque aqui em "Ativar aviso neste aparelho".');
+      const a = el('a', 'btn', 'Ir para a tela inicial'); a.href = './'; botoes.append(a);
+    } else if (!temPush()) {
+      passos.push('Este navegador não recebe avisos. No Android use o Chrome; no iPhone, o app instalado na tela de início (iOS 16.4 ou mais novo).');
+    } else if (permissao() === 'denied') {
+      passos.push(ehIOS() ? 'Os avisos do salvetheapp estão bloqueados neste aparelho. Abra Ajustes › Notificações › salvetheapp, ligue "Permitir Notificações" e volte aqui.'
+        : 'Os avisos do salvetheapp estão bloqueados neste navegador. Toque no cadeado ao lado do endereço › Permissões › Notificações › Permitir, e volte aqui.');
+      botoes.append(botao('Já liberei', '', async () => desenha()));
+    } else {
+      try { sub = AV.inscricao !== undefined ? AV.inscricao : await (await registro()).pushManager.getSubscription(); } catch { sub = null; }
+      const j = sub && (sub.toJSON ? sub.toJSON() : sub);
+      const idAqui = j && j.endpoint ? await idDoEndpoint(j.endpoint) : '';   // the same id the server uses (sha256 of the address)
+      const ligado = !!idAqui && AVISOS.aparelhos.some(a => a.id === idAqui);
+      if (ligado) {
+        corpo.dataset.estado = 'ligado';
+        passos.push('Ligado neste aparelho. Quando chegar um pedido novo, o aviso aparece aqui, mesmo com o app fechado.');
+        botoes.append(botao('Mandar um aviso de teste', 'primary', async () => { const r = await chamar('POST', { acao: 'avisos', fazer: 'testar' });
+          toast(r.enviados ? 'Aviso de teste enviado. Deve chegar em alguns segundos.' : 'Não consegui entregar. Toque em "Desligar neste aparelho" e ative de novo.'); }),
+        botao('Desligar neste aparelho', 'ghost', async () => {
+          await chamar('POST', { acao: 'avisos', fazer: 'desligar', inscricao: { endpoint: j.endpoint } });
+          try { if (sub && sub.unsubscribe) await sub.unsubscribe(); } catch {}
+          AVISOS = null; toast('Este aparelho não recebe mais o aviso.'); desenha(); }));
+      } else {
+        corpo.dataset.estado = 'desligado';
+        passos.push('Desligado neste aparelho. Toque em "Ativar" e, quando o aparelho perguntar, escolha "Permitir".');
+        botoes.append(botao('Ativar aviso neste aparelho', 'primary', async () => {
+          const perm = await pedePermissao();   // first thing after the tap (the iPhone only asks from a tap)
+          if (perm !== 'granted') { toast('Sem permissão o aviso não chega. Toque em Ativar de novo e escolha "Permitir".'); return desenha(); }
+          const reg = await registro();
+          let s = await reg.pushManager.getSubscription();
+          if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(AVISOS.publica) });
+          const r = await chamar('POST', { acao: 'avisos', fazer: 'ligar', inscricao: s.toJSON ? s.toJSON() : s, aparelho: aparelhoAqui() });
+          AVISOS = null; await desenha();
+          const t = await chamar('POST', { acao: 'avisos', fazer: 'testar' }).catch(() => null);
+          toast(t && t.enviados ? 'Pronto! Mandei um aviso de teste para este aparelho.' : r && r.ok ? 'Pronto! Aviso ligado neste aparelho.' : 'Não consegui ligar agora.');
+        }));
+      }
+    }
+    corpo.replaceChildren(...passos.map(t => el('p', 'small', t)), botoes);
+    const l = lista(); if (l) corpo.append(l);
+  };
+  desenha();
+}
+async function idDoEndpoint(endpoint) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(endpoint)));
+  return Array.from(new Uint8Array(h), x => x.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
 function betaAba(main) {
   const lista = R.beta || [];
   const novos = lista.filter(p => p.status === 'novo'), ok = lista.filter(p => p.status === 'aprovado'), nao = lista.filter(p => p.status === 'recusado');
@@ -211,6 +299,7 @@ function betaAba(main) {
   cl.onclick = async () => { try { await navigator.clipboard.writeText(LINK_BETA); toast('Link copiado.'); } catch { prompt('Copie:', LINK_BETA); } };
   const ab = el('a', 'btn ghost', 'Abrir a página'); ab.href = 'beta.html'; ab.target = '_blank'; ab.rel = 'noopener';
   lk.append(cl, ab); topo.append(lk); main.append(topo);
+  avisoCard(main);
   const sec = (titulo, l, vazio, fechado) => { const c = el(fechado ? 'details' : 'section', 'card grupo');
     c.append(el(fechado ? 'summary' : 'h2', '', `${titulo} (${l.length})`));
     if (!l.length) c.append(el('p', 'muted', vazio)); l.forEach(p => c.append(linhaBeta(p))); main.append(c); };

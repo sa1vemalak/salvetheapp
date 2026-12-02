@@ -14,6 +14,7 @@ const juri = require('./juri');     // the jury of the suggestions sent from the
 const cadastros = require('./cadastros');   // who signed up: only the app owner sees it
 const painel = require('./painel'); // the app owner's admin panel (admin.html)
 const beta = require('./beta');     // the public beta request page (beta.html)
+const avisos = require('./avisos'); // the phone alert to the app owner (web push)
 const { DOMParser } = require('linkedom');
 const Partitura = require('./partitura');   // the same file as app/partitura.js (ferramentas/atualizar_robos.sh copies it)
 
@@ -617,6 +618,11 @@ exports.sugestoesRotina = onRequest({ region: 'southamerica-east1', timeoutSecon
 // the admin panel: only an app admin (admins/{uid}) gets the report; checked on the server
 // beta.html: anyone (no account) asks to test the app; only the app owner sees the requests (admin panel)
 exports.pedidoBeta = onRequest({ region: 'southamerica-east1', timeoutSeconds: 20, cors: ORIGINS, maxInstances: 2 }, beta.handler(db));
+// a new beta request: an alert on the app owner's phone (only devices of a current admin; see avisos.js)
+exports.avisoBeta = onDocumentCreated({ document: 'pedidosBeta/{id}', region: 'southamerica-east1', timeoutSeconds: 30, maxInstances: 2 }, async event => {
+  const r = await avisos.novoPedido(db, event.data.data() || {}, event.params.id);
+  console.log('aviso do pedido de teste:', JSON.stringify(r));
+});
 exports.painel = onRequest({ region: 'southamerica-east1', timeoutSeconds: 60, memory: '512MiB', cors: ORIGINS, maxInstances: 2 }, painel.handler(db));
 Object.defineProperty(exports, '__rotina', { value: rotina, enumerable: false });
 exports.__fotosDoPedido = fotosDoPedido;  // tests
