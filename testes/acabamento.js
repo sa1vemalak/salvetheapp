@@ -79,7 +79,8 @@ const medir = (p, onde) => p.evaluate((onde) => {
 (async () => {
   await new Promise(r => srv.listen(0, r)); const url = `http://localhost:${srv.address().port}/`;
   const b = await chromium.launch(); const erros = [];
-  const PODE = /^(Música|Andamento|Diminuir|Aumentar)/;  // zoom: 42×44 para o − e o + não se encostarem
+  const PODE = /^(Música|Andamento)/;
+  const zoomOk = x => /^(Diminuir|Aumentar)/.test(x.txt) && x.w >= 42 && x.h >= 44;  // zoom: 42×44 para o − e o + não se encostarem
   for (const [disp, vp, extra] of [['ipad', { width: 1180, height: 820 }, {}], ['celular', { width: 390, height: 844 }, { isMobile: true, hasTouch: true }]]) {
     for (const tema of ['escuro', 'claro']) {
       console.log(disp + ', tema ' + tema);
@@ -92,17 +93,22 @@ const medir = (p, onde) => p.evaluate((onde) => {
       else { await p.click('#playerBtn'); await p.waitForTimeout(400); telas.push(['player', await medir(p)]); }
       if (FOTOS) await p.screenshot({ path: path.join(FOTOS, `${disp}-${tema}.png`) });
       for (const [t, m] of telas) {
-        const peq = m.pequenos.filter(x => !PODE.test(x.txt));
+        const peq = m.pequenos.filter(x => !PODE.test(x.txt) && !zoomOk(x));
         confere(`${t}: tudo que se toca tem área de 44 px`, !peq.length, JSON.stringify(peq));
         confere(`${t}: campos de digitar com 16 px (sem zoom no iPhone)`, !m.inputs.filter(x => x.id !== 'pSeek').length, JSON.stringify(m.inputs));
         const fraco = m.contraste.filter(c => c.cr < 4.5); confere(`${t}: contraste bom`, !fraco.length, JSON.stringify(fraco));
-        const miudo = m.contraste.filter(c => c.miudo && !/^(compasso|carregando)/.test(c.txt)); confere(`${t}: nenhuma letra menor que 12 px`, !miudo.length, JSON.stringify(miudo));
+        const miudo = m.contraste.filter(c => c.miudo && !/^compasso/.test(c.txt) && !(disp === 'celular' && /^carregando/.test(c.txt))); confere(`${t}: nenhuma letra menor que 12 px`, !miudo.length, JSON.stringify(miudo));
       }
-      confere('número da página legível no papel branco', await p.evaluate(() => { const e = document.querySelector('.page .num'); return !e || getComputedStyle(e).color === 'rgb(107, 107, 107)'; }));
+      confere('número da página legível no papel branco', await p.evaluate(() => { const e = document.querySelector('.page .num'); return !!e && getComputedStyle(e).color === 'rgb(107, 107, 107)'; }));
       confere('toque calmo: botões sem "mola"', await p.evaluate(() => { const e = document.querySelector('.iconbtn'); return !getComputedStyle(e).transitionTimingFunction.includes('1.56'); }));
       await ctx.close();
     }
   }
+  console.log('Menos movimento (acessibilidade)');
+  const rc = await b.newContext({ reducedMotion: 'reduce' }); const rp = await rc.newPage();
+  await rp.goto(url); await rp.waitForFunction(() => window.__t, null, { timeout: 15000 });
+  confere('com "reduzir movimento" ligado, os botões não animam', await rp.evaluate(() => getComputedStyle(document.querySelector('.iconbtn')).transitionDuration.split(',').every(d => parseFloat(d) === 0)));
+  await rc.close();
   console.log('Página'); confere('nenhum erro de JavaScript', !erros.length, erros.join(' | '));
   await b.close(); srv.close();
   console.log(`\n${ok} ok, ${falhas.length} falharam`); process.exit(falhas.length ? 1 : 0);
