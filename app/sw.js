@@ -23,7 +23,7 @@ self.addEventListener('notificationclick', e => {
   u.searchParams.set('aviso', String(Date.now()));   // always a fresh load, even when the panel is already open on that tab
   const url = u.href;
   e.waitUntil((async () => {
-    // a window already on the admin panel first; the app itself (maybe in the middle of a rehearsal) only if there is no other
+    // reuse only a window already on the admin panel; never the app itself (it may be in the middle of a rehearsal): open a new one
     const abertas = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(c => new URL(c.url).pathname.startsWith('/admin'));
     for (const c of abertas) {
       if (new URL(c.url).origin !== self.location.origin) continue;
