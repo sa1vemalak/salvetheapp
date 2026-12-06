@@ -7,7 +7,7 @@
 <meta name="description" content="Peça acesso ao teste do salvetheapp, o app que salva músicos: partitura de cada músico, edição com IA, a partitura que segue a DAW e áudio de estudo.">
 <meta property="og:title" content="Teste o salvetheapp">
 <meta property="og:description" content="O app que salva músicos. Peça o seu acesso ao teste.">
-<meta property="og:image" content="https://salvetheapp.web.app/icon-512.png">
+<meta property="og:image" content="https://salvetheapp-3cceb.web.app/icon-512.png">
 <meta name="theme-color" content="#060607">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -175,7 +175,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: 13px; text-align: cen
   var inicio = Date.now();
   var $ = function (s) { return document.querySelector(s); };
   var form = $('#form'), erro = $('#erro'), botao = $('#enviar');
-  // where the person came from: salvetheapp.web.app/beta?de=video
+  // where the person came from: salvetheapp-3cceb.web.app/beta?de=video
   var de = '';
   try { de = (new URLSearchParams(location.search).get('de') || '').replace(/[^\w-]/g, '').slice(0, 40); } catch (e) {}
   if (de === 'video') $('#conheceu').value = 'video';
@@ -204,7 +204,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: 13px; text-align: cen
     var d = document.createElement('div'); d.className = 'pronto'; d.setAttribute('role', 'status');
     d.innerHTML = '<div class="ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
       '<h2></h2><p>A gente vai olhar o seu pedido. Quando for aprovado, você recebe um código por e-mail ou WhatsApp.</p>' +
-      '<ol class="passos"><li>Abra salvetheapp.web.app</li><li>Crie a sua conta</li><li>Escreva o nome da banda, ponha o código em "Código de acesso" e toque em "Criar banda"</li></ol>';
+      '<ol class="passos"><li>Abra salvetheapp-3cceb.web.app</li><li>Crie a sua conta</li><li>Escreva o nome da banda, ponha o código em "Código de acesso" e toque em "Criar banda"</li></ol>';
     d.querySelector('h2').textContent = 'Pedido recebido' + (nome ? ', ' + nome.split(' ')[0] : '') + '!';
     caixa.append(d); var calmo = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     caixa.scrollIntoView({ behavior: calmo ? 'auto' : 'smooth', block: 'start' });

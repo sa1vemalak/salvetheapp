@@ -3,7 +3,7 @@
 # (console.cloud.google.com, ícone >_), de dentro da pasta do repositório:
 #     bash ferramentas/atualizar_robos.sh            # tudo: Caio e funções, Malak, Mestrinho
 #     bash ferramentas/atualizar_robos.sh funcoes    # só uma parte: funcoes, malak, mestrinho ou site
-#     bash ferramentas/atualizar_robos.sh site       # publica o app nos dois endereços (usa a conta do Cloud Shell)
+#     bash ferramentas/atualizar_robos.sh site       # publica o app (salvetheapp-3cceb.web.app) (usa a conta do Cloud Shell)
 #     bash ferramentas/atualizar_robos.sh regras     # publica as regras do banco e dos arquivos (firebase/*.rules)
 # O Malak leva uns 15-30 minutos e o Mestrinho uns 30-60 (a montagem roda no Google; não feche a aba).
 set -euo pipefail
@@ -59,7 +59,7 @@ if [[ $QUAIS == regras ]]; then
 fi
 
 if [[ $QUAIS == site ]]; then
-  passo "Site: publica o app nos dois endereços"
+  passo "Site: publica o app (salvetheapp-3cceb.web.app)"
   cd .. && python3 ferramentas/deploy.py
 fi
 

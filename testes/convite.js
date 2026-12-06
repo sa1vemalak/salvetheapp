@@ -30,7 +30,7 @@ const confere = (nome, cond, extra = '') => { if (cond) { ok++; console.log('  o
       window.SALVE = Object.assign(window.SALVE || {}, {
         ctx: () => ({ band: 'b', show: 's', role: 'dono', bandName: 'Poesia Acústica', user, order: [] }),
         listShows: () => v([]), myBands: () => v([]), members: () => v([]), teamState: () => v({}),
-        makeInvite: tipo => v(`https://salvetheapp.web.app/?convite=${tipo}123`),
+        makeInvite: tipo => v(`https://salvetheapp-3cceb.web.app/?convite=${tipo}123`),
         signupState: () => v({ admin: true, open: false }), listCodes: () => v([{ id: 'ABCD1234', nota: 'teste', usados: 0, limite: 1, ativo: true }]),
       });
       window.__t.S.db = { collection: () => ({ doc: () => ({ get: async () => ({ exists: false, data: () => ({}) }) }) }) };
@@ -42,8 +42,8 @@ const confere = (nome, cond, extra = '') => { if (cond) { ok++; console.log('  o
 
   await abre({ uid: 'u', displayName: 'Lucas Malak', email: 'x@y.com' });
   let t = await copia('[data-inv="musico"]');
-  confere('músico: mensagem com banda, quem convidou e o link', t.startsWith('Olá! Você foi convidado para a banda Poesia Acústica por Lucas Malak.') && t.includes('https://salvetheapp.web.app/?convite=musico123') && !t.includes('editor'), t);
-  confere('o link continua na caixinha', await p.$eval('#bInvLink', e => e.value) === 'https://salvetheapp.web.app/?convite=musico123');
+  confere('músico: mensagem com banda, quem convidou e o link', t.startsWith('Olá! Você foi convidado para a banda Poesia Acústica por Lucas Malak.') && t.includes('https://salvetheapp-3cceb.web.app/?convite=musico123') && !t.includes('editor'), t);
+  confere('o link continua na caixinha', await p.$eval('#bInvLink', e => e.value) === 'https://salvetheapp-3cceb.web.app/?convite=musico123');
   t = await copia('[data-inv="editor"]');
   confere('editor: diz que é como editor', t.includes('por Lucas Malak, como editor.') && t.includes('convite=editor123'), t);
   await p.waitForSelector('[data-copy="ABCD1234"]');

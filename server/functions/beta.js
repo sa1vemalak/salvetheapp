@@ -1,4 +1,4 @@
-/* salvetheapp · pedidos de acesso ao teste (beta). Página pública beta.html (salvetheapp.web.app/beta): qualquer
+/* salvetheapp · pedidos de acesso ao teste (beta). Página pública beta.html (salvetheapp-3cceb.web.app/beta): qualquer
    pessoa, sem conta, pede para testar o app. O pedido chega aqui (função pedidoBeta), é conferido e fica em
    pedidosBeta/{id}, que SÓ o dono do app lê (regras: isAdmin; ninguém escreve pelo app). O dono aprova ou recusa no
    painel de admin (painel.js, ação 'beta'): aprovar cria um código de acesso de 1 banda e devolve a mensagem pronta.

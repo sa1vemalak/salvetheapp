@@ -9,17 +9,18 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(AQUI, '..', 'server', 'malak', 'robo.py'), encoding='utf-8').read()
 arv = ast.parse(src)
 fn = next(n for n in arv.body if isinstance(n, ast.FunctionDef) and n.name == 'full_url')
-ns = {'re': re, 'urllib': urllib, 'SITE': 'https://salvetheapp.web.app/'}
+ns = {'re': re, 'urllib': urllib, 'SITE': 'https://salvetheapp-3cceb.web.app/'}
 exec(compile(ast.Module(body=[fn], type_ignores=[]), 'robo.py', 'exec'), ns)
 full_url = ns['full_url']
 
 casos = [
-    ('scores/teu-popo/v20261125/grade.pdf', 'https://salvetheapp.web.app/scores/teu-popo/v20261125/grade.pdf'),
-    ('/scores/teu-popo/v20261125/grade.pdf', 'https://salvetheapp.web.app/scores/teu-popo/v20261125/grade.pdf'),
-    ('scores/céu azul/Trompete Bb.pdf', 'https://salvetheapp.web.app/scores/c%C3%A9u%20azul/Trompete%20Bb.pdf'),
+    ('scores/teu-popo/v20261125/grade.pdf', 'https://salvetheapp-3cceb.web.app/scores/teu-popo/v20261125/grade.pdf'),
+    ('/scores/teu-popo/v20261125/grade.pdf', 'https://salvetheapp-3cceb.web.app/scores/teu-popo/v20261125/grade.pdf'),
+    ('scores/céu azul/Trompete Bb.pdf', 'https://salvetheapp-3cceb.web.app/scores/c%C3%A9u%20azul/Trompete%20Bb.pdf'),
     ('https://firebasestorage.googleapis.com/v0/b/x/o/bands%2Fa%2Fb.pdf?alt=media&token=1',
      'https://firebasestorage.googleapis.com/v0/b/x/o/bands%2Fa%2Fb.pdf?alt=media&token=1'),
-    ('  https://salvetheapp.web.app/scores/a.pdf ', 'https://salvetheapp.web.app/scores/a.pdf'),
+    ('  https://salvetheapp-3cceb.web.app/scores/a.pdf ', 'https://salvetheapp-3cceb.web.app/scores/a.pdf'),
+    ('https://salvetheapp.web.app/scores/a.pdf', 'https://salvetheapp-3cceb.web.app/scores/a.pdf'),
 ]
 falhas = 0
 for entrada, esperado in casos:
