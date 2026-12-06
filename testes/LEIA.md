@@ -18,7 +18,7 @@
   ícone "Equipe do Salve" só para quem o dono marcou, e a página admin.html: resumo, cadastros novos, pessoas e frequência,
   quem entra na Equipe do Salve (marcar/desmarcar), bandas e custo, sugestões, códigos e planilhas. `FOTOS=pasta` salva os prints.
 - `node testes/beta.js` (depois de `cd server/functions && npm ci`): a página pública de pedido de acesso ao teste
-  (salvetheapp.web.app/beta) no celular e no iPad, a função `pedidoBeta` (confere os dados, barra robôs, não repete a mesma
+  (salvetheapp-3cceb.web.app/beta) no celular e no iPad, a função `pedidoBeta` (confere os dados, barra robôs, não repete a mesma
   pessoa) e a aba "Pedidos de teste" do painel de admin (aprovar cria um código de 1 banda e a mensagem pronta). `FOTOS=pasta` salva os prints.
 - `node testes/avisos.js` (depois de `cd server/functions && npm ci`): o aviso no celular do dono quando chega um pedido de teste
   (função `avisoBeta` + `server/functions/avisos.js` + `app/sw.js`): só aceita serviço de aviso de verdade, só o dono liga/tira/testa,

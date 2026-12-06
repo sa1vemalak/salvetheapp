@@ -2,7 +2,7 @@
 // 1. servidor: a função pedidoBeta confere os dados, barra robôs (campo escondido, rápido demais, muitos pedidos do
 //    mesmo endereço), não repete a mesma pessoa e grava em pedidosBeta/{id}; só o dono lê (regras); no painel, aprovar
 //    cria um código de acesso de 1 banda, recusar/voltar desligam o código, apagar some com os dados.
-// 2. página beta.html (salvetheapp.web.app/beta) no celular e no iPad: formulário, avisos de erro, ?de=video, tela de pronto.
+// 2. página beta.html (salvetheapp-3cceb.web.app/beta) no celular e no iPad: formulário, avisos de erro, ?de=video, tela de pronto.
 // 3. painel de admin: aba "Pedidos de teste" com aprovar, a mensagem pronta (copiar, WhatsApp, e-mail) e o número na aba.
 //   node testes/beta.js            (FOTOS=pasta para salvar os prints)
 const path = require('path'), fs = require('fs'), http = require('http');
@@ -112,7 +112,7 @@ async function servidor() {
   confere('regras: pedidosBeta só o dono lê, ninguém escreve pelo app', /match \/pedidosBeta\/\{id\} \{ allow read: if isAdmin\(\); allow write: if false; \}/.test(regras));
   const idx = fs.readFileSync(path.join(FN, 'index.js'), 'utf8');
   confere('função pedidoBeta publicada no Brasil, só aceita o site do app', /exports\.pedidoBeta = onRequest\(\{ region: 'southamerica-east1'[^)]*cors: ORIGINS/.test(idx));
-  confere('salvetheapp.web.app/beta abre a página', /'rewrites': \[\{'glob': '\/beta', 'path': '\/beta\.html'\}\]/.test(fs.readFileSync(path.join(__dirname, '..', 'ferramentas', 'deploy.py'), 'utf8')));
+  confere('salvetheapp-3cceb.web.app/beta abre a página', /'rewrites': \[\{'glob': '\/beta', 'path': '\/beta\.html'\}\]/.test(fs.readFileSync(path.join(__dirname, '..', 'ferramentas', 'deploy.py'), 'utf8')));
   const shim = fs.readFileSync(path.join(__dirname, '..', 'app-src', 'shim.js'), 'utf8');
   confere('o ícone do painel na tela inicial também conta os pedidos esperando', /collection\(fs, 'pedidosBeta'\), where\('status', '==', 'novo'\)/.test(shim));
 }
@@ -193,7 +193,7 @@ async function telas() {
     const main = await p.textContent('main');
     confere(`${nome}: lista com contato, banda, como conheceu e a mensagem`, /Zé Carlos/.test(main) && /WhatsApp \(11\) 91234-5678/.test(main) && /dono ou líder da banda/.test(main) && /conheceu pelo vídeo/.test(main) && /Tocamos samba/.test(main));
     confere(`${nome}: mostra quem já tem conta e quem pediu mais de uma vez`, /já tem conta no app/.test(main) && /pediu 2 vezes/.test(main));
-    confere(`${nome}: o link da página para divulgar`, /salvetheapp\.web\.app\/beta/.test(main));
+    confere(`${nome}: o link da página para divulgar`, /salvetheapp-3cceb\.web\.app\/beta/.test(main));
     confere(`${nome}: aprovado mostra o código e a banda criada`, /K7QX2M9P/.test(main) && /já criou a banda Metais do Sul/.test(main));
     confere(`${nome}: sem rolagem para o lado`, await semRolagem(p));
     if (FOTOS) await p.screenshot({ path: path.join(FOTOS, `${nome}-4-painel-pedidos.png`), fullPage: true });
@@ -203,7 +203,7 @@ async function telas() {
     const zeRow = `[data-id="${'a'.repeat(32)}"]`;
     confere(`${nome}: depois de aprovar mostra o código novo e o número cai`, /QW3E4R5T/.test(await p.textContent(zeRow)) && /Pedidos de teste\s*1/.test(await p.textContent('[data-k="beta"]')));
     const wa = await p.getAttribute(`${zeRow} a:has-text("Mandar no WhatsApp")`, 'href');
-    confere(`${nome}: WhatsApp com DDI 55 e a mensagem com o código`, /^https:\/\/wa\.me\/5511912345678\?text=/.test(wa) && decodeURIComponent(wa).includes('ponha o código QW3E4R5T') && decodeURIComponent(wa).includes('https://salvetheapp.web.app'), wa);
+    confere(`${nome}: WhatsApp com DDI 55 e a mensagem com o código`, /^https:\/\/wa\.me\/5511912345678\?text=/.test(wa) && decodeURIComponent(wa).includes('ponha o código QW3E4R5T') && decodeURIComponent(wa).includes('https://salvetheapp-3cceb.web.app'), wa);
     const mail = await p.getAttribute(`${zeRow} a:has-text("Mandar por e-mail")`, 'href');
     confere(`${nome}: e-mail pronto para a pessoa`, /^mailto:ze%40banda\.com\?subject=/.test(mail) && decodeURIComponent(mail).includes('QW3E4R5T'), mail);
     if (nome === 'iPad') {

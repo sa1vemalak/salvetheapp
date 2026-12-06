@@ -3632,7 +3632,7 @@ const Instalar = (() => {
       passos: [{ t: 'Toque em Compartilhar ' + ic.share, d: 'É o quadrado com a seta para cima, ' + onde + '. Se não aparecer, toque antes nos ' + ic.pontosH + '.' },
         { t: 'Toque em Adicionar à Tela de Início', d: 'Role a lista para baixo se precisar. Se não estiver lá, toque em <b>Mais</b> ou <b>Editar Ações</b>.' },
         { t: 'Toque em Adicionar', d: 'No alto, à direita. Se aparecer <b>Abrir como App Web</b>, deixe ligado. O nome já vem como salvetheapp.' }, fim(true)],
-      nota: n === 'outro' ? 'Se não achar a opção, abra salvetheapp.web.app no Safari e faça por lá.' : '' };
+      nota: n === 'outro' ? 'Se não achar a opção, abra salvetheapp-3cceb.web.app no Safari e faça por lá.' : '' };
   }
   const sistema = () => android ? 'android' : ipad ? 'ipad' : 'iphone';
 
@@ -3870,7 +3870,7 @@ const Guia = (() => {
     else steps.push(...d.steps(P, mac));
     steps.push(
       { t: 'Abra o app no Chrome ou no Edge, neste computador', path: ['Ferramentas', 'Seguir a DAW'],
-        d: `No computador da DAW, abra <b>salvetheapp.web.app</b> no <b>Chrome</b> ou no <b>Edge</b> (o Safari não recebe MIDI). Entre na banda, abra <b>Ferramentas › Seguir a DAW</b> e ligue <b>Este computador recebe o MIDI da DAW</b>. Se o navegador perguntar sobre MIDI, clique em <b>Permitir</b>.`,
+        d: `No computador da DAW, abra <b>salvetheapp-3cceb.web.app</b> no <b>Chrome</b> ou no <b>Edge</b> (o Safari não recebe MIDI). Entre na banda, abra <b>Ferramentas › Seguir a DAW</b> e ligue <b>Este computador recebe o MIDI da DAW</b>. Se o navegador perguntar sobre MIDI, clique em <b>Permitir</b>.`,
         ok: `embaixo dessa opção aparece <b>Entradas MIDI: ${P}</b>. Ligue isso só neste computador.` });
     if (admin) steps.push({ t: 'Marque onde cada música começa', tag: 'uma vez por show', path: ['Seguir a DAW', 'Marcar os inícios das músicas na DAW'],
       d: 'Diga em que compasso do projeto da DAW cada música começa. Se a DAW estiver tocando ou parada no começo de uma música, o botão <b>usar</b> ao lado de cada campo já preenche o número.' });
@@ -3916,7 +3916,7 @@ const Guia = (() => {
       { t: `No computador, abra o ${abrir}`, d: `Dê dois cliques em <b>${abrir}</b>. Uma janela de texto mostra os endereços e o app abre sozinho no Chrome deste computador. ${mac ? 'Se o Mac perguntar se o <b>node</b> pode aceitar conexões, clique em <b>Permitir</b>.' : 'Se o Windows perguntar sobre o firewall para o <b>Node.js</b>, marque <b>as duas</b> opções (redes privadas e públicas) e clique em <b>Permitir acesso</b>.'}`,
         ok: 'a janela mostra <b>salvetheapp · modo local ligado</b>. Deixe ela aberta durante todo o show: fechar a janela desliga o modo local.' },
       { t: 'Nos iPads, abra o endereço da janela', d: 'No Safari de cada iPad, digite o endereço da linha <b>Nos iPads e celulares</b>, por exemplo <span class="gcode">http://192.168.0.10:8080</span>. Digite com <b>http://</b> e com o <b>:8080</b> no fim. Dica: no Safari, Compartilhar › <b>Adicionar à Tela de Início</b>.',
-        ok: 'abre o app com as músicas do show. O endereço da internet (salvetheapp.web.app) não abre nessa rede, e é normal.' },
+        ok: 'abre o app com as músicas do show. O endereço da internet (salvetheapp-3cceb.web.app) não abre nessa rede, e é normal.' },
       { t: 'Ligue a DAW como sempre', d: 'Do mesmo jeito que com internet: no computador, <b>Este computador recebe o MIDI da DAW</b>; nos iPads, <b>Seguir a DAW neste aparelho</b>.' },
     ];
     const probs = [
@@ -3952,7 +3952,7 @@ const Guia = (() => {
     });
     L.push('', '-- SE NÃO FUNCIONAR ' + '-'.repeat(52), '');
     g.probs.forEach(([q, a]) => L.push('* ' + plain(q), '  ' + wrap(plain(a), '  '), ''));
-    L.push('Os nomes dos menus podem mudar um pouco conforme a versão do programa.', 'salvetheapp.web.app');
+    L.push('Os nomes dos menus podem mudar um pouco conforme a versão do programa.', 'salvetheapp-3cceb.web.app');
     return '﻿' + L.join('\r\n') + '\r\n';
   }
   const save = (name, data, type) => {
@@ -4010,7 +4010,7 @@ echo; read -n 1 -s -r -p "  Aperte uma tecla para fechar."
       if (g.kit) { try { files.push({ name: dir + 'dados.json', data: JSON.stringify(await dadosDoShow()) }); } catch { toast('O programa vai sem os dados do show. Baixe os dados em Banda › Modo local.'); } }
       save('salvetheapp-modo-local.zip', zip(files));
       toast('Programa baixado. Abra o .zip e siga os passos.');
-    } catch { toast(location.hostname.endsWith('web.app') || location.hostname.endsWith('firebaseapp.com') ? 'Não consegui montar o programa. Tente de novo.' : 'Baixe o programa abrindo o app pela internet (salvetheapp.web.app).'); }
+    } catch { toast(location.hostname.endsWith('web.app') || location.hostname.endsWith('firebaseapp.com') ? 'Não consegui montar o programa. Tente de novo.' : 'Baixe o programa abrindo o app pela internet (salvetheapp-3cceb.web.app).'); }
   }
 
   /* ---- tela ---- */
