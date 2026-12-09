@@ -1869,13 +1869,16 @@ document.querySelectorAll('.tool[data-tool]').forEach(b => b.onclick = () => set
 (() => {
   new MutationObserver(() => $('#sideRBtn').classList.toggle('live', $('#logicBtn').classList.contains('live'))).observe($('#logicBtn'), { attributes: true, attributeFilter: ['class'] });
 })();
-function setLayer(l) {
-  S.layer = l; ls.set('layer', l);
+// the notes tab ("Em comum" / "Minhas") is remembered for each band: the same person may be the owner of one band and only a
+// musician in another, so the tab of one band never carries over to the other
+const layerKey = () => 'layer' + (window.SALVE && SALVE.ctx().band ? ':' + SALVE.ctx().band : '');
+function setLayer(l, quiet) {
+  S.layer = l; ls.set(layerKey(), l);
   document.querySelectorAll('.layers button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layer === l)));
   if (S.tool !== 'read' && !canEditLayer()) setTool('read');
   document.querySelectorAll('.noteedit').forEach(n => n.remove());
   repaintAll();
-  if (l === 'common' && !canEditLayer('common')) toast('Em comum: anotações que todos veem. Só o administrador edita.');
+  if (!quiet && l === 'common' && !canEditLayer('common')) toast('Banda toda: anotações que todos veem. Só o dono e os editores mexem aqui.');
 }
 document.querySelectorAll('.layers button').forEach(b => b.onclick = () => { if (b.dataset.layer !== S.layer) setLayer(b.dataset.layer); });
 document.querySelectorAll('.swatch').forEach(b => b.onclick = () => {
@@ -4875,7 +4878,8 @@ async function boot() {
   document.body.classList.toggle('readonly-common', !S.canWrite);
   if (S.personal) { $('#addBtn').hidden = true; }
   $('#regenBtn').hidden = !S.canWrite; $('#editCaioBtn').hidden = !S.canWrite;
-  setLayer(ls.get('layer', S.canWrite ? 'common' : 'mine'));
+  // a musician starts in "Minhas"; only a tab chosen in THIS band comes back (the old one-for-all memory is not used)
+  setLayer(ls.get(layerKey(), S.canWrite ? 'common' : 'mine'), true);
   Home.setRole(S.canWrite, !S.uid);
   if (db) Logic.init();
   if (!db) {

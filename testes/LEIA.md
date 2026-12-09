@@ -9,6 +9,10 @@
   (gavetas), e os avisos dos robôs com o botão Ensaio. `FOTOS=pasta` salva os prints.
 - `node testes/convite.js`: "Link para músico/editor" copia a mensagem pronta (banda, quem convidou, link) e o código de acesso
   copia o convite para testar o app que salva músicos.
+- `node testes/papel_por_banda.js`: a mesma pessoa é dona da banda A e só músico da banda B: cada banda abre com o papel dela e
+  lembra a sua própria aba de anotações ("Só eu" / "Banda toda"); o músico começa em "Só eu" e não vê, ao abrir, o aviso "Só o dono e os editores
+  mexem aqui". O lado do banco de dados (poder de dono só na A, papel trocado pelo dono, banda de onde a pessoa foi tirada
+  sai da lista "Suas bandas") roda no emulador: `papel_por_banda_regras.mjs`, como o `regras_firestore.mjs`.
 - `node testes/instalar.js`: no celular e no tablet (iPhone, iPad, Android) aparece "Instalar o app" com o passo a passo para pôr
   o ícone na tela de início; no computador e quando já abriu pelo ícone, não aparece. `FOTOS=pasta` salva os prints.
 - `node testes/sugestoes.js`: "Sugerir melhoria" (menu e tela inicial) manda ideia ou problema com a tela, o aparelho, os
