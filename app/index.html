@@ -1292,7 +1292,7 @@ window.APP_VERSION = '20261127125611';
 (() => {
   const check = () => fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.v || v.v === window.APP_VERSION || window.APP_VERSION === 'dev') return;
-    const busy = [...document.querySelectorAll('audio')].some(a => !a.paused) || window.__playing?.();
+    const busy = [...document.querySelectorAll('audio')].some(a => !a.paused) || window.__playing?.() || window.__playerTocando?.();
     if (!busy) location.reload(); else setTimeout(check, 30000);
   }).catch(() => {});
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
@@ -3498,7 +3498,7 @@ const Player = (() => {
     const done = () => { unlocking = false; audio.muted = !!(P.data && mixKey() === null); soundOn(); };
     audio.play().then(() => { audio.pause(); done(); }, done);
   }
-  return { sync, renderMode, showBar, pause, drive, unlock, lockCount, open: () => { if (!P.open) setOpen(true); }, refollow: () => { if (S.logic?.active || S.logic?.following) followBar(P.lastBar, true, true); else if (pane0Ready()) followBar(P.lastBar, true); } };
+  return { sync, renderMode, showBar, pause, drive, unlock, lockCount, tocando: () => !audio.paused, open: () => { if (!P.open) setOpen(true); }, refollow: () => { if (S.logic?.active || S.logic?.following) followBar(P.lastBar, true, true); else if (pane0Ready()) followBar(P.lastBar, true); } };
 })();
 
 
@@ -4899,6 +4899,7 @@ async function boot() {
     setSongs(snap.docs.map(d => ({ id: d.id, ...d.data() })));
   }, () => { clearTimeout(timer); status('sem conexão'); });
 }
+window.__playerTocando = () => Player.tocando();   // the auto-update (script above) also waits while the player plays
 window.salveApp = { S, el, toast, currentSong, Versions, Robo, instalar: () => Instalar.show() };
 /* ---------- avisos ao abrir o app: as novidades da pessoa (users/{uid}/avisos, hoje "uso ilimitado liberado", só o dono
    da banda) e os avisos do salvetheapp para todos (comunicados/{id}, do painel de admin; "só quem instalou" aparece só
@@ -4916,7 +4917,7 @@ const Novidades = (() => {
       ...gerais.filter(x => !vistos.has(x.id) && (x.quem !== 'instalado' || daqui)).map(x => ({ ...x, texto: x.texto, de: 'geral' }))];
   }
   function mostra(xs) {
-    const a = xs.shift(); if (!a) { aberto = false; return; }
+    const a = xs.shift(); if (!a) { aberto = false; setTimeout(ver, 300); return; }   // a news that arrived meanwhile (e.g. after signing in)
     const scrim = el('div', 'scrim novidade'), m = el('div', 'modal novidade'); m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
     m.innerHTML = `<div class="eyebrow">${a.tipo === 'semLimite' ? 'Boa notícia' : 'Aviso do salvetheapp'}</div><h3>${escH(a.titulo)}</h3><p>${escH(a.texto)}</p>
       <div class="bsec" id="nAv" hidden></div><div class="nfoot"><button class="btn primary" id="nOk" type="button">Ok</button></div>`;
@@ -4935,11 +4936,12 @@ const Novidades = (() => {
     m.querySelector('#nOk').focus();
   }
   // never over someone playing: the Ensaio on, an audio playing or the app following the DAW (the same test as the auto-update)
-  const tocando = () => (typeof Avisos !== 'undefined' && Avisos.ensaio()) || [...document.querySelectorAll('audio')].some(a => !a.paused) || !!(window.__playing && window.__playing());
+  const tocando = () => (typeof Avisos !== 'undefined' && Avisos.ensaio()) || (typeof Player !== 'undefined' && Player.tocando()) ||
+    [...document.querySelectorAll('audio')].some(a => !a.paused) || !!(window.__playing && window.__playing());
   async function ver() {
     if (aberto || tocando()) return;
     const xs = await fila().catch(() => []);
-    if (!xs.length || aberto) return;
+    if (!xs.length || aberto || tocando()) return;   // again: the music may have started while we were reading
     aberto = true; mostra(xs);
   }
   // the app was in the background (e.g. the phone alert brought it to the front): look again, at most once a minute

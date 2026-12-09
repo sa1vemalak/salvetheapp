@@ -99,7 +99,7 @@
             toast('Este aparelho não recebe mais os avisos.'); desenha(); }));
         } else {
           corpo.dataset.estado = 'desligado';
-          passos.push(compacto ? 'Quer receber os próximos avisos no celular, mesmo com o app fechado?' : 'Receba no celular os avisos da sua banda e do salvetheapp, mesmo com o app fechado. Toque em Ativar e, quando o aparelho perguntar, escolha "Permitir".');
+          passos.push(compacto ? 'Quer receber os próximos avisos no celular, mesmo com o app fechado?' : 'Receba no celular os avisos da sua banda e do salvetheapp, mesmo com o app fechado. Toque em "Ativar avisos" e, quando o aparelho perguntar, escolha "Permitir".');
           botoes.append(botao('Ativar avisos neste aparelho', compacto ? '' : 'primary', async () => { if (await ativar(s.estado.publica)) desenha(); }));
         }
       }

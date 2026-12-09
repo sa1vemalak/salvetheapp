@@ -142,7 +142,7 @@ async function navegador() {
     if (!f.startsWith(APP) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
     let b = fs.readFileSync(f);
     if (f.endsWith('index.html')) b = String(b).replace('<script src="aviso-conta.js">', `<script>${fake}</script><script src="aviso-conta.js">`)
-      .replace('boot();\n})();', 'window.__t = { S, Novidades, Avisos };\nboot();\n})();');
+      .replace('boot();\n})();', 'window.__t = { S, Novidades, Avisos, Player };\nboot();\n})();');
     if (f.endsWith('admin.html')) b = String(b).replace('<script src="admin.js">', `<script>${fake}</script><script src="admin.js">`);
     r.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); r.end(b);
   });
@@ -207,7 +207,13 @@ async function navegador() {
   await p.context().close();
   p = await pagina(devices['iPhone 13'], FAKE(true, false));
   await p.evaluate(() => { window.__playing = () => true; window.__t.S.uid = 'ana'; return window.__t.Novidades.ver(); }); await p.waitForTimeout(400);
-  confere('seguindo a DAW (ou com música tocando) nada abre por cima da partitura', !(await p.$('.modal.novidade')));
+  confere('seguindo a DAW nada abre por cima da partitura', !(await p.$('.modal.novidade')));
+  await p.context().close();
+  p = await pagina(devices['iPhone 13'], FAKE(true, false));
+  await p.evaluate(() => { window.__t.Player.tocando = () => true; window.__t.S.uid = 'ana'; return window.__t.Novidades.ver(); }); await p.waitForTimeout(400);
+  confere('com o player tocando nada abre por cima da partitura', !(await p.$('.modal.novidade')));
+  await p.evaluate(() => { window.__t.Player.tocando = () => false; return window.__t.Novidades.ver(); }); await p.waitForSelector('.modal.novidade', { timeout: 3000 }).catch(() => {});
+  confere('quando a música para, o aviso aparece', !!(await p.$('.modal.novidade')));
   await p.context().close();
   console.log('App: aberto pelo ícone e parado na tela de entrar (sem login)');
   p = await pagina(devices['iPhone 13'], FAKE(true, false));
