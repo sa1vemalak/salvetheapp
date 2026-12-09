@@ -3,7 +3,7 @@
    The app keeps talking to the same small window.claude API (db / user); this file maps its collections onto the
    band and show that are open, and shows the entry screens (login, create a band, accept an invite, pick a show). */
 import { initializeApp } from 'firebase/app';
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, increment } from 'firebase/firestore';
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, increment, deleteField, FieldPath } from 'firebase/firestore';
 import { getStorage, ref as sref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signInWithCustomToken, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, updateProfile } from 'firebase/auth';
 
@@ -84,6 +84,10 @@ async function myBands() {
 }
 async function noteBand(id, name, role) {
   await setDoc(doc(fs, 'users', CTX.user.uid), { bands: { [id]: { name, role } }, email: CTX.user.email || '', name: CTX.user.displayName || '' }, { merge: true });
+}
+// a band the person was taken out of (or that was deleted) leaves their list of bands
+async function forgetBand(id) {
+  await updateDoc(doc(fs, 'users', CTX.user.uid), new FieldPath('bands', id), deleteField()).catch(() => {});
 }
 // signup is invite-only for now: a new band needs an access code, unless signup is open or the person is an app admin
 async function signupState() {
@@ -251,11 +255,22 @@ function marcarAcesso() {
   if (acessoMarcado === dia || !CTX.user) return; acessoMarcado = dia;
   setDoc(doc(fs, 'users', CTX.user.uid), { acessos: { [dia]: increment(1) }, ultimoAcesso: Date.now() }, { merge: true }).catch(() => {});
 }
-async function open(band, show) {
-  const b = await getDoc(doc(fs, 'bands', band));
-  const m = await getDoc(doc(fs, 'bands', band, 'members', CTX.user.uid));
-  if (!b.exists() || !m.exists()) throw new Error('Você não faz parte desta banda.');
+// the same person can be owner ('dono') of one band and only a musician in another: the role always comes from the
+// band being opened (bands/{b}/members/{uid}), never from the person
+async function open(band, show, listed) {
+  // the band can only be read by its members, so "permission-denied" here means the person is no longer in it
+  const fora = e => e && e.code === 'permission-denied';
+  let b, m;
+  try { m = await getDoc(doc(fs, 'bands', band, 'members', CTX.user.uid)); b = m.exists() ? await getDoc(doc(fs, 'bands', band)) : null; }
+  catch (e) { if (!fora(e)) throw e; m = null; b = null; }
+  if (!b || !b.exists() || !m || !m.exists()) {
+    if (listed) forgetBand(band);   // not awaited: without internet the entry screen never waits for this
+    const err = new Error(listed ? `Você não faz mais parte da banda "${listed.name || band}". Ela saiu da sua lista.` : 'Você não faz parte desta banda.');
+    err.fora = band; throw err;
+  }
   CTX.band = band; CTX.bandName = b.data().name; CTX.role = m.data().role;
+  // keep the list of bands ("Suas bandas") in step: the owner may have changed this person's role, or the band's name
+  if (!listed || listed.role !== CTX.role || listed.name !== CTX.bandName) noteBand(band, CTX.bandName, CTX.role).catch(() => {});
   const shows = await listShows(band);
   const sh = shows.find(s => s.id === show) || shows[0];
   CTX.show = sh ? sh.id : null; CTX.showName = sh ? sh.name : ''; CTX.order = sh ? (sh.order || []) : [];
@@ -404,7 +419,7 @@ async function start() {
     try { sessionStorage.removeItem('salve:convite'); } catch {}
     const u = new URL(location.href); u.searchParams.delete('convite'); history.replaceState(null, '', u);
   }
-  const bands = await myBands();
+  let bands = await myBands();
   let forcePick = false; try { forcePick = !!sessionStorage.getItem('salve:pick'); sessionStorage.removeItem('salve:pick'); } catch {}
   if (!target && !forcePick) {
     const last = recall();
@@ -417,8 +432,8 @@ async function start() {
       st.team = st.admin || (await teamState().catch(() => ({ team: false }))).team;
       target = await pickScreen(bands, invErr, st);
     }
-    try { await open(target.band, target.show); break; }
-    catch (e) { invErr = e.message; target = null; }
+    try { await open(target.band, target.show, bands.find(b => b.id === target.band)); break; }
+    catch (e) { invErr = e.message; target = null; if (e.fora) bands = bands.filter(b => b.id !== e.fora); }
   }
   closeGate();
 }
