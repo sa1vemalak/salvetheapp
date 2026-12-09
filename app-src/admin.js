@@ -96,7 +96,7 @@ function resumo(main) {
     numero(r.ativosHoje, 'usaram hoje', `${r.ativos7} na semana · ${r.ativos30} no mês`, 'pessoas'),
     numero(real(r.gastoMes), 'robôs em ' + nomeMes(r.mes), r.bandasNoLimite ? `${r.bandasNoLimite} banda${r.bandasNoLimite > 1 ? 's' : ''} no limite` : `limite ${real(R.config.limiteReais)} por banda`, 'bandas'),
     numero(r.sugestoesAbertas, 'sugestões abertas', r.bugsNaFila || r.prsParaJuntar ? `${r.bugsNaFila} na fila da correção · ${r.prsParaJuntar} PR para juntar` : 'nada na fila da correção', 'sugestoes'),
-    numero(r.betaNovos || 0, (r.betaNovos || 0) === 1 ? 'pedido de teste esperando' : 'pedidos de teste esperando', 'pela página salvetheapp-3cceb.web.app/beta', 'beta'),
+    numero(r.betaNovos || 0, (r.betaNovos || 0) === 1 ? 'pedido de teste esperando' : 'pedidos de teste esperando', 'pela página salvetheapp.com.br/beta', 'beta'),
     numero(r.pessoas, 'pessoas com conta', `${r.bandas} bandas`, 'pessoas'),
     numero(r.caio14, 'perguntas ao Caio', 'nos últimos 14 dias'));
   main.append(nums);
@@ -156,11 +156,11 @@ function cadastros(main) {
 }
 
 /* ---------- Pedidos de teste (beta.html) ---------- */
-const LINK_BETA = 'https://salvetheapp-3cceb.web.app/beta';
+const LINK_BETA = 'https://salvetheapp.com.br/beta';
 const PAPEL = { lider: 'dono ou líder da banda', musico: 'músico', arranjador: 'arranjador ou copista', professor: 'professor ou maestro', outro: 'outro' };
 const CONHECEU = { video: 'pelo vídeo', instagram: 'pelo Instagram', amigo: 'por um amigo', banda: 'pela banda', outro: 'outro jeito' };
 const conviteBeta = p => `Oi, ${(p.nome || '').split(' ')[0] || 'tudo bem'}! Seu acesso ao teste do salvetheapp foi aprovado.\n\n` +
-  `1. Abra https://salvetheapp-3cceb.web.app\n2. Crie a sua conta (Google ou e-mail)\n3. Escreva o nome da banda, ponha o código ${p.codigo} em "Código de acesso" e toque em "Criar banda"\n\n` +
+  `1. Abra https://salvetheapp.com.br\n2. Crie a sua conta (Google ou e-mail)\n3. Escreva o nome da banda, ponha o código ${p.codigo} em "Código de acesso" e toque em "Criar banda"\n\n` +
   `Depois chame a sua banda pelos botões "Link para músico" e "Link para editor", no menu da banda. Qualquer dúvida, responda esta mensagem.`;
 function enviar(p) {
   const d = el('div', 'row');
@@ -435,7 +435,7 @@ async function acesso(main) {
   const novo = el('button', 'btn primary', 'Criar código'); novo.type = 'button';
   row.append(lim, nota, novo); k.append(row);
   const lista = el('div', 'list'); k.append(lista); main.append(k);
-  const convite = c2 => `Você foi convidado para testar o salvetheapp, o app que salva músicos.\nAbra https://salvetheapp-3cceb.web.app, entre com a sua conta, toque em "Criar banda" e use o código ${c2}.`;
+  const convite = c2 => `Você foi convidado para testar o salvetheapp, o app que salva músicos.\nAbra https://salvetheapp.com.br, entre com a sua conta, toque em "Criar banda" e use o código ${c2}.`;
   const desenha = async () => {
     let cods = [];
     try { cods = TESTE ? (TESTE.codigos || []) : (await getDocs(collection(fs, 'codigos'))).docs.map(d => ({ id: d.id, ...d.data() })); } catch { lista.replaceChildren(el('p', 'muted', 'Não consegui ler os códigos.')); return; }

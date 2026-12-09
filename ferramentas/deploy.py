@@ -172,7 +172,7 @@ cfg = {'headers': [
     {'regex': '^/$', 'headers': {'Cache-Control': 'no-cache'}},
     {'glob': '/scores/**', 'headers': {'Cache-Control': 'no-cache'}}],
     'cleanUrls': False,
-    # salvetheapp-3cceb.web.app/beta = a página pública de pedido de acesso ao teste
+    # salvetheapp.com.br/beta (e os .web.app) = a página pública de pedido de acesso ao teste
     'rewrites': [{'glob': '/beta', 'path': '/beta.html'}]}
 
 for site in SITES:

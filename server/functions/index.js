@@ -22,7 +22,7 @@ admin.initializeApp();
 const db = admin.firestore();
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 
-const ORIGINS = ['https://salvetheapp.web.app', 'https://salvetheapp.firebaseapp.com', 'https://salvetheapp-3cceb.web.app',
+const ORIGINS = ['https://salvetheapp.com.br', 'https://www.salvetheapp.com.br', 'https://salvetheapp.web.app', 'https://salvetheapp.firebaseapp.com', 'https://salvetheapp-3cceb.web.app',
   'https://salvetheapp-3cceb.firebaseapp.com', 'http://localhost:8795'];
 const MAX_STEPS = 14;           // model turns per question (reading, checking and a retried proposal)
 const TIME_BUDGET_MS = 330e3;   // stop starting new model turns after this, so the answer arrives before the 540 s limit
