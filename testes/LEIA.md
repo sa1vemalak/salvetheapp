@@ -24,6 +24,10 @@
   (função `avisoBeta` + `server/functions/avisos.js` + `app/sw.js`): só aceita serviço de aviso de verdade, só o dono liga/tira/testa,
   o texto vai cifrado só para aparelhos de quem ainda é admin, aparelho que sumiu é apagado; a notificação abre o painel na aba
   Pedidos de teste; o cartão "Aviso no celular" (iPhone fora do app instalado, bloqueado, ativar, teste, desligar). `FOTOS=pasta` salva os prints.
+- `node testes/aviso_ilimitado.js` (depois de `cd server/functions && npm ci`): liberar uma banda do limite no painel avisa o dono da
+  banda (aviso dentro do app + notificação nos aparelhos que ele ligou, só quando muda para sem limite); a função `avisosConta`
+  (cada um liga/tira/testa só os seus aparelhos); "Avisar todos" no painel (ex.: "o app já voltou", só para quem instalou o ícone);
+  o aviso que aparece ao abrir o app (uma vez, nada com o Ensaio ligado) e "Avisos no celular" na tela da banda. `FOTOS=pasta` salva os prints.
 - `node testes/painel.js` (depois de `cd server/functions && npm ci`): a função `painel` só responde ao admin (401/403 para os outros)
   e junta cadastros, frequência, custo por banda e sugestões; as ações mexem só no "visto", no limite e em quem entra na Equipe do Salve (equipe/{uid}).
 - `node testes/juri.js`: o júri das sugestões (três avaliadores, a maioria decide, bug confirmado vai para a correção

@@ -5,11 +5,14 @@
    GET               -> the report: resumo, cadastros, pessoas, bandas (with the robots' cost), caio, sugestoes, config
    POST { acao }     -> 'visto'                       marks the new signups as seen (admins/{uid}.painelVistoEm)
                         'limite', reais               the monthly robot budget per band (sistema/gasto.limiteReais)
-                        'semLimite', banda, valor     a band with no budget limit (sistema/gasto.semLimite)
+                        'semLimite', banda, valor     a band with no budget limit (sistema/gasto.semLimite); when it is freed,
+                                                      the band's owner is told (avisos.liberouBanda: in the app + phone)
                         'beta', id, decisao           a beta request (beta.js): aprovar (makes a 1-band access code), recusar,
                                                       reabrir, apagar
                         'equipe', uid, valor          who opens the "Equipe do Salve" page (equipe/{uid}: created or
                                                       deleted only here; the Firestore and Storage rules read it)
+                        'comunicado', fazer           a notice to everyone (avisos.js): lista, enviar (titulo, texto, quem:
+                                                      instalado|todos), apagar (id)
                         'avisos', fazer               the phone alert of new beta requests (avisos.js): estado, ligar
                                                       (inscricao, aparelho), desligar, testar
 
@@ -166,11 +169,18 @@ async function acao(db, uid, b) {
   if (a === 'semLimite') {
     const banda = String(b.banda || '');
     if (!/^[\w.-]{1,120}$/.test(banda) || !(await db.collection('bands').doc(banda).get()).exists) return { code: 400, erro: 'banda não encontrada' };
-    const F = admin.firestore.FieldValue;
-    await ref.set({ semLimite: b.valor ? F.arrayUnion(banda) : F.arrayRemove(banda) }, { merge: true }); return { ok: true };
+    const F = admin.firestore.FieldValue, g = await ref.get();
+    const antes = g.exists && Array.isArray((g.data() || {}).semLimite) && g.data().semLimite.includes(banda);
+    await ref.set({ semLimite: b.valor ? F.arrayUnion(banda) : F.arrayRemove(banda) }, { merge: true });
+    // the band screen ("Robôs neste mês") reads bands/{b}/uso/{mês}: show the change right away, not only after the next use
+    await db.collection('bands').doc(banda).collection('uso').doc(diaBR().slice(0, 7)).set({ semLimite: !!b.valor }, { merge: true }).catch(() => {});
+    // only when it really changes from limited to free: the band's owner gets the alert (in the app and on the phone)
+    if (b.valor && !antes) { const r = await avisos.liberouBanda(db, banda).catch(e => { console.error('aviso semLimite:', e); return null; }); return { ok: true, aviso: r }; }
+    return { ok: true };
   }
   if (a === 'beta') return beta.decide(db, uid, b);
   if (a === 'avisos') return avisos.painel(db, uid, b);
+  if (a === 'comunicado') return avisos.comunicado(db, uid, b);
   if (a === 'equipe') {
     const alvo = String(b.uid || '');
     if (!/^[\w-]{1,128}$/.test(alvo)) return { code: 400, erro: 'pessoa não encontrada' };

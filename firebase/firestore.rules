@@ -193,7 +193,12 @@ service cloud.firestore {
     // them); ONLY the app owner reads them, and decides in the admin panel (function painel).
     match /pedidosBeta/{id} { allow read: if isAdmin(); allow write: if false; }
     // the phone alert of new beta requests (server/functions/avisos.js): avisosAdmin/{id} (the owner's devices) and
-    // sistema/avisos (the alert keys) have NO rule on purpose: only the server reads and writes them.
+    // sistema/avisos (the alert keys) have NO rule on purpose: only the server reads and writes them. The same for
+    // avisosConta/{id} (anyone's devices for the alert "uso ilimitado liberado"; function avisosConta). That alert also goes
+    // inside the app in users/{uid}/avisos/{id} (rule of users/{uid}/** above: only the person reads it and marks it seen).
+    // notices from the app owner to everyone (e.g. "o sistema caiu mas já voltou"): written only by the server (function
+    // painel, acao 'comunicado'); anyone opening the app reads them, so they are never private
+    match /comunicados/{id} { allow read: if true; allow write: if false; }
     // the key the daily fixing routine uses to read confirmed bugs (created by the server; the owner copies it)
     match /sistema/rotina { allow read: if isAdmin(); }
     // the writing rules the AI arranger follows (one doc, every edit keeps the text before it in /versoes)
