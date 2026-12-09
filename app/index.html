@@ -3498,7 +3498,7 @@ const Player = (() => {
     const done = () => { unlocking = false; audio.muted = !!(P.data && mixKey() === null); soundOn(); };
     audio.play().then(() => { audio.pause(); done(); }, done);
   }
-  return { sync, renderMode, showBar, pause, drive, unlock, lockCount, tocando: () => !audio.paused, open: () => { if (!P.open) setOpen(true); }, refollow: () => { if (S.logic?.active || S.logic?.following) followBar(P.lastBar, true, true); else if (pane0Ready()) followBar(P.lastBar, true); } };
+  return { sync, renderMode, showBar, pause, drive, unlock, lockCount, tocando: () => !audio.paused || !!(typeof M !== 'undefined' && M.counting) || !!P.want, open: () => { if (!P.open) setOpen(true); }, refollow: () => { if (S.logic?.active || S.logic?.following) followBar(P.lastBar, true, true); else if (pane0Ready()) followBar(P.lastBar, true); } };
 })();
 
 
@@ -4930,7 +4930,7 @@ const Novidades = (() => {
       scrim.remove(); m.remove();
       if (a.de === 'meu') SALVE.novidadeVista(a.id).catch(() => {});
       else ls.set('comunicadosVistos', [...new Set([...ls.get('comunicadosVistos', []), a.id])].slice(-100));
-      mostra(xs);
+      if (tocando()) aberto = false; else mostra(xs);   // the rest waits if the music started meanwhile
     };
     m.querySelector('#nOk').onclick = ok;   // only the Ok closes it: a tap outside by mistake does not lose the news
     m.querySelector('#nOk').focus();
