@@ -1,7 +1,7 @@
 """Publica o app (pasta app/ do repositório) no Firebase Hosting.
 
 Uso (da raiz do repositório):
-    python3 ferramentas/deploy.py            # publica no endereço do app (salvetheapp-3cceb.web.app)
+    python3 ferramentas/deploy.py            # publica nos dois endereços (salvetheapp-3cceb.web.app e salvetheapp.web.app)
     SITE=salvetheapp python3 ferramentas/deploy.py   # só um deles
     DRY=1 python3 ferramentas/deploy.py      # só confere, não publica
     FULL=1 python3 ferramentas/deploy.py     # conferência pesada depois de publicar (baixa todos os áudios)
@@ -24,7 +24,9 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
 PROJ = 'salvetheapp-3cceb'
 API = 'https://firebasehosting.googleapis.com/v1beta1'
-SITES = os.environ['SITE'].split(',') if os.environ.get('SITE') else ['salvetheapp-3cceb']  # salvetheapp.web.app (projeto pnpl10y) caiu em 12/2026; volta para a lista se o Firebase devolver
+# salvetheapp.web.app (projeto pnpl10y) caiu em 12/2026 e voltou em 09/12/2026: publica nos dois de novo (quem instalou o
+# ícone pelo endereço antigo continua recebendo o app novo). Se ele cair outra vez: SITE=salvetheapp-3cceb
+SITES = os.environ['SITE'].split(',') if os.environ.get('SITE') else ['salvetheapp-3cceb', 'salvetheapp']
 DADOS = re.compile(r'^/?(scores|_blob)/')          # dados das bandas: ficam no ar, não no repositório
 GERADOS = {'index.html', 'fb.js', 'version.json', 'local/manifest.json', 'local/index.html', 'local/local.js', 'local/servidor.js'}
 DRY, FORCE = bool(os.environ.get('DRY')), bool(os.environ.get('FORCE'))

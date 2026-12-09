@@ -499,9 +499,52 @@ function relatorios(main) {
   main.append(el('p', 'muted small center', `Atualizado ${quando(R.geradoEm)}.`));
 }
 
+/* ---------- Avisar todos: um aviso do salvetheapp para quem usa o app (server/functions/avisos.js, comunicado) ----------
+   Aparece uma vez em cada aparelho quando a pessoa abre o app (dos últimos 30 dias); quem ligou os avisos no celular
+   recebe também a notificação. "Só quem instalou" = só quando o app é aberto pelo ícone da tela de início. */
+const MODELO_QUEDA = { titulo: 'O app já voltou', texto: 'O salvetheapp ficou fora do ar por um tempo, mas já voltou e está tudo funcionando. Suas músicas e anotações continuam salvas. Obrigado pela paciência!' };
+let COMUNICADOS = null;
+function avisarAba(main) {
+  const c = card('Avisar todos', 'Mande um aviso para quem usa o app. Ele aparece uma vez, na próxima vez que a pessoa abrir o app (vale por 30 dias). Quem ligou os avisos no celular recebe também a notificação na hora.');
+  const lt = el('label', '', 'Título'), it = el('input'); it.type = 'text'; it.maxLength = 80; it.id = 'cTitulo'; lt.append(it);
+  const lx = el('label', '', 'Mensagem'), ix = el('textarea'); ix.rows = 4; ix.maxLength = 300; ix.id = 'cTexto'; lx.append(ix);
+  it.value = MODELO_QUEDA.titulo; ix.value = MODELO_QUEDA.texto;
+  const quem = el('div', 'row'); quem.setAttribute('role', 'radiogroup');
+  const opc = (v, t, marcado) => { const l = el('label', 'row small'); const r = el('input'); r.type = 'radio'; r.name = 'cQuem'; r.value = v; r.checked = marcado; l.append(r, document.createTextNode(' ' + t)); return l; };
+  quem.append(opc('instalado', 'Só quem instalou o ícone do app', true), opc('todos', 'Todos que abrirem o app', false));
+  const enviar = el('button', 'btn primary', 'Mandar o aviso'); enviar.type = 'button'; enviar.id = 'cEnviar';
+  enviar.onclick = async () => {
+    const titulo = it.value.trim(), texto = ix.value.trim(), q = (c.querySelector('input[name=cQuem]:checked') || {}).value || 'instalado';
+    if (titulo.length < 3 || texto.length < 3) return toast('Escreva o título e a mensagem.');
+    if (!(TESTE && TESTE.semConfirmar) && !confirm(`Mandar este aviso para ${q === 'todos' ? 'todos que abrirem o app' : 'quem instalou o ícone do app'}?\n\n${titulo}\n${texto}`)) return;
+    enviar.disabled = true;
+    try {
+      const r = await chamar('POST', { acao: 'comunicado', fazer: 'enviar', titulo, texto, quem: q });
+      COMUNICADOS = null; toast(r.enviados ? `Aviso mandado. ${r.enviados} celular${r.enviados > 1 ? 'es' : ''} recebe${r.enviados > 1 ? 'm' : ''} na hora; os outros veem ao abrir o app.` : 'Aviso mandado. Aparece para cada pessoa quando ela abrir o app.');
+      abrir('avisar');
+    } catch (e) { toast(e.message || 'Não consegui mandar.'); }
+    enviar.disabled = false;
+  };
+  c.append(lt, lx, quem, el('p', 'muted small', 'Lembrete: quem instalou o ícone pelo endereço antigo (salvetheapp.web.app) só vê o aviso depois que o app for publicado lá também.'), enviar);
+  main.append(c);
+  const h = card('Avisos mandados', ''); const l = el('div', 'lista'); h.append(l); main.append(h);
+  const pinta = () => {
+    const xs = (COMUNICADOS || []);
+    if (!xs.length) return l.replaceChildren(el('p', 'muted small', 'Nenhum aviso ainda.'));
+    l.replaceChildren(...xs.map(x => { const row = el('div', 'item row between'); row.dataset.id = x.id;
+      const tx = el('div'); tx.append(el('b', '', x.titulo), el('p', 'small', x.texto), el('p', 'muted small', `${quando(x.em)} · ${x.quem === 'todos' ? 'todos' : 'só quem instalou'}${Date.now() - x.em > 30 * 864e5 ? ' · já não aparece (mais de 30 dias)' : ''}`));
+      const b = el('button', 'btn ghost', 'Apagar'); b.type = 'button';
+      b.onclick = async () => { b.disabled = true; try { await chamar('POST', { acao: 'comunicado', fazer: 'apagar', id: x.id }); COMUNICADOS = COMUNICADOS.filter(y => y.id !== x.id); pinta(); toast('Aviso apagado. Quem ainda não abriu o app não vê mais.'); } catch { b.disabled = false; toast('Não consegui apagar.'); } };
+      row.append(tx, b); return row; }));
+  };
+  if (COMUNICADOS) pinta();
+  else { l.replaceChildren(el('p', 'muted small', 'carregando…'));
+    chamar('POST', { acao: 'comunicado', fazer: 'lista' }).then(r => { COMUNICADOS = r.comunicados || []; pinta(); }, () => l.replaceChildren(el('p', 'muted small', 'Não consegui carregar. Depois de publicar as funções, toque em Atualizar.'))); }
+}
+
 /* ---------- page ---------- */
 const TABS = [['resumo', 'Resumo', resumo], ['cadastros', 'Cadastros', cadastros], ['beta', 'Pedidos de teste', betaAba], ['pessoas', 'Pessoas', pessoas], ['equipe', 'Equipe do Salve', equipeCard], ['bandas', 'Bandas e custo', bandas],
-  ['sugestoes', 'Sugestões', sugestoes], ['acesso', 'Acesso', acesso], ['relatorios', 'Relatórios', relatorios]];
+  ['sugestoes', 'Sugestões', sugestoes], ['avisar', 'Avisar todos', avisarAba], ['acesso', 'Acesso', acesso], ['relatorios', 'Relatórios', relatorios]];
 function marcaAba() {
   [['cadastros', 'Cadastros', R.resumo.novasNaoVistas], ['beta', 'Pedidos de teste', R.resumo.betaNovos]].forEach(([k, t, n]) => {
     const b = document.querySelector(`[data-k="${k}"]`); if (!b) return;

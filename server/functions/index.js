@@ -623,6 +623,15 @@ exports.avisoBeta = onDocumentCreated({ document: 'pedidosBeta/{id}', region: 's
   const r = await avisos.novoPedido(db, event.data.data() || {}, event.params.id);
   console.log('aviso do pedido de teste:', JSON.stringify(r));
 });
+// anyone signed in turns the phone alerts on/off for their own devices (avisos.js, conta); today: "uso ilimitado liberado"
+exports.avisosConta = onRequest({ region: 'southamerica-east1', timeoutSeconds: 30, cors: ORIGINS, maxInstances: 3 }, async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).end();
+  let user;
+  try { user = await admin.auth().verifyIdToken(String(req.headers.authorization || '').replace(/^Bearer /, '')); }
+  catch { return res.status(401).json({ erro: 'Entre no app de novo.' }); }
+  try { const r = await avisos.conta(db, user.uid, req.body || {}); return res.status(r.code || 200).json(r); }
+  catch (e) { console.error('avisosConta:', e); return res.status(500).json({ erro: 'Não consegui agora. Tente de novo daqui a pouco.' }); }
+});
 exports.painel = onRequest({ region: 'southamerica-east1', timeoutSeconds: 60, memory: '512MiB', cors: ORIGINS, maxInstances: 2 }, painel.handler(db));
 Object.defineProperty(exports, '__rotina', { value: rotina, enumerable: false });
 exports.__fotosDoPedido = fotosDoPedido;  // tests

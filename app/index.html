@@ -920,6 +920,14 @@ body.pode-instalar.at-home:not(.inst-adiado) .eqbtn { bottom: calc(64px + env(sa
 body.pode-instalar #instalarSide { display: flex; }
 .scrim.inst { z-index: 70; }
 .modal.guia.inst { z-index: 71; }
+/* aviso ao abrir o app (Novidades) */
+.modal.novidade { display: flex; flex-direction: column; gap: 10px; z-index: 72; }   /* acima da tela de entrar (quem abriu o ícone e ainda não entrou também vê) */
+.scrim.novidade { z-index: 71; }
+.modal.novidade p { margin: 0; line-height: 1.5; }
+.modal.novidade .nfoot { display: flex; justify-content: flex-end; }
+.modal.novidade .nfoot .btn { min-height: 44px; padding: 10px 30px; font-weight: 700; }
+.avconta { display: flex; flex-direction: column; gap: 8px; }
+.avconta .btn { min-height: 44px; }
 .inst-agora { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; border: 1px solid var(--line2, var(--line)); background: rgba(255,255,255,.03); }
 .inst-agora p { margin: 0; font-size: 14px; line-height: 1.5; }
 .inst-agora .btn { align-self: flex-start; padding: 12px 22px; font-size: 15px; font-weight: 700; }
@@ -1277,6 +1285,7 @@ body.pode-instalar.at-home:not(.inst-adiado) .eqbtn { bottom: calc(68px + env(sa
 <script src="lib/pdf.min.js"></script>
 <script src="partitura.js"></script>
 <script src="fb.js"></script>
+<script src="aviso-conta.js"></script>
 <script>
 /* keep the app up to date: when a newer version is published, reload (only when not playing) */
 window.APP_VERSION = '20261127125611';
@@ -1915,6 +1924,7 @@ const Band = (() => {
         <div class="brow"><button class="btn" data-inv="musico" type="button">Link para músico</button><button class="btn" data-inv="editor" type="button">Link para editor</button></div>
         <input id="bInvLink" readonly placeholder="o link aparece aqui" style="width:100%"></div>` : ''}
       ${editor ? `<div class="bsec" id="bUso"><b>Robôs neste mês</b><div class="hint" id="bUsoTxt">carregando…</div></div>` : ''}
+      ${owner ? `<div class="bsec" id="bAvisos"><b>Avisos no celular</b></div>` : ''}
       ${editor ? `<div class="bsec"><b>Modo local (sem internet)</b><div class="hint">Baixa os dados deste show para o programa do modo local. Coloque o arquivo <b>dados.json</b> na pasta do modo local, no lugar do antigo, e abra o “Atualizar salvetheapp”.</div><div class="brow" style="justify-content:flex-start"><button class="btn" id="bExport" type="button">Baixar dados deste show</button><button class="btn" id="bGuiaRede" type="button">Como tocar sem internet</button></div></div>` : ''}
       <div class="bsec"><b>Pessoas da banda</b><div class="blist" id="bMembers"><div class="hint">carregando…</div></div></div>
       <div class="bsec" id="bAdmin" hidden><b>Administração do salvetheapp</b><div class="hint">Só você vê isto. Enquanto o cadastro estiver fechado, criar banda nova exige um código de acesso. Entrar numa banda por convite continua livre. Para alguém testar o app com a própria banda (fora da sua), crie um código e toque em “Copiar convite”.</div>
@@ -1980,6 +1990,8 @@ const Band = (() => {
           : `${real(u.reais)} de R$ 20,00 usados. Quando chega a R$ 20, o Caio, o Malak e o Mestrinho param até o dia 1º do mês que vem.${partes ? ' ' + partes + '.' : ''}`;
       }, () => { usoTxt.textContent = 'Não consegui ler o gasto do mês.'; });
     }
+    // phone alerts for the band's owner (aviso-conta.js): e.g. when the app owner frees the band from the monthly limit
+    const bAv = m.querySelector('#bAvisos'); if (bAv && window.AvisoConta) AvisoConta.card(bAv);
     // members
     SALVE.members().then(list => {
       const box = m?.querySelector('#bMembers'); if (!box) return;
@@ -4855,6 +4867,7 @@ async function boot() {
   S.canWrite = who ? await who.canEdit().catch(() => false) : !!db;
   S.uid = who ? await who.id().catch(() => null) : null;
   if (S.uid) { AdminIcone.ver(); EquipeIcone.ver(); }
+  setTimeout(() => Novidades.ver(), 1200);   // after the screen settles; signed out too (the notices to everyone)
   S.personal = !!db && !S.canWrite;
   document.body.classList.toggle('musician', S.personal);
   document.body.classList.toggle('readonly-common', !S.canWrite);
@@ -4884,7 +4897,52 @@ async function boot() {
     setSongs(snap.docs.map(d => ({ id: d.id, ...d.data() })));
   }, () => { clearTimeout(timer); status('sem conexão'); });
 }
-window.salveApp = { S, el, toast, currentSong, Versions, Robo };  // for editor.js, which lives in its own file
+window.salveApp = { S, el, toast, currentSong, Versions, Robo, instalar: () => Instalar.show() };
+/* ---------- avisos ao abrir o app: as novidades da pessoa (users/{uid}/avisos, hoje "uso ilimitado liberado", só o dono
+   da banda) e os avisos do salvetheapp para todos (comunicados/{id}, do painel de admin; "só quem instalou" aparece só
+   quando o app foi aberto pelo ícone). Um de cada vez, com Ok grande; cada um aparece uma vez só. Com o Ensaio ligado
+   nada abre por cima da partitura: espera a próxima vez que o app abrir. ---------- */
+const Novidades = (() => {
+  const escH = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let aberto = false;
+  async function fila() {
+    if (!window.SALVE) return [];
+    const vistos = new Set(ls.get('comunicadosVistos', []));
+    const [meus, gerais] = await Promise.all([S.uid && SALVE.novidades ? SALVE.novidades().catch(() => []) : [], SALVE.comunicados ? SALVE.comunicados().catch(() => []) : []]);
+    const daqui = window.AvisoConta ? AvisoConta.instalado() : (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
+    return [...meus.map(x => ({ ...x, de: 'meu' })),
+      ...gerais.filter(x => !vistos.has(x.id) && (x.quem !== 'instalado' || daqui)).map(x => ({ ...x, texto: x.texto, de: 'geral' }))];
+  }
+  function mostra(xs) {
+    const a = xs.shift(); if (!a) { aberto = false; return; }
+    const scrim = el('div', 'scrim novidade'), m = el('div', 'modal novidade'); m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = `<div class="eyebrow">${a.tipo === 'semLimite' ? 'Boa notícia' : 'Aviso do salvetheapp'}</div><h3>${escH(a.titulo)}</h3><p>${escH(a.texto)}</p>
+      <div class="bsec" id="nAv" hidden></div><div class="nfoot"><button class="btn primary" id="nOk" type="button">Ok</button></div>`;
+    document.body.append(scrim, m);
+    // for whoever is signed in and can get phone alerts but has not turned them on here
+    if (S.uid && window.AvisoConta && AvisoConta.temPush()) {
+      AvisoConta.situacao().then(st => { const b = m.querySelector('#nAv'); if (b && st.pode && !st.ligado) { b.hidden = false; AvisoConta.card(b, true); } }).catch(() => {});
+    }
+    const ok = () => {
+      scrim.remove(); m.remove();
+      if (a.de === 'meu') SALVE.novidadeVista(a.id).catch(() => {});
+      else ls.set('comunicadosVistos', [...new Set([...ls.get('comunicadosVistos', []), a.id])].slice(-100));
+      mostra(xs);
+    };
+    m.querySelector('#nOk').onclick = ok; scrim.onclick = ok;
+    m.querySelector('#nOk').focus();
+  }
+  async function ver() {
+    if (aberto || (typeof Avisos !== 'undefined' && Avisos.ensaio())) return;
+    const xs = await fila().catch(() => []);
+    if (!xs.length || aberto) return;
+    aberto = true; mostra(xs);
+  }
+  // the app was in the background (e.g. the phone alert brought it to the front): look again, at most once a minute
+  let ultima = 0;
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - ultima > 60e3) { ultima = Date.now(); ver(); } });
+  return { ver };
+})();  // for editor.js, which lives in its own file
 // the admin panel icon: only for the app owner (the server checks again before showing anything)
 const AdminIcone = {
   async ver() {

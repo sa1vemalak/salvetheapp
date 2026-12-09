@@ -132,6 +132,19 @@ async function novosCadastros() {
     getDocs(query(collection(fs, 'pedidosBeta'), where('status', '==', 'novo'))).catch(() => null)]);   // beta requests waiting
   return { admin: true, novos: (s ? s.docs.filter(d => d.id !== CTX.user.uid).length : 0) + (b ? b.size : 0) };
 }
+// news for this person from the app (server/functions/avisos.js writes users/{uid}/avisos/{id}; today: "uso ilimitado liberado").
+// Only they read it; "Ok" marks it seen so it shows only once, on any device.
+async function novidades() {
+  if (!CTX.user) return [];
+  const s = await getDocs(query(collection(fs, 'users', CTX.user.uid, 'avisos'), where('visto', '==', false))).catch(() => null);
+  return s ? s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.em || 0) - (b.em || 0)) : [];
+}
+// notices from the app owner to everyone (comunicados/{id}, written by the server; the last 30 days). Works signed out too.
+async function comunicados() {
+  const s = await getDocs(query(collection(fs, 'comunicados'), where('em', '>', Date.now() - 30 * 864e5))).catch(() => null);
+  return s ? s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.em || 0) - (b.em || 0)) : [];
+}
+const novidadeVista = id => updateDoc(doc(fs, 'users', CTX.user.uid, 'avisos', String(id)), { visto: true, vistoEm: Date.now() });
 // the app team (admins + partners such as the band's arranger): suggestions, the AI arranger's rules and lessons
 async function teamState() {
   const [adm, eq] = await Promise.all([getDoc(doc(fs, 'admins', CTX.user.uid)).catch(() => null), getDoc(doc(fs, 'equipe', CTX.user.uid)).catch(() => null)]);
@@ -434,7 +447,7 @@ window.SALVE = {
   token: () => auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null),
   listShows, createShow: name => createShow(CTX.band, name), saveShow, deleteShow, library,
   makeInvite, members, setRole, removeMember, myBands,
-  signupState, novosCadastros, listCodes, newCode, setCodeActive, setSignupOpen, upload: uploadFile, teamState, team, sugerir,
+  signupState, novosCadastros, novidades, novidadeVista, comunicados, listCodes, newCode, setCodeActive, setSignupOpen, upload: uploadFile, teamState, team, sugerir,
   switchTo: (band, show) => { CTX.band = band; CTX.show = show; remember(); location.reload(); },
   switchBand: () => { try { localStorage.removeItem(LS); sessionStorage.setItem('salve:pick', '1'); } catch {} location.reload(); },
 };
