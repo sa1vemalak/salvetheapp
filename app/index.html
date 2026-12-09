@@ -175,7 +175,7 @@ body.reading .page .num { display: none; }
 .readexit svg { width: 20px; height: 20px; }
 .readexit.faded { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .readexit { transition: none; } }
-.toast { position: fixed; z-index: 40; left: 50%; top: calc(64px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; box-shadow: var(--shadow); box-sizing: border-box; }
+.toast { position: fixed; z-index: 80; left: 50%; top: calc(64px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; box-shadow: var(--shadow); box-sizing: border-box; }
 
 
 /* Player: a collapsible band under the top bar, so it never covers the score or the tool palette. */
@@ -4860,6 +4860,8 @@ async function boot() {
   setTool('read');
   if (!window.pdfjsLib) { $('#stage').replaceChildren(el('div', 'loading', 'O leitor de PDF não carregou. Confira a internet e recarregue.')); return; }
   $('#stage').replaceChildren(el('div', 'loading', 'carregando…'));
+  // the notices: also for whoever opens the icon and is still on the login screen or picking the band (boot waits there)
+  setTimeout(() => Novidades.ver(), 1500);
   const db = window.claude?.use ? await window.claude.use('db').catch(() => null) : null;
   S.db = db;
   S.assets = window.claude?.use ? await window.claude.use('assets').catch(() => null) : null;
@@ -4867,7 +4869,7 @@ async function boot() {
   S.canWrite = who ? await who.canEdit().catch(() => false) : !!db;
   S.uid = who ? await who.id().catch(() => null) : null;
   if (S.uid) { AdminIcone.ver(); EquipeIcone.ver(); }
-  setTimeout(() => Novidades.ver(), 1200);   // after the screen settles; signed out too (the notices to everyone)
+  setTimeout(() => Novidades.ver(), 1200);   // again once signed in: the band owner's own news (users/{uid}/avisos)
   S.personal = !!db && !S.canWrite;
   document.body.classList.toggle('musician', S.personal);
   document.body.classList.toggle('readonly-common', !S.canWrite);
@@ -4908,7 +4910,7 @@ const Novidades = (() => {
   async function fila() {
     if (!window.SALVE) return [];
     const vistos = new Set(ls.get('comunicadosVistos', []));
-    const [meus, gerais] = await Promise.all([S.uid && SALVE.novidades ? SALVE.novidades().catch(() => []) : [], SALVE.comunicados ? SALVE.comunicados().catch(() => []) : []]);
+    const [meus, gerais] = await Promise.all([SALVE.novidades ? SALVE.novidades().catch(() => []) : [], SALVE.comunicados ? SALVE.comunicados().catch(() => []) : []]);
     const daqui = window.AvisoConta ? AvisoConta.instalado() : (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
     return [...meus.map(x => ({ ...x, de: 'meu' })),
       ...gerais.filter(x => !vistos.has(x.id) && (x.quem !== 'instalado' || daqui)).map(x => ({ ...x, texto: x.texto, de: 'geral' }))];
@@ -4920,7 +4922,7 @@ const Novidades = (() => {
       <div class="bsec" id="nAv" hidden></div><div class="nfoot"><button class="btn primary" id="nOk" type="button">Ok</button></div>`;
     document.body.append(scrim, m);
     // for whoever is signed in and can get phone alerts but has not turned them on here
-    if (S.uid && window.AvisoConta && AvisoConta.temPush()) {
+    if ((S.uid || (SALVE.ctx && SALVE.ctx().user)) && window.AvisoConta && AvisoConta.temPush()) {
       AvisoConta.situacao().then(st => { const b = m.querySelector('#nAv'); if (b && st.pode && !st.ligado) { b.hidden = false; AvisoConta.card(b, true); } }).catch(() => {});
     }
     const ok = () => {
@@ -4929,11 +4931,13 @@ const Novidades = (() => {
       else ls.set('comunicadosVistos', [...new Set([...ls.get('comunicadosVistos', []), a.id])].slice(-100));
       mostra(xs);
     };
-    m.querySelector('#nOk').onclick = ok; scrim.onclick = ok;
+    m.querySelector('#nOk').onclick = ok;   // only the Ok closes it: a tap outside by mistake does not lose the news
     m.querySelector('#nOk').focus();
   }
+  // never over someone playing: the Ensaio on, an audio playing or the app following the DAW (the same test as the auto-update)
+  const tocando = () => (typeof Avisos !== 'undefined' && Avisos.ensaio()) || [...document.querySelectorAll('audio')].some(a => !a.paused) || !!(window.__playing && window.__playing());
   async function ver() {
-    if (aberto || (typeof Avisos !== 'undefined' && Avisos.ensaio())) return;
+    if (aberto || tocando()) return;
     const xs = await fila().catch(() => []);
     if (!xs.length || aberto) return;
     aberto = true; mostra(xs);

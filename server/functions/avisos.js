@@ -75,7 +75,7 @@ async function painel(db, uid, b) {
   if (fazer === 'desligar') {
     // this device (by its address) or one from the list (by id); only the admin's own
     const id = b.id ? String(b.id) : sha(String((b.inscricao && b.inscricao.endpoint) || '')).slice(0, 32);
-    if (!/^[a-f0-9]{32}$/.test(id)) return { code: 400, erro: 'aparelho não encontrado' };
+    if (!/^[a-f0-9]{32}$/.test(id)) return { code: 400, erro: 'Não achei este aparelho. Atualize a tela e tente de novo.' };
     const d = await col.doc(id).get();
     if (d.exists && (d.data() || {}).uid === uid) await col.doc(id).delete();
     return { ok: true };
@@ -110,7 +110,7 @@ async function conta(db, uid, b) {
   }
   if (fazer === 'desligar') {
     const id = b.id ? String(b.id) : sha(String((b.inscricao && b.inscricao.endpoint) || '')).slice(0, 32);
-    if (!/^[a-f0-9]{32}$/.test(id)) return { code: 400, erro: 'aparelho não encontrado' };
+    if (!/^[a-f0-9]{32}$/.test(id)) return { code: 400, erro: 'Não achei este aparelho. Atualize a tela e tente de novo.' };
     const d = await col.doc(id).get();
     if (d.exists && (d.data() || {}).uid === uid) await col.doc(id).delete();
     return { ok: true };
@@ -120,7 +120,7 @@ async function conta(db, uid, b) {
     if (!r.aparelhos) return { code: 400, erro: 'Nenhum aparelho ligado. Toque em "Ativar avisos neste aparelho" primeiro.' };
     return { ok: true, ...r };
   }
-  return { code: 400, erro: 'pedido desconhecido' };
+  return { code: 400, erro: 'Não entendi o pedido. Atualize o app e tente de novo.' };
 }
 
 /* ---- sending ---- */
@@ -150,8 +150,8 @@ async function mandarConta(db, uid, msg) {
 
 /* the app owner freed a band from the robots' monthly limit (painel.js, acao 'semLimite'): tell the band's owner.
    The alert inside the app always goes (users/{dono}/avisos); the phone notification only if they turned it on. */
-const textoLiberou = nome => ({ titulo: 'Uso ilimitado liberado',
-  corpo: `A banda ${String(nome || 'sua banda').slice(0, 60)} agora usa o Caio, o Malak e o Mestrinho sem o limite de R$ 20 por mês.` });
+const textoLiberou = nome => { nome = String(nome || '').trim().slice(0, 60);
+  return { titulo: 'Uso ilimitado liberado', corpo: `${nome ? `A banda "${nome}"` : 'Sua banda'} agora pode usar os robôs Caio, Malak e Mestrinho sem o limite de R$ 20 por mês.` }; };
 async function liberouBanda(db, bandaId) {
   const b = await db.collection('bands').doc(bandaId).get();
   const band = b.exists ? b.data() || {} : {}, dono = String(band.owner || '');
@@ -186,17 +186,17 @@ async function comunicado(db, uid, b) {
     const titulo = limpa(b.titulo, 80), texto = limpa(b.texto, 300), quem = b.quem === 'todos' ? 'todos' : 'instalado';
     if (titulo.length < 3 || texto.length < 3) return { code: 400, erro: 'Escreva o título e a mensagem.' };
     const id = Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
-    await col.doc(id).set({ titulo, texto, quem, em: Date.now(), por: uid });
+    await col.doc(id).set({ titulo, texto, quem, em: Date.now() });   // public doc: who sent it is not saved here
     const r = await mandarTodos(db, { titulo, corpo: texto, link: '/', tag: 'comunicado-' + id }).catch(e => { console.error('comunicado:', e); return { aparelhos: 0, enviados: 0, apagados: 0 }; });
     await col.doc(id).set({ enviados: r.enviados }, { merge: true }).catch(() => {});
     return { ok: true, id, ...r };
   }
   if (fazer === 'apagar') {
     const id = String(b.id || '');
-    if (!/^[a-z0-9]{6,40}$/.test(id)) return { code: 400, erro: 'aviso não encontrado' };
+    if (!/^[a-z0-9]{6,40}$/.test(id)) return { code: 400, erro: 'Não achei este aviso. Toque em Atualizar e tente de novo.' };
     await col.doc(id).delete(); return { ok: true };
   }
-  return { code: 400, erro: 'pedido desconhecido' };
+  return { code: 400, erro: 'Não entendi o pedido. Toque em Atualizar e tente de novo.' };
 }
 
 // sends to every device of a current admin (or only this uid's). Returns { aparelhos, enviados, apagados }

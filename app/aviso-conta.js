@@ -57,14 +57,14 @@
   }
   async function ativar(publica) {
     const perm = await pedePermissao();   // first thing after the tap (the iPhone only asks from a tap)
-    if (perm !== 'granted') { toast('Sem permissão o aviso não chega. Toque em Ativar de novo e escolha "Permitir".'); return false; }
+    if (perm !== 'granted') { toast('Sem permissão o aviso não chega. Toque em "Ativar avisos" de novo e escolha "Permitir".'); return false; }
     const reg = await registro();
     const velha = await reg.pushManager.getSubscription();   // an old address may be dead or use other keys: start fresh
     if (velha) { try { await velha.unsubscribe(); } catch {} }
     const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(publica) });
     await chamar({ fazer: 'ligar', inscricao: s.toJSON ? s.toJSON() : s, aparelho: aparelhoAqui() });
     const t = await chamar({ fazer: 'testar' }).catch(() => null);
-    toast(t && t.enviados ? 'Pronto! Mandei um aviso de teste para este aparelho.' : 'Ligado. Se o aviso de teste não chegar, toque em Ativar de novo daqui a pouco.');
+    toast(t && t.enviados ? 'Pronto! Mandei um aviso de teste para este aparelho.' : 'Ligado. Se o aviso de teste não chegar, toque em "Ativar avisos" de novo daqui a pouco.');
     return true;
   }
 
@@ -83,7 +83,7 @@
         passos.push('Este navegador não recebe avisos. No Android use o Chrome; no iPhone, o app instalado na tela de início.');
       } else if (permissao() === 'denied') {
         passos.push(ehIOS() ? 'Os avisos do salvetheapp estão bloqueados. Abra Ajustes › Notificações › salvetheapp, ligue "Permitir Notificações" e volte aqui.'
-          : 'Os avisos do salvetheapp estão bloqueados neste navegador. Toque no cadeado ao lado do endereço › Permissões › Notificações › Permitir, e volte aqui.');
+          : 'Os avisos do salvetheapp estão bloqueados neste navegador. Toque (ou clique) no cadeado ao lado do endereço › Permissões › Notificações › Permitir, e volte aqui.');
         botoes.append(botao('Já liberei', '', desenha));
       } else {
         const s = await situacao();
@@ -100,7 +100,7 @@
         } else {
           corpo.dataset.estado = 'desligado';
           passos.push(compacto ? 'Quer receber os próximos avisos no celular, mesmo com o app fechado?' : 'Receba no celular os avisos da sua banda e do salvetheapp, mesmo com o app fechado. Toque em Ativar e, quando o aparelho perguntar, escolha "Permitir".');
-          botoes.append(botao('Ativar avisos neste aparelho', 'primary', async () => { if (await ativar(s.estado.publica)) desenha(); }));
+          botoes.append(botao('Ativar avisos neste aparelho', compacto ? '' : 'primary', async () => { if (await ativar(s.estado.publica)) desenha(); }));
         }
       }
       corpo.replaceChildren(...passos.map(t => el('div', 'hint', t)), ...(botoes.children.length ? [botoes] : []));

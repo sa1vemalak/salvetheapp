@@ -28,7 +28,7 @@ self.addEventListener('notificationclick', e => {
       // an alert for the app itself: bring the app that is already open to the front, as it is (never reload it: it may be
       // in the middle of a rehearsal; the alert also shows inside the app); if it is not open, open it
       const app = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
-        .find(c => { const x = new URL(c.url); return x.origin === self.location.origin && !x.pathname.startsWith('/admin') && !x.pathname.startsWith('/equipe') && !x.pathname.startsWith('/beta'); });
+        .find(c => { const x = new URL(c.url); return x.origin === self.location.origin && !x.pathname.startsWith('/admin') && !x.pathname.startsWith('/equipe') && !x.pathname.startsWith('/beta') && !x.pathname.startsWith('/ponte-midi'); });
       if (app) { try { return await app.focus(); } catch {} }
       return self.clients.openWindow(url);
     }

@@ -85,7 +85,7 @@ async function servidor() {
   confere('liberar banda: só o admin', (await P('tk-ana', { acao: 'semLimite', banda: 'ana-1', valor: true })).st === 403 && !dados['users/ana/avisos/semLimite-ana-1']);
   const r1 = await P('tk-malak', { acao: 'semLimite', banda: 'ana-1', valor: true });
   const av = dados['users/ana/avisos/semLimite-ana-1'] || {};
-  confere('liberar banda: grava o aviso dentro do app para a dona da banda', r1.st === 200 && av.visto === false && av.tipo === 'semLimite' && /Banda da Ana/.test(av.texto) && /sem o limite/.test(av.texto), JSON.stringify(av));
+  confere('liberar banda: grava o aviso dentro do app para a dona da banda', r1.st === 200 && av.visto === false && av.tipo === 'semLimite' && /A banda "Banda da Ana" agora pode usar os robôs Caio, Malak e Mestrinho sem o limite/.test(av.texto), JSON.stringify(av));
   confere('liberar banda: notificação só no aparelho da dona', enviados.length === 1 && enviados[0].sub.endpoint === tel.endpoint && enviados[0].corpo.titulo === 'Uso ilimitado liberado' && enviados[0].corpo.link === '/?aviso=semLimite', JSON.stringify(enviados.map(e => e.corpo)));
   confere('liberar banda: o painel conta quantos celulares receberam', r1.js.aviso && r1.js.aviso.enviados === 1);
   const mes = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7);
@@ -100,25 +100,31 @@ async function servidor() {
   confere('liberar depois de voltar o limite avisa de novo', enviados.length === 1 && dados['users/ana/avisos/semLimite-ana-1'].visto === false);
   enviados.length = 0;
   const r2 = await P('tk-malak', { acao: 'semLimite', banda: 'ze-1', valor: true });
-  confere('dono sem aparelho ligado: só o aviso dentro do app', r2.st === 200 && enviados.length === 1 && enviados[0].sub.endpoint === tel2.endpoint && dados['users/ze/avisos/semLimite-ze-1']);
+  confere('o Zé, dono da outra banda, recebe no aparelho dele', r2.st === 200 && enviados.length === 1 && enviados[0].sub.endpoint === tel2.endpoint && dados['users/ze/avisos/semLimite-ze-1']);
+  dados['bands/bia-1'] = { name: '', owner: 'bia' }; enviados.length = 0;
+  const r3 = await P('tk-malak', { acao: 'semLimite', banda: 'bia-1', valor: true });
+  confere('dono sem aparelho ligado: só o aviso dentro do app (e texto sem nome)', r3.st === 200 && enviados.length === 0 && r3.js.aviso.aparelhos === 0 &&
+    /^Sua banda agora pode usar/.test((dados['users/bia/avisos/semLimite-bia-1'] || {}).texto || ''));
   enviados.length = 0; respostaDoServico = s => s.endpoint === tel2.endpoint ? 410 : null;
   await P('tk-malak', { acao: 'semLimite', banda: 'ze-1', valor: false }); await P('tk-malak', { acao: 'semLimite', banda: 'ze-1', valor: true });
   confere('aparelho que desligou o aviso (410) é apagado', !dados['avisosConta/' + idDe(tel2.endpoint)]);
   respostaDoServico = () => null;
   confere('banda que não existe é recusada', (await P('tk-malak', { acao: 'semLimite', banda: 'nao-existe', valor: true })).st === 400);
 
-  // Avisar todos
+  // Avisar todos (two people with a phone on: Ana and Bia)
+  const tel3 = aparelho(); await C('tk-bia', { fazer: 'ligar', inscricao: tel3, aparelho: 'Android' });
   enviados.length = 0;
   confere('Avisar todos: só o admin', (await P('tk-ana', { acao: 'comunicado', fazer: 'enviar', titulo: 'Oi', texto: 'teste' })).st === 403);
   confere('Avisar todos: sem texto é recusado', (await P('tk-malak', { acao: 'comunicado', fazer: 'enviar', titulo: '', texto: '' })).st === 400);
   const c1 = await P('tk-malak', { acao: 'comunicado', fazer: 'enviar', titulo: 'O app já voltou', texto: 'O salvetheapp ficou fora do ar, mas já voltou.', quem: 'instalado' });
   const cid = c1.js.id, cd = dados['comunicados/' + cid] || {};
-  confere('Avisar todos: grava o aviso (título, texto, só quem instalou)', c1.st === 200 && cd.titulo === 'O app já voltou' && cd.quem === 'instalado' && cd.por === 'malak', JSON.stringify(cd));
-  confere('Avisar todos: manda para todos os aparelhos ligados', enviados.length === 1 && c1.js.enviados === 1 && enviados[0].corpo.titulo === 'O app já voltou' && cd.enviados === 1);
+  confere('Avisar todos: grava o aviso (título, texto, só quem instalou), sem dizer quem mandou', c1.st === 200 && cd.titulo === 'O app já voltou' && cd.quem === 'instalado' && !('por' in cd), JSON.stringify(cd));
+  confere('Avisar todos: manda para todos os aparelhos ligados', enviados.length === 2 && c1.js.enviados === 2 && new Set(enviados.map(e => e.sub.endpoint)).size === 2 &&
+    enviados.every(e => e.corpo.titulo === 'O app já voltou') && cd.enviados === 2, JSON.stringify(enviados.map(e => e.sub.endpoint)));
   const l = await P('tk-malak', { acao: 'comunicado', fazer: 'lista' });
   confere('Avisar todos: lista os avisos mandados', l.js.comunicados.length === 1 && l.js.comunicados[0].id === cid);
-  confere('Avisar todos: quem é estranho vira "todos" ou "instalado" e o texto é cortado', (await P('tk-malak', { acao: 'comunicado', fazer: 'enviar', titulo: 'x'.repeat(200), texto: 'y'.repeat(900), quem: 'hack' })).st === 200 &&
-    Object.values(dados).some(d => d && d.titulo && d.titulo.length === 80 && d.texto.length === 300 && d.quem === 'instalado'));
+  const c2 = await P('tk-malak', { acao: 'comunicado', fazer: 'enviar', titulo: 'x'.repeat(200), texto: 'y'.repeat(900), quem: 'hack' }), d2 = dados['comunicados/' + c2.js.id] || {};
+  confere('Avisar todos: quem é estranho vira "instalado" e o texto é cortado', c2.st === 200 && d2.titulo.length === 80 && d2.texto.length === 300 && d2.quem === 'instalado');
   confere('Avisar todos: apagar', (await P('tk-malak', { acao: 'comunicado', fazer: 'apagar', id: cid })).st === 200 && !dados['comunicados/' + cid]);
   confere('Avisar todos: id estranho é recusado', (await P('tk-malak', { acao: 'comunicado', fazer: 'apagar', id: '../admins/malak' })).st === 400);
 
@@ -154,7 +160,7 @@ async function navegador() {
     ${ensaio ? "localStorage.setItem('estante:ensaio', 'true');" : ''}
     window.__vistos = [];
     addEventListener('DOMContentLoaded', () => { const S0 = window.SALVE; window.SALVE = Object.assign(S0 || {}, {
-      novidades: async () => [{ id: 'semLimite-ana-1', tipo: 'semLimite', titulo: 'Uso ilimitado liberado', texto: 'A banda Banda da Ana agora usa o Caio, o Malak e o Mestrinho sem o limite de R$ 20 por mês.' }],
+      novidades: async () => window.__t && window.__t.S.uid ? [{ id: 'semLimite-ana-1', tipo: 'semLimite', titulo: 'Uso ilimitado liberado', texto: 'A banda "Banda da Ana" agora pode usar os robôs Caio, Malak e Mestrinho sem o limite de R$ 20 por mês.' }] : [],
       comunicados: async () => [{ id: 'c1', titulo: 'O app já voltou', texto: 'O salvetheapp ficou fora do ar por um tempo, mas já voltou.', quem: 'instalado', em: Date.now() },
         { id: 'c2', titulo: 'Novidade para todos', texto: 'Texto para todos.', quem: 'todos', em: Date.now() }],
       novidadeVista: async id => { window.__vistos.push(id); }, token: async () => 'tk' }); });`;
@@ -198,6 +204,19 @@ async function navegador() {
   p = await pagina(devices['iPhone 13'], FAKE(true, true));
   await p.evaluate(() => { window.__t.S.uid = 'ana'; return window.__t.Novidades.ver(); }); await p.waitForTimeout(400);
   confere('com o Ensaio ligado nada abre por cima da partitura', !(await p.$('.modal.novidade')));
+  await p.context().close();
+  p = await pagina(devices['iPhone 13'], FAKE(true, false));
+  await p.evaluate(() => { window.__playing = () => true; window.__t.S.uid = 'ana'; return window.__t.Novidades.ver(); }); await p.waitForTimeout(400);
+  confere('seguindo a DAW (ou com música tocando) nada abre por cima da partitura', !(await p.$('.modal.novidade')));
+  await p.context().close();
+  console.log('App: aberto pelo ícone e parado na tela de entrar (sem login)');
+  p = await pagina(devices['iPhone 13'], FAKE(true, false));
+  await p.waitForSelector('.modal.novidade', { timeout: 6000 }).catch(() => {});
+  const tg = await p.$eval('.modal.novidade', e => e.innerText).catch(() => '');
+  confere('na tela de entrar o aviso "o app já voltou" aparece sozinho, por cima', /O app já voltou/.test(tg) && !!(await p.$('.gate')), tg);
+  await p.mouse.click(10, 10); await p.waitForTimeout(200);
+  confere('tocar fora não fecha (só o Ok)', !!(await p.$('.modal.novidade')));
+  if (FOTOS) await p.screenshot({ path: path.join(FOTOS, 'iPhone-0-tela-de-entrar.png') });
   await p.context().close();
 
   console.log('App: Avisos no celular (aviso-conta.js)');
