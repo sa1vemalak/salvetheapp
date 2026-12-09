@@ -57,7 +57,8 @@ def full_url(url):
     """a link the robot can open: full links stay as they are, the site's paths ("scores/...") get the site's address"""
     url = (url or '').strip()
     # salvetheapp.web.app (projeto pnpl10y) saiu do ar em 12/2026: links salvos com ele vão para o endereço que funciona
-    url = re.sub(r'^https?://salvetheapp\.(web\.app|firebaseapp\.com)/', SITE.rstrip('/') + '/', url, flags=re.I)
+    # salvetheapp.com.br (domínio oficial desde 12/2026) é o mesmo site: o robô abre pelo .web.app, que não depende do DNS
+    url = re.sub(r'^https?://(salvetheapp\.(web\.app|firebaseapp\.com)|(www\.)?salvetheapp\.com\.br)/', SITE.rstrip('/') + '/', url, flags=re.I)
     if re.match(r'^[a-z][a-z0-9+.-]*://', url, re.I):
         return url
     return SITE.rstrip('/') + '/' + urllib.parse.quote(url.lstrip('/'), safe='/%?=&')

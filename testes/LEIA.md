@@ -22,7 +22,7 @@
   ícone "Equipe do Salve" só para quem o dono marcou, e a página admin.html: resumo, cadastros novos, pessoas e frequência,
   quem entra na Equipe do Salve (marcar/desmarcar), bandas e custo, sugestões, códigos e planilhas. `FOTOS=pasta` salva os prints.
 - `node testes/beta.js` (depois de `cd server/functions && npm ci`): a página pública de pedido de acesso ao teste
-  (salvetheapp-3cceb.web.app/beta) no celular e no iPad, a função `pedidoBeta` (confere os dados, barra robôs, não repete a mesma
+  (salvetheapp.com.br/beta) no celular e no iPad, a função `pedidoBeta` (confere os dados, barra robôs, não repete a mesma
   pessoa) e a aba "Pedidos de teste" do painel de admin (aprovar cria um código de 1 banda e a mensagem pronta). `FOTOS=pasta` salva os prints.
 - `node testes/avisos.js` (depois de `cd server/functions && npm ci`): o aviso no celular do dono quando chega um pedido de teste
   (função `avisoBeta` + `server/functions/avisos.js` + `app/sw.js`): só aceita serviço de aviso de verdade, só o dono liga/tira/testa,
@@ -55,3 +55,5 @@
 - Regras do banco no emulador: `regras_firestore.mjs`.
 - Comparações de qualidade: `compara.py`, `vet_cmp.py`, `base_cmp.py`, `avaliar_arr.py`, `arranjo_e2e.py`.
 - Publicação com `FULL=1 python3 ferramentas/deploy.py` (baixa cada áudio inteiro depois de publicar).
+- `python3 testes/dominio.py`: o domínio oficial salvetheapp.com.br (com e sem www) é aceito pelas funções, os textos e convites
+  mostram ele, o painel de admin foi montado de novo e o modo local reconhece o domínio. Sem internet e sem conta.

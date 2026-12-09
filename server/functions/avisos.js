@@ -23,7 +23,7 @@
 const crypto = require('crypto');
 const webpush = require('web-push');
 
-const ASSUNTO = 'https://salvetheapp.web.app';   // who sends (VAPID "subject"); a site, so no e-mail goes out
+const ASSUNTO = 'https://salvetheapp.com.br';   // who sends (VAPID "subject"); a site, so no e-mail goes out
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 // the push services of the browsers: the server only ever sends to these (never to an address someone made up)
 const SERVICOS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com|push\.api\.chromecast\.com)$/;

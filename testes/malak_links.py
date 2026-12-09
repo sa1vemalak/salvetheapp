@@ -21,6 +21,10 @@ casos = [
      'https://firebasestorage.googleapis.com/v0/b/x/o/bands%2Fa%2Fb.pdf?alt=media&token=1'),
     ('  https://salvetheapp-3cceb.web.app/scores/a.pdf ', 'https://salvetheapp-3cceb.web.app/scores/a.pdf'),
     ('https://salvetheapp.web.app/scores/a.pdf', 'https://salvetheapp-3cceb.web.app/scores/a.pdf'),
+    # domínio oficial (12/2026): o robô abre pelo .web.app, que funciona mesmo se o DNS falhar
+    ('https://salvetheapp.com.br/scores/a.pdf', 'https://salvetheapp-3cceb.web.app/scores/a.pdf'),
+    ('https://www.salvetheapp.com.br/scores/a.pdf', 'https://salvetheapp-3cceb.web.app/scores/a.pdf'),
+    ('https://salvetheapp.com.br.golpe.com/scores/a.pdf', 'https://salvetheapp.com.br.golpe.com/scores/a.pdf'),
 ]
 falhas = 0
 for entrada, esperado in casos:
