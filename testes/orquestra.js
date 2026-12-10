@@ -106,10 +106,11 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   const orqPdf = await p.evaluate(() => ['Piano.pdf', 'Harpa.pdf', 'Celesta.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('envio de PDFs de orquestra: Piano é o piano (na banda continua Base), Harpa, Celesta', orqPdf.join() === 'Piano,Harpa,Celesta', orqPdf.join());
   const modo = await p.evaluate(() => [['Trompete.pdf', 'Bateria.pdf', 'Piano.pdf'], ['Drums.pdf', 'Tuba.pdf', 'Sax Barítono.pdf', 'Clarinete.pdf', 'Trombone Baixo.pdf', 'Pandeiro.pdf'],
-    ['Trompete.pdf', 'Trompa 1 em Fá.pdf', 'Piano.pdf'], ['Violoncelo.pdf'], ['Sinfonia - Viola.pdf']].map(l => window.__t.ehOrquestra(l)));
-  confere('modo orquestra só com instrumento que banda de metais não tem (bateria, tuba, clarinete não ligam)', modo.join() === 'false,false,true,true,true', modo.join());
-  const nomesBanda = await p.evaluate(() => ['Trompete', 'Flugelhorn', 'Cornet', 'Caixa', 'Bombo', 'Pratos', 'Percussão', 'Contrabaixo'].map(f => window.__t.guessPart(f + '.pdf', window.__t.ehOrquestra(['Trompete.pdf', 'Contrabaixo.pdf', 'Piano.pdf']))));
-  confere('banda: flugelhorn, cornet e cada peça da percussão mantêm o nome; contrabaixo não liga o modo orquestra', nomesBanda.join() === 'Trompete (B♭),Flugelhorn,Cornet,Caixa,Bombo,Pratos,Percussão,Baixo', nomesBanda.join());
+    ['Trompete.pdf', 'Trompa 1 em Fá.pdf', 'Piano.pdf'], ['Violoncelo.pdf'], ['Sinfonia - Viola.pdf'],
+    ['Viola caipira.pdf', 'Contrabaixo.pdf', 'Piano.pdf'], ['Horns.pdf', 'Contrabaixo.pdf'], ['Timbales.pdf', 'Piano.pdf']].map(l => window.__t.ehOrquestra(l)));
+  confere('modo orquestra só com instrumento que banda de metais não tem (bateria, tuba, clarinete, viola caipira, "Horns", timbales não ligam)', modo.join() === 'false,false,true,true,true,false,false,false', modo.join());
+  const nomesBanda = await p.evaluate(() => ['Trompete', 'Flugelhorn', 'Cornet', 'Caixa', 'Bombo', 'Pratos', 'Percussão', 'Contrabaixo', 'Timbales', 'Viola caipira'].map(f => window.__t.guessPart(f + '.pdf', window.__t.ehOrquestra(['Trompete.pdf', 'Contrabaixo.pdf', 'Piano.pdf']))));
+  confere('banda: flugelhorn, cornet e cada peça da percussão mantêm o nome; contrabaixo não liga o modo orquestra', nomesBanda.join() === 'Trompete (B♭),Flugelhorn,Cornet,Caixa,Bombo,Pratos,Percussão,Baixo,Timbales,Viola caipira', nomesBanda.join());
   const tons = await p.evaluate(() => ['Horn in Eb 2.pdf', 'Trumpet in D.pdf', 'Clarinet in Eb.pdf', 'Bolero de Flauta - Violino II.pdf', 'Bass Guitar.pdf', 'Glockenspiel.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('envio de PDFs: o tom escrito fica no nome, e o instrumento é o do fim do nome', tons.join() === 'Trompa 2 em Mi♭,Trompete em Ré,Requinta em Mi♭,Violino II,Baixo,Glockenspiel', tons.join());
 

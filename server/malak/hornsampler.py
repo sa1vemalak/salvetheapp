@@ -8,7 +8,7 @@ plus CC11 expression points). Output: one stereo float WAV per horn part.
 """
 import json, os, re, subprocess, sys
 import numpy as np
-from scipy.signal import fftconvolve
+from scipy.signal import oaconvolve
 
 SR = 48000
 LIBS = os.environ.get('HORN_LIBS', '/opt/libs')
@@ -222,9 +222,10 @@ def hall_ir():
 def room(buf, wet):
     """Dry signal plus the shared hall reverb at `wet` level."""
     ir = hall_ir()
-    out = buf.copy()
+    out = buf.astype(np.float32)  # a copy, in float32 (a 15-minute orchestra part in float64 would double the memory)
     for c in (0, 1):
-        out[:, c] += wet * fftconvolve(buf[:, c], ir[:, c])[:len(buf)].astype(np.float32)
+        # overlap-add: the same result as one big FFT, in pieces (much less memory for a long part)
+        out[:, c] += np.float32(wet) * oaconvolve(buf[:, c].astype(np.float32), ir[:, c])[:len(buf)].astype(np.float32)
     return out
 
 

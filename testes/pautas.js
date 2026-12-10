@@ -154,6 +154,10 @@ confere('reescrever e transpor compassos da banda: MusicXML igual ao de antes', 
   confere('transpor com troca de tom e de fórmula no meio: MusicXML igual ao de antes', a._ser.serializeToString(a.doc) === xml(b));
   confere('os compassos em 3/4 também foram transpostos', b.tokens(0, 6) !== 'C5:1 D5:1 E5:1' && b.tokens(0, 6) === a.tokens(0, 6), b.tokens(0, 6));
   b.setKey(6, 'A'); a.setKey(6, 'A');
+  // the percussion as the first part: only it stays put, the rest moves (each part's answer is its own)
+  const pb = P(Partitura.blank({ instrumentos: ['percussao', 'trompete', 'flauta'], compassos: 2 }));
+  pb.setTokens(0, 1, 'bombo:2 caixa:2'); pb.setTokens(1, 1, 'C5:4'); pb.setTokens(2, 1, 'C5:4'); pb.transpose(2, 1, 2);
+  confere('percussão como 1ª parte: só ela fica; trompete e flauta são transpostos', pb.tokens(0, 1) === 'bombo:2 caixa:2' && pb.tokens(1, 1) === 'D5:4' && pb.tokens(2, 1) === 'D5:4', [0, 1, 2].map(i => pb.tokens(i, 1)).join(' | '));
   confere('depois de transpor, a partitura lê o tom novo (nada guardado de antes)', b.context(0, 7).fifths === a.context(0, 7).fifths && b._ctx == null, b.context(0, 7).fifths + ' ' + a.context(0, 7).fifths);
 }
 
@@ -168,7 +172,9 @@ const NOMES = {
   'Xylophone': 'xilofone|Xilofone|', 'Marimba': 'marimba|Marimba|', 'Tubular bells': 'sinos|Sinos|', 'Bombo': 'percussao|Percussão|',
   'Bombardino': 'bombardino|Bombardino|', 'Baritone Horn': 'bombardino|Bombardino|', 'Corno inglés': 'corne-ingles|Corne Inglês|',
   'Percusión': 'percussao|Percussão|', 'Platillos': 'percussao|Percussão|', 'Flautín': 'flautim|Flautim|', 'Requinto': 'requinta|Requinta em Mi♭|',
-  'Piccolo Trumpet': 'trompete|Trompete em B♭|', 'Picc.': 'flautim|Flautim|', 'Trombone Baixo': 'trombone-baixo|Trombone Baixo|', 'Guitarra': 'guitarra|Guitarra|',
+  'Piccolo Trumpet': 'trompete-piccolo|Trompete piccolo em Si♭|', 'Piccolo Trumpet in A': 'trompete-piccolo|Trompete piccolo em Lá|', 'Picc.': 'flautim|Flautim|',
+  'Horn in C basso': 'trompa|Trompa em Dó basso|', 'Horn in B♭ basso': 'trompa|Trompa em Si♭ basso|', 'Corni I e II in F': 'trompa|Trompa em Fá|I-II',
+  'Viola caipira': 'null|Viola caipira|', 'Harpsichord': 'cravo|Cravo|', 'Contrabassoon': 'contrafagote|Contrafagote|', 'Trombone Baixo': 'trombone-baixo|Trombone Baixo|', 'Guitarra': 'guitarra|Guitarra|',
 };
 const errNomes = Object.entries(NOMES).filter(([n, e]) => rec(n) !== e).map(([n]) => `${n}: ${rec(n)}`);
 confere('nomes de partes de orquestra: instrumento, tom escrito e número', !errNomes.length, errNomes.join('; '));

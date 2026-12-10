@@ -2827,7 +2827,8 @@ function guessPart(fn, orq) {
 // ('Contrabaixo' is not here: in a Brazilian band it is often the electric bass)
 const ORQ_SO = ['trompa', 'oboe', 'corne-ingles', 'fagote', 'contrafagote', 'flautim', 'clarinete-la', 'requinta', 'trompete-do', 'viola', 'violoncelo',
   'timpanos', 'harpa', 'celesta', 'cravo', 'orgao', 'glockenspiel', 'xilofone', 'vibrafone', 'marimba', 'sinos'];
-const ehOrquestra = nomes => !!window.Partitura && nomes.some(n => { const r = Partitura.reconhecer(String(n).split(/\s+-\s+/).pop()); return !!r && ORQ_SO.includes(r.key); });
+// ('Horns' alone is a band's horn section, not the orchestra's horns)
+const ehOrquestra = nomes => !!window.Partitura && nomes.some(n => { const u = String(n).split(/\s+-\s+/).pop(); const r = Partitura.reconhecer(u); return !!r && ORQ_SO.includes(r.key) && !/^\s*horns\s*(\.\w+)?$/i.test(u); });
 $('#addBtn').onclick = () => openAdd();
 function openAdd() {
   if (!S.db || !S.assets) { toast('Para adicionar músicas, entre no app conectado à internet.'); return; }

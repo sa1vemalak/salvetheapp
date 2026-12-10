@@ -100,19 +100,23 @@ GM = [
     (r'corn[eo]? ingl|cor anglais|english horn|corno inglese|englisch ?horn', 69), (r'violoncel|\bcellos?\b|\bvc\b|\bvcl\b', 42),
     # the orchestra's double bass is bowed: GM 43 (contrabass), not 32 (a plucked bass whose long notes die away)
     # ('Contrabaixo' in Portuguese is the band's bass too: it is the bowed one only in an orchestra, see program_for)
+    (r'contrafag|contrabassoon|controfagott|kontrafagott|contrebasson', 70),  # before the double bass: 'Contrabassoon'
+    (r'clarone|clarinete? baixo|bass ?clarinet|clarinetto basso|bassklarinette|clarinette basse', 71),
+    (r'(?<!trompete )(?<!tromba )(?<!trumpet )piccolo\s*(trumpet|tromba)|trompete piccolo|tromba piccola|piccolo-trompete', 56),
+    (r'\btrompas?\b|\bcorni\b|\bcorno\b|horner|\bhn\b|\bhorns?\b(?! in f)', 60),  # before 'baixo|bass': 'Trompa em Si♭ basso'
     (r'(contrabaj|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b)(?!\w*\s*(tuba|clarinet|klarinett|trombone|posaune|fagot|bassoon|sax))', 43), (r'\bvla\b|bratsche|\bviole\b', 41),
-    (r'\bvln?\b|violine|\bviolon\b|violini', 40), (r'flautim|flautin|ottavino|(?<!clarinetto )(?<!clarinete )piccolo(?!\s*(trumpet|clarinet|tromba))', 72), (r'flauto|flauti|\bflote|\bfl\b|\bflutes?\b', 73),
+    (r'\bvln?\b|violine|\bviolon\b|violini', 40), (r'flautim|flautin|ottavino|(?<!clarinetto )(?<!clarinete )(?<!trompete )(?<!tromba )piccolo(?!\s*(trumpet|clarinet|tromba))', 72), (r'flauto|flauti|\bflote|\bfl\b|\bflutes?\b', 73),
     (r'\boboi\b|\bob\b', 68), (r'clarone|bass ?clarinet|clarinetto basso|bassklarinette', 71), (r'clarinett|klarinett|\bcl\b|\bclar\b', 71),
     (r'contrafag|contrabassoon|controfagott|kontrafagott', 70), (r'\bfagot|\bfg\b|\bbsn\b|\bbassoons?\b|\bbassons?\b', 70),
     (r'\bcorni\b|\bcorno\b|horner|\bhn\b|\bhorns?\b(?! in f)', 60), (r'\btromb[ae]\b', 56), (r'posaune', 57), (r'pauken|\btimp\b', 47),
     ('piano eletrico|electric piano|rhodes|wurli', 4), ('cravo|harpsichord', 6), ('celesta', 8), ('glockenspiel|glock', 9),
     ('vibrafone|vibraphone|vibes', 11), ('marimba', 12), ('xilofone|xylophone', 13), ('sinos|tubular|bells', 14),
     ('orgao|organ|hammond', 16), ('acordeon|acordeao|sanfona|accordion', 21), ('gaita|harmonica', 22), ('bandoneon', 23),
-    ('violao de nylon|nylon|violao|classical guitar|acoustic guitar', 24), ('aco|steel', 25), ('guitarra limpa|clean', 27),
+    ('viola caipira|caipira|viola de 10|viola de dez', 25), ('violao de nylon|nylon|violao|classical guitar|acoustic guitar', 24), ('aco|steel', 25), ('guitarra limpa|clean', 27),
     ('guitarra|electric guitar|guitar', 29), ('cavaquinho|cavaco|bandolim|mandolin|banjo|ukulele', 105),
     ('baixo acustico|acoustic bass|contrabaixo|double bass|upright', 32), ('fretless', 35), ('baixo|bass', 33),
     ('violino|violin', 40), ('viola', 41), ('violoncelo|cello', 42), ('cordas|strings', 48), ('harpa|harp', 46),
-    ('tímpano|timpano|timpani|timbales', 47), ('coro|choir|coral', 52), ('voz|vocal|voice|canto|soprano voice|melodia', 53),
+    ('tímpano|timpano|timpani', 47), ('coro|choir|coral', 52), ('voz|vocal|voice|canto|soprano voice|melodia', 53),
     ('trompete|trumpet|flugel|cornet|tpt', 56), ('trombone|tbn', 57), ('tuba|bombardino|euphonium', 58), ('surdina|mute', 59),
     ('trompa|french horn|horn in f|horn', 60), ('metais|brass', 61), ('sax soprano|soprano sax', 64), ('sax alto|alto sax|alto|a\\. ?sx', 65),
     ('sax tenor|tenor sax|tenor|t\\. ?sx', 66), ('sax baritono|baritone sax|bari', 67), ('sax', 65), ('oboe|oboé', 68),
@@ -121,7 +125,7 @@ GM = [
     ('ocarina', 79), ('sintetizador|synth lead|lead', 80), ('pad', 88), ('sitar', 104), ('kalimba', 108), ('steel drum|steel pan', 114),
     ('base', 0), ('teclado|keyboard|keys|piano', 0),
 ]
-DRUMS = 'bateria|drum|percus|triangle|tambourine|tamburin|castanet|castanhola|gong\\b|pratos?\\b|piatti|cymbal|tam-?tam|gran cassa|grosse trommel|bombo|platillos|caja\\b|pandeiro|caixa|surdo|tamborim|agogo|agogô|cuica|cuíca|conga|bongo|cajon|cajón|ganza|ganzá|shaker|triangulo|triângulo|chocalho|timbal\\b|repique|zabumba|kit'
+DRUMS = 'bateria|drum|percus|triangle|tambourine|tamburin|castanet|castanhola|gong\\b|pratos?\\b|piatti|cymbal|tam-?tam|gran cassa|grosse trommel|bombo|platillos|caja\\b|pandeiro|caixa|surdo|tamborim|agogo|agogô|cuica|cuíca|conga|bongo|cajon|cajón|ganza|ganzá|shaker|triangulo|triângulo|chocalho|timbal|repique|zabumba|kit'
 
 
 BASE_NAME = r'base|cifra|chord|harmonia|teclado|piano|guitarra|viol'
@@ -160,18 +164,22 @@ def repeats_instrument(nm, names):
     return False
 
 
-ORQ_NOMES = r'viola\b|\bvla\b|violoncel|\bcello|\bvc\b|oboe|oboi|fagot|bassoon|\btrompas?\b|\bcorni\b|\bhorns?\b|timpan|pauken|harp|harpa'
+# ('Horns' alone is a band's horn section, and 'Viola caipira' a Brazilian guitar: neither makes an orchestra)
+ORQ_NOMES = r'viola\b(?!\s*(caipira|de 10|dez|brasileira|sertaneja))|\bvla\b|violoncel|\bcello|\bvc\b|oboe|oboi|fagot|bassoon|\btrompas?\b|\bcorni\b|\bhorn\b|horn in|timpan|pauken|harp|harpa|cravo|celesta|corne? ingl'
 
 
 def eh_orquestra(names):
     """an orchestra score: strings below the violin, double reeds, horns, timpani or harp somewhere in it"""
-    return any(re.search(ORQ_NOMES, (nm or '').lower()) for nm in names)
+    plain = lambda t: __import__('unicodedata').normalize('NFD', (t or '').lower()).encode('ascii', 'ignore').decode()  # noqa: E731
+    return any(re.search(ORQ_NOMES, plain(nm)) for nm in names)
 
 
 def program_for(part, name, orq=False):
     """(GM program, is drums): the part name first (the PDF reader tags every staff as 'Voice'), then the file's instrument.
     orq: the score is an orchestra's (eh_orquestra): 'Contrabaixo' is the bowed double bass and 'Órgão' the pipe organ."""
     n = (name or '').lower()
+    if orq and re.search(r'timbales', n):  # in an orchestra (Spanish, French) the timpani; in a band, the Latin drums
+        return 47, False
     if re.search(DRUMS, n):
         return 0, True
     plain = __import__('unicodedata').normalize('NFD', n).encode('ascii', 'ignore').decode()
@@ -754,8 +762,8 @@ TRANSP = [
     (_CL + r'(mi|e)' + _FLAT, 'm3'), (r'requint[ao]|piccolo clarinet|clarinett?[eo]? piccolo', 'm3'),
     (r'contrabass\w*\s*clarinet|clarinetto contrabbasso|clarinete contrabaixo|kontrabassklarinette', '-M16'),
     # the piccolo trumpet (in B♭ or A) sounds above the written note, not below like the B♭ trumpet
-    (r'(piccolo\s*(trumpet|tromba)|trompete piccolo|tromba piccola)\w*.*\b(em|in|en)\s*(l[aá]|a)\b', 'M6'),
-    (r'piccolo\s*(trumpet|tromba)|trompete piccolo|tromba piccola', 'm7'),
+    (r'(piccolo\s*(trumpet|tromba)|trompete piccolo|tromba piccola|piccolo-trompete)\w*.*\b(em|in|en)\s*(l[aá]|a)\b', 'M6'),
+    (r'piccolo\s*(trumpet|tromba)|trompete piccolo|tromba piccola|piccolo-trompete', 'm7'),
     # horns: Mozart, Beethoven, Brahms write them in E♭, E, D, G, A, B♭ (alto or basso), C basso
     (_HN + r'(mi|e)' + _FLAT, '-M6'),
     (_HN + r'(si|b)(\s*b\b|♭|\s*bemol|\s*flat)?\s*(basso|grave)', '-M9'),
@@ -776,7 +784,7 @@ TRANSP = [
     (r'(\bcb\b|contrabaj|contrabass|contrabbass|double\s*bass|kontrabass|contrebasse|contrafag|contrabassoon|controfagott)', '-P8'),
     (r'sax\w*\s*(tenor)|tenor\s*sax|sax\.?\s*t\b', '-M9'), (r'sax\w*\s*(bar[ií]tono|baritone)|bari\s*sax', '-M13'),
     (r'sax\w*\s*alto|alto\s*sax|sax\.?\s*a\b', '-M6'), (r'sax\w*\s*soprano|soprano\s*sax', '-M2'),
-    (r'clarone|bass\s*clarinet', '-M9'),
+    (r'clarone|clarinete?\s*baixo|bass\s*clarinet|clarinetto basso|bassklarinette', '-M9'),
     (r'bombardino|euphonium|baritone horn|eufonio', None),
     (r'(trompete|trompeta|trumpet|tromb[ae]\b|cornet|flugel|clarinete|clarineta|clarinet|klarinett|\bcl\b|\bclar\b|tpt)', '-M2'),
     (r'(trompa|french horn|horn|tpa|corn[oi]\b|\bhn\b)', '-P5'),
@@ -1692,10 +1700,11 @@ def run(job):
                     # not violino/viola/violoncelo; a written piano part (two staves) plays as written, with no bass split
                     sb = not two and bool(BASE_RE.search(name))
                     render_part(pt, tmap, prog, drums, w, tmp, split_bass=sb)
-                    a, sr0 = sf.read(w, always_2d=True)
+                    a, sr0 = sf.read(w, always_2d=True, dtype='float32')  # float32: a 15-minute orchestra part is big
                     if a.shape[1] == 1:
                         a = np.repeat(a, 2, 1)
-                    a = H.room(a.astype(np.float32) * (2.8 if sb else 1.5), 0.18)  # same level as the tour base
+                    a *= np.float32(2.8 if sb else 1.5)
+                    a = H.room(a, 0.18)  # same level as the tour base
                     sf.write(w, a, sr0)
             except Exception as e:
                 print('parte sem som:', name, e)

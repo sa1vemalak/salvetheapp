@@ -667,6 +667,7 @@
     { key: 'sax-soprano', nome: 'Sax Soprano', abrev: 'S. Sax', clef: 'G', tr: [-1, -2], naipe: 'madeiras', ordem: 20 },
     { key: 'sax-baritono', nome: 'Sax Barítono', abrev: 'Bar. Sax', clef: 'G', tr: [-12, -21], naipe: 'madeiras', ordem: 23 },
     { key: 'trompa', nome: 'Trompa em Fá', abrev: 'Tpa.', clef: 'G', tr: [-4, -7], naipe: 'metais', ordem: 30 },
+    { key: 'trompete-piccolo', nome: 'Trompete piccolo em Si♭', abrev: 'Tpt. picc.', clef: 'G', tr: [6, 10], naipe: 'metais', ordem: 31.5 },
     { key: 'trompete-do', nome: 'Trompete em Dó', abrev: 'Tpt. (Dó)', clef: 'G', naipe: 'metais', ordem: 31 },
     { key: 'trombone-baixo', nome: 'Trombone Baixo', abrev: 'Tbn. B.', clef: 'F', naipe: 'metais', ordem: 35 },
     { key: 'bombardino', nome: 'Bombardino', abrev: 'Bomb.', clef: 'F', naipe: 'metais', ordem: 36 },
@@ -712,6 +713,7 @@
   const RECONHECER = [
     // order matters: the specific name before the general one (corne inglês before trompa, clarone before clarinete, cello before violino)
     [/clarinett?[eo]?\s+piccolo|piccolo\s+clarinet/, 'requinta'],  // before the piccolo (flute)
+    [/trompete\s+piccolo|tromba\s+piccola|piccolo\s*-?\s*(trumpet|tromba|trompete)/, 'trompete-piccolo'],
     [/\b(flautim|flautin|piccolo|ottavino|picc?)\b(?!\.?\s*(trumpet|clarinet|tromba|trompete|clarinete))|kleine flote|petite flute/, 'flautim'],
     [/flaut|flute|flote|floete|traversa|\bfl\b|\bfls\b/, 'flauta'],
     [/corn[eo]? ingl|cor anglais|english horn|corno inglese|englisch ?horn|\bc\. ?ingl?\b/, 'corne-ingles'],
@@ -733,13 +735,14 @@
     [/trombone baixo|bass ?trombone|trombone basso|bassposaune|trombone basse|\bb\. ?tbn\b/, 'trombone-baixo'],
     [/trombon|posaune|\btbn\b|\btrb\b/, 'trombone'],
     [/\btubas?\b|\btba\b/, 'tuba'],
-    [/timpan|tympan|pauken|timbales|\btimp\b/, 'timpanos'],
+    [/timpan|tympan|pauken|\btimp\b/, 'timpanos'],  // not 'timbales': in a Brazilian band they are the Latin drums
     [/glock|campanelli|jeu de timbres|\bglk\b/, 'glockenspiel'], [/xilofon|xylophon|xilofono|\bxyl\b|\bxil\b/, 'xilofone'],
     [/vibrafon|vibraphon|\bvib\b/, 'vibrafone'], [/marimba|\bmar\b/, 'marimba'],
     [/sinos|tubular bells|campane|rohrenglocken|chimes|\bcampanas\b/, 'sinos'],
     [/percus|bateria|drum|\bcaixa\b|pratos?\b|cymbal|platillos|\bcaja\b|\bbombo\b|triang|pandeiro|cassa|bass drum|grosse trommel|tam-?tam|tamburo|tambour|campana|\bperc\b|schlagzeug/, 'percussao'],
     [/violoncel|violonchelo|\bchelos?\b|\bcellos?\b|\bvioloncell\w*|\bvc\b|\bvcl\b|\bvlc\b|\bvcs\b/, 'violoncelo'],
     [/contrabai|contrabaj|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b|\bkb\b|\bcbs\b/, 'contrabaixo'],
+    [/viola\s*(caipira|de 10|de dez|dez cordas|brasileira|sertaneja)|\bcaipira\b/, null, 'Viola caipira', 'base'],  // not the orchestra's viola
     [/\b(violas?|viole|bratsche|altos?\s*\(?viola|vla|vle|va)\b/, 'viola'],
     [/violin|violino|violini|violon\b|violons|geige|\bvl\b|\bvln\b|\bvn\b|\bvni?\b|\bvl\.?\s*[12i]/, 'violino'],
     [/\b(coro|choir|chorus|coral|chor)\b/, 'coro'],
@@ -769,19 +772,21 @@
   Partitura.reconhecer = function (nome) {
     const plain = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
       .replace(/\.(pdf|mxl|musicxml|xml|mscz|mscx)$/, '').replace(/[_]+/g, ' ').replace(/♭/g, 'b');
-    for (const [re, key, extra] of RECONHECER) {
+    for (const [re, key, extra, naipeExtra] of RECONHECER) {
       if (!re.test(plain)) continue;
       const ins = key && Partitura.INSTRUMENTOS.find(x => x.key === key);
       // the desk number at the end ('Violino II', 'Trompa 3', 'Flauta 1-2', 'Vl. I'); a key ('em Fá', 'in B') is not a number
       const m = plain.replace(/\s*\([^)]*\)\s*$/, '').replace(/\b(em|in|en)\s+\S+\s*$/, '').match(/(?:^|[\s.(-])((?:[1-9]|iv|i{1,3})(?:\s*(?:[-e,&/]|e)\s*(?:[1-9]|iv|i{1,3}))?)\s*\)?\s*$/);
-      const numero = m ? m[1].replace(/\s+/g, '').replace(/\b(iv|i{1,3})\b/g, x => x.toUpperCase()) : '';
+      const numero = m ? m[1].replace(/\s*(?:[-,&/]|\be\b)\s*/g, '-').replace(/\s+/g, '').replace(/\b(iv|i{1,3})\b/g, x => x.toUpperCase()) : '';
       // a horn, a trumpet or a clarinet in another key keeps the key written on the part ('Trompa em Mi♭', 'Trumpet in D'):
       // the Malak plays it from the name, and the musician sees the right part
-      const tom = ins && /^(trompa|trompete|clarinete)$/.test(key) && Partitura.tomEscrito(plain);
+      // a horn 'basso' (Haydn, Mozart: in B♭ or C basso) sounds an octave lower than the 'alto' one: the name keeps it
+      const tom0 = ins && /^(trompa|trompete|trompete-piccolo|clarinete)$/.test(key) && Partitura.tomEscrito(plain);
+      const tom = tom0 && key === 'trompa' && /\b(basso|grave)\b/.test(plain) ? tom0 + ' basso' : tom0;
       const igual = tom && ins && (ins.nome.endsWith(' em ' + tom) || tom === 'Si♭' && ins.nome.endsWith(' em B♭'));
       const nomeIns = ins && tom && !igual && / em /.test(ins.nome) ? ins.nome.replace(/ em .*$/, ' em ' + tom) : ins && ins.nome;
       return ins ? { key, nome: nomeIns, naipe: ins.naipe, ordem: ins.ordem, numero }
-        : { key: null, nome: extra, naipe: 'teclados', ordem: 45, numero };
+        : { key: null, nome: extra, naipe: naipeExtra || 'teclados', ordem: naipeExtra === 'base' ? 70 : 45, numero };
     }
     return null;
   };

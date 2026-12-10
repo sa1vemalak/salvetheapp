@@ -52,7 +52,14 @@ confere('"Contrabaixo" e "Órgão" na banda iguais a antes; numa orquestra, cont
         robo.program_for(None, 'Contrabaixo', True) == (43, False) and orq_t('Contrabaixo') == '-P8' and robo.program_for(None, 'Órgão', True)[0] == 19)
 confere('orquestra reconhecida pelos nomes (viola, cello, trompa, tímpanos...), banda de metais não',
         robo.eh_orquestra(['Flauta', 'Violino I', 'Viola', 'Contrabaixo']) and not robo.eh_orquestra(['Trompete', 'Sax Tenor', 'Trombone', 'Contrabaixo', 'Bateria', 'Violão']))
-confere('triângulo, pandeirola, castanholas e gongo na bateria; timbales são os tímpanos', all(som(n)[1] for n in ['Triangle', 'Tambourine', 'Castanets', 'Gong']) and som('Timbales') == (47, False))
+confere('triângulo, pandeirola, castanholas e gongo na bateria; timbales são os tímpanos', all(som(n)[1] for n in ['Triangle', 'Tambourine', 'Castanets', 'Gong']) and som('Timbales') == (0, True) and robo.program_for(None, 'Timbales', True) == (47, False))
+confere('contrafagote, clarone (clarinete baixo), trompa basso e trompete piccolo: som e transposição certos',
+        som('Contrabassoon')[0] == 70 and transp('Contrabassoon') == '-P8' and som('Clarinete Baixo')[0] == 71 and transp('Clarinete Baixo') == '-M9' and
+        som('Trompa em Si♭ basso')[0] == 60 and transp('Trompa em Si♭ basso') == '-M9' and transp('Trompa em Dó basso') == '-P8' and
+        som('Trompete piccolo em Si♭')[0] == 56 and transp('Trompete piccolo em Si♭') == 'm7' and transp('Trompete piccolo em Lá') == 'M6')
+confere('banda com viola caipira, "Horns" ou timbales não vira orquestra; com tímpanos ou viola, sim',
+        not robo.eh_orquestra(['Trompete', 'Viola caipira', 'Contrabaixo']) and not robo.eh_orquestra(['Horns', 'Contrabaixo']) and
+        not robo.eh_orquestra(['Timbales', 'Contrabaixo']) and robo.eh_orquestra(['Tímpanos']) and robo.eh_orquestra(['Viola', 'Violoncelo']))
 confere('pratos, tam-tam e gran cassa com o nome cru da grade tocam como percussão', all(som(n)[1] for n in ['Pratos', 'Piatti', 'Cymbals', 'Tam-tam', 'Gran Cassa', 'Platillos']))
 
 # 3. transposições (o PDF é lido como está escrito; o som tem que sair no tom)
@@ -130,14 +137,15 @@ with tempfile.TemporaryDirectory() as tmp:
     # a band's Base read from a PDF with two staves stays two tracks, as before; an orchestra's Piano is one track, and the
     # saved score read again ('partitura lida', after corrections) gives the same tracks with the same names
     lido_sc = m21.stream.Score(); nomes_pdf = []
-    for fi, (nm, n) in enumerate([('Trompete', 1), ('Base', 2), ('Piano', 2), ('Violino', 1)]):
+    for fi, (nm, n) in enumerate([('Trompete', 1), ('Base', 2), ('Piano', 2), ('Violino', 1), ('Viola', 1)]):
         for j in range(n):
             ps = m21.stream.PartStaff() if n > 1 else m21.stream.Part(); ps.id = f'F{fi}-P1-Staff{j + 1}' if n > 1 else f'F{fi}-P1'
             ps.partName = nm; ps.append(m21.clef.TrebleClef() if j == 0 else m21.clef.BassClef()); ps.append(m21.note.Note('C5' if j == 0 else 'C3', quarterLength=4))
             lido_sc.insert(0, ps); nomes_pdf.append(nm if j == 0 else 'Pauta 2' if nm == 'Base' else nm)
     g1 = robo.audio_groups(lido_sc, nomes_pdf)
-    confere('Base de duas pautas continua em duas faixas; Piano vira uma faixa', g1 == [[0], [1], [2], [3, 4], [5]], g1)
-    faixas = [nomes_pdf[g[0]] for g in g1]
+    confere('Base de duas pautas continua em duas faixas; Piano vira uma faixa', g1 == [[0], [1], [2], [3, 4], [5], [6]], g1)
+    # the names the band gave each track (different from what the saved score says), as a previous run saved them
+    faixas = [nomes_pdf[g[0]] + ' (faixa)' for g in g1]
     parts_ = list(lido_sc.parts)
     for g in g1:
         if len(g) > 1:
@@ -147,7 +155,7 @@ with tempfile.TemporaryDirectory() as tmp:
     nomes2 = robo.names_from_old(de_novo, faixas)
     g2 = robo.audio_groups(de_novo, nomes2)
     confere('partitura lida de novo: mesmas faixas, cada pauta com o seu nome (nada desloca)', [nomes2[g[0]] for g in g2] == faixas and
-            nomes2 == ['Trompete', 'Base', 'Pauta 2', 'Piano', 'Piano', 'Violino'] and len(g2) == len(g1), (nomes2, faixas))
+            nomes2 == [x + ' (faixa)' for x in ['Trompete', 'Base', 'Pauta 2', 'Piano', 'Piano', 'Violino', 'Viola']] and len(g2) == len(g1), (nomes2, faixas))
     escritos = {}
 
     def mscore2(cmd, **kw):
