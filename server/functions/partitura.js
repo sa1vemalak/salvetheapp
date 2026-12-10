@@ -11,6 +11,22 @@
   const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
   const TYPES = [[4, 'whole'], [2, 'half'], [1, 'quarter'], [0.5, 'eighth'], [0.25, '16th'], [0.125, '32nd']];
   const ARTS = { '>': 'accent', '.': 'staccato', '-': 'tenuto', '^': 'strong-accent' };
+  /* percussion without pitch: each instrument has a place on the 5-line staff (written as the treble clef's note there),
+     a notehead and its General MIDI drum sound. Tokens use the name: "bombo:1 caixa:0.5 caixa:0.5 bombo+prato:2". */
+  const PERC = [
+    ['bombo', 'Bombo', 'F', 4, 'normal', 36], ['caixa', 'Caixa', 'C', 5, 'normal', 38], ['aro', 'Aro da caixa', 'C', 5, 'x', 37],
+    ['surdo', 'Surdo', 'A', 4, 'normal', 43], ['tom-grave', 'Tom grave', 'D', 5, 'normal', 45], ['tom', 'Tom', 'E', 5, 'normal', 48],
+    ['chimbal', 'Chimbal', 'G', 5, 'x', 42], ['chimbal-aberto', 'Chimbal aberto', 'G', 5, 'circle-x', 46], ['chimbal-pe', 'Chimbal no pé', 'D', 4, 'x', 44],
+    ['conducao', 'Prato de condução', 'F', 5, 'x', 51], ['prato', 'Prato', 'A', 5, 'x', 49], ['tam-tam', 'Tam-tam', 'C', 6, 'x', 52],
+    ['triangulo', 'Triângulo', 'A', 5, 'triangle', 81], ['pandeiro', 'Pandeiro', 'B', 4, 'x', 54], ['bloco', 'Bloco', 'E', 4, 'x', 76],
+    ['cowbell', 'Cowbell', 'E', 5, 'x', 56],
+  ].map(([nome, legivel, step, oct, head, midi]) => ({ nome, legivel, step, oct, head, midi }));
+  const PERC_ALIAS = { bumbo: 'bombo', 'gran-cassa': 'bombo', 'bass-drum': 'bombo', snare: 'caixa', 'tarol': 'caixa', pratos: 'prato', crash: 'prato',
+    ride: 'conducao', 'hi-hat': 'chimbal', hihat: 'chimbal', triangle: 'triangulo', tambourine: 'pandeiro', 'wood-block': 'bloco', woodblock: 'bloco', gongo: 'tam-tam', gong: 'tam-tam' };
+  const percOf = name => { const n = PERC_ALIAS[name] || name; return PERC.find(x => x.nome === n) || null; };
+  const percAt = (step, oct, head) => PERC.find(x => x.step === step && x.oct === +oct && x.head === (head || 'normal')) ||
+    PERC.find(x => x.step === step && x.oct === +oct) || null;
+  Partitura.PERCUSSAO = PERC.map(x => ({ nome: x.nome, legivel: x.legivel, midi: x.midi, altura: x.oct * 7 + STEPS.indexOf(x.step) }));
 
   const kids = (el, tag) => el ? [...el.children].filter(c => c.tagName === tag) : [];
   const kid = (el, tag) => kids(el, tag)[0] || null;
@@ -107,8 +123,10 @@
       if (n.tagName !== 'note') continue;
       if (txt(n, 'voice', '1') !== voice || kid(n, 'grace') || (staff && txt(n, 'staff', '1') !== staff)) continue;
       const dur = (parseInt(txt(n, 'duration', '0')) || 0) / DIV;
-      const pitch = kid(n, 'pitch');
-      const name = pitch ? txt(pitch, 'step') + ({ '-2': 'bb', '-1': 'b', '1': '#', '2': '##' }[String(Math.round(parseFloat(txt(pitch, 'alter', '0'))))] || '') + txt(pitch, 'octave') : null;
+      const pitch = kid(n, 'pitch'), unp = !pitch && kid(n, 'unpitched');
+      // percussion: the instrument's name ('caixa'); a place the app has no name for reads as that place ('B5')
+      const pc = unp && percAt(txt(unp, 'display-step'), txt(unp, 'display-octave'), txt(n, 'notehead'));
+      const name = unp ? (pc ? pc.nome : txt(unp, 'display-step', 'B') + txt(unp, 'display-octave', '4')) : pitch ? txt(pitch, 'step') + ({ '-2': 'bb', '-1': 'b', '1': '#', '2': '##' }[String(Math.round(parseFloat(txt(pitch, 'alter', '0'))))] || '') + txt(pitch, 'octave') : null;
       const tie = kids(n, 'tie').some(t => t.getAttribute('type') === 'start');
       let arts = '', slur = '', fermata = false;
       for (const not of kids(n, 'notations')) {
@@ -120,7 +138,7 @@
         if (kid(not, 'fermata')) fermata = true;
       }
       if (kid(n, 'chord') && out.length) { const last = out[out.length - 1]; if (name) last.pitches.push(name); continue; }
-      const ev = { pitches: name ? [name] : [], dur, rest: !pitch, arts, tie, pre, slur, fermata };
+      const ev = { pitches: name ? [name] : [], dur, rest: !pitch && !unp, arts, tie, pre, slur, fermata };
       out.push(ev); pre = [];
     }
     out.tail = pre;
@@ -174,7 +192,8 @@
       const t = t0.replace(/:(\d+)\/(\d+)/, ':$1/$2');
       const w = t.toLowerCase();
       if (DYNS.includes(w) || ['cresc', 'dim', 'fim'].includes(w)) { pre.push(w); continue; }
-      const m = /^(R|[A-G](?:##|bb|#|b)?-?\d(?:\+[A-G](?:##|bb|#|b)?-?\d)*):(\d+(?:\.\d+)?(?:\/\d+)?)([>.\-^~()@]*)$/.exec(t);
+      // a pitch (D5, F#4) or, for percussion, an instrument's name (caixa, bombo+prato)
+      const m = /^(R|(?:[A-G](?:##|bb|#|b)?-?\d|[a-z][a-z-]*[a-z])(?:\+(?:[A-G](?:##|bb|#|b)?-?\d|[a-z][a-z-]*[a-z]))*):(\d+(?:\.\d+)?(?:\/\d+)?)([>.\-^~()@]*)$/.exec(t);
       if (!m) throw new Error(`não entendi "${t0}"`);
       const [a, b] = m[2].split('/'); let dur = parseFloat(a) / (b ? parseFloat(b) : 1);
       // 0.333 / 0.667 (a triplet written as a decimal) snap to the score's grid
@@ -243,6 +262,12 @@
       }
       plan.push(vs);
     }
+    // percussion: instrument names ('caixa') on the percussion part only; pitches elsewhere
+    const perc = this.isPerc(pi), partId = this.parts()[pi].id;
+    for (const vs of plan) for (const ev of vs) for (const e of ev) for (const nm of e.pitches) {
+      if (/^[a-z]/.test(nm) && !perc) throw new Error(`"${nm}" é instrumento de percussão; nesta parte escreva a nota (ex.: C5)`);
+      if (/^[a-z]/.test(nm) && !percOf(nm)) throw new Error(`não conheço "${nm}" na percussão; use ${PERC.map(x => x.nome).join(', ')}`);
+    }
     const d = this.doc, mk = (tag, text, attrs) => { const e = d.createElement(tag); if (text != null) e.textContent = text; for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); return e; };
     const dirOf = (w, staff) => {
       const dir = mk('direction', null, { placement: 'below' }), dt = mk('direction-type');
@@ -288,8 +313,13 @@
         (e.rest ? [null] : e.pitches).forEach((name, j) => {
           const n = mk('note');
           if (j > 0) n.append(mk('chord'));
+          const pin = perc && name ? percOf(name) : null;
           if (!name) n.append(mk('rest'));
-          else {
+          else if (perc) {   // no pitch: a place on the staff (and, with a name, the instrument that plays there)
+            const pm = /^([A-G])(?:##|bb|#|b)?(-?\d)$/.exec(name) || [null, pin.step, String(pin.oct)];
+            const u = mk('unpitched'); u.append(mk('display-step', pin ? pin.step : pm[1]), mk('display-octave', String(pin ? pin.oct : pm[2]))); n.append(u);
+            if (pin) this._percInstr(pi, pin);
+          } else {
             const pm = /^([A-G])(##|bb|#|b)?(-?\d)$/.exec(name);
             const p = mk('pitch'); p.append(mk('step', pm[1]));
             const alt = { '#': 1, '##': 2, b: -1, bb: -2 }[pm[2] || ''] || 0; if (alt) p.append(mk('alter', String(alt)));
@@ -300,10 +330,12 @@
           const start = name && (!lastPiece || e.tie);
           if (stop) n.append(mk('tie', null, { type: 'stop' }));
           if (start) n.append(mk('tie', null, { type: 'start' }));
+          if (pin) n.append(mk('instrument', null, { id: `${partId}-I${pin.midi}` }));
           n.append(mk('voice', voice));
           n.append(mk('type', pc.type)); for (let x = 0; x < pc.dots; x++) n.append(mk('dot'));
           if (trip) { const tm = mk('time-modification'); tm.append(mk('actual-notes', '3'), mk('normal-notes', '2')); n.append(tm); }
           if (two && name) n.append(mk('stem', vk % 2 === 0 ? 'up' : 'down'));
+          if (pin && pin.head !== 'normal') n.append(mk('notehead', pin.head));
           if (many) n.append(mk('staff', String(staffNo)));
           const nots = [];
           if (stop) nots.push(mk('tied', null, { type: 'stop' }));
@@ -460,7 +492,7 @@
     const out = []; let cur = null;
     for (const m of this.measures(pi)) {
       const num = parseInt(m.getAttribute('number'));
-      const silent = kids(m, 'note').every(n => !kid(n, 'pitch'));
+      const silent = kids(m, 'note').every(n => !kid(n, 'pitch') && !kid(n, 'unpitched'));
       if (silent) { if (cur && cur.to === num - 1) cur.to = num; else { cur = { from: num, to: num }; out.push(cur); } }
       else cur = null;
     }
@@ -481,7 +513,7 @@
   // (a new time or key signature, a rehearsal mark or text, a repeat or double bar)
   function multiRests(doc, part) {
     const ms = kids(part, 'measure');
-    const silent = m => kids(m, 'note').every(n => !kid(n, 'pitch'));
+    const silent = m => kids(m, 'note').every(n => !kid(n, 'pitch') && !kid(n, 'unpitched'));
     const breaksBefore = m => kids(m, 'attributes').some(a => kid(a, 'time') || kid(a, 'key') || kid(a, 'clef')) ||
       kids(m, 'direction').some(d => d.getElementsByTagName('rehearsal').length || d.getElementsByTagName('words').length) ||
       kids(m, 'barline').some(b => kid(b, 'repeat') && kid(b, 'repeat').getAttribute('direction') === 'forward' || kid(b, 'ending'));
@@ -755,6 +787,17 @@
   };
   // a percussion part (percussion clef: each line or space is an instrument)
   P.isPerc = function (pi) { return this.measures(pi).some(m => kids(m, 'attributes').some(at => kids(at, 'clef').some(c => txt(c, 'sign') === 'percussion'))); };
+  // the percussion instrument in the part's list (name and General MIDI drum sound), so MuseScore and the Malak play it
+  P._percInstr = function (pi, pc) {
+    const part = this.parts()[pi], id = `${part.id}-I${pc.midi}`;
+    const sp = [...this.doc.getElementsByTagName('score-part')].find(x => x.getAttribute('id') === part.id); if (!sp) return;
+    if (kids(sp, 'score-instrument').some(x => x.getAttribute('id') === id)) return;
+    const si = this._mk('score-instrument', null, { id }); si.append(this._mk('instrument-name', pc.legivel));
+    const after = kids(sp, 'player')[0] || kids(sp, 'midi-device')[0] || kids(sp, 'midi-instrument')[0] || null;
+    sp.insertBefore(si, after);
+    const mi = this._mk('midi-instrument', null, { id }); mi.append(this._mk('midi-channel', '10'), this._mk('midi-unpitched', String(pc.midi + 1)));
+    sp.append(mi);
+  };
   // a part that is only chord symbols over slashes (the band's Base)
   P.isChart = function (pi) {
     const heads = this.measures(pi).flatMap(m => kids(m, 'note')).map(n => kid(n, 'notehead')).filter(Boolean);

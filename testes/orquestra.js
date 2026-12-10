@@ -168,7 +168,8 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   await banda(p);
   await p.evaluate(() => {
     Partitura.blank = window.__blankOrig;
-    const P = new Partitura(Partitura.blank({ titulo: 'Piano', instrumentos: ['flauta', 'piano', 'violino', 'trompa'], compassos: 4 }));
+    const P = new Partitura(Partitura.blank({ titulo: 'Piano', instrumentos: ['flauta', 'piano', 'violino', 'trompa', 'percussao'], compassos: 4 }));
+    P.setTokens(4, 1, 'f bombo:1 caixa:1 bombo+prato:1 chimbal:0.5 chimbal:0.5');
     P.setTokens(1, 1, 'mf C5:1 E5:1 G5:1 C6:1 // p C3:2 G2:2');
     P.setTokens(2, 1, 'A4:4');
     P.setTokens(3, 1, 'G5:4 || E5:4 || C5:2 D5:2');
@@ -179,7 +180,10 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   await p.waitForSelector('.ed-page svg', { timeout: 20000 }); await p.waitForTimeout(300);
   // the staves of bar 1, in score order: flauta, piano (cima), piano (baixo), violino, trompa
   const pautas = await p.evaluate(() => { const m = document.querySelector('.ed-page g.measure'); return [...m.querySelectorAll(':scope > g.staff')].map(s => s.querySelectorAll('g.note').length); });
-  confere('o editor desenha o piano em duas pautas e as três vozes da trompa', pautas.join() === '0,4,2,1,4', pautas.join());
+  confere('o editor desenha o piano em duas pautas, as três vozes da trompa e a percussão', pautas.join() === '0,4,2,1,4,6', pautas.join());
+  const xs = await p.evaluate(() => { const m = document.querySelector('.ed-page g.measure'); const st = m.querySelectorAll(':scope > g.staff')[5];
+    return { notas: st.querySelectorAll('g.note').length, x: [...st.querySelectorAll('g.note use, g.note text')].filter(u => /E0A9|E0A8|notehead.?x|X/i.test(u.getAttribute('xlink:href') || u.getAttribute('href') || u.textContent || '')).length }; });
+  confere('prato e chimbal com cabeça em x', xs.x >= 3, JSON.stringify(xs));
   await foto(p, 'ipad-8-piano-e-vozes');
   const toca = async (staff, nota) => { await p.evaluate(([staff, nota]) => { const m = document.querySelector('.ed-page g.measure'); m.querySelectorAll(':scope > g.staff')[staff].querySelectorAll('g.note')[nota].dispatchEvent(new MouseEvent('click', { bubbles: true })); }, [staff, nota]); await p.waitForTimeout(150); };
   await toca(2, 0); await p.click('.ed-dur[data-dur="1"]'); await p.waitForTimeout(500);
@@ -188,6 +192,8 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   confere('depois do piano, o violino continua sendo o violino', await p.evaluate(() => Editor.partitura().tokens(2, 1)) === 'A4:2 R:2' && await p.evaluate(() => Editor.partitura().tokens(1, 1)).then(x => /C3:1 R:1/.test(x)));
   await toca(2, 0); await p.selectOption('.ed-dyn', 'f'); await p.waitForTimeout(500);
   confere('dinâmica na mão esquerda fica na pauta de baixo', await p.evaluate(() => Editor.partitura().tokens(1, 1)) === 'mf C5:1 E5:1 G5:1 C6:1 // f C3:1 R:1 G2:2', await p.evaluate(() => Editor.partitura().tokens(1, 1)));
+  await toca(5, 1); await p.click('.ed-tools [data-k="up"]'); await p.waitForTimeout(500);
+  confere('▲ na caixa leva ao instrumento de cima na pauta (tom grave)', /^f bombo:1 tom-grave:1/.test(await p.evaluate(() => Editor.partitura().tokens(4, 1))), await p.evaluate(() => Editor.partitura().tokens(4, 1)));
   await p.evaluate(() => { document.querySelector('.editing-score .ed-close') && (window.confirm = () => true); document.querySelector('.ed-close').click(); });
   await p.waitForTimeout(200);
 

@@ -888,6 +888,42 @@ def _gm_instrument(prog, drums, channel):
     return inst
 
 
+# percussion without pitch, as app/partitura.js writes it (PERC): place on the staff + notehead -> General MIDI drum sound
+PERC_GM = {('F', 4, 'normal'): 36, ('C', 5, 'normal'): 38, ('C', 5, 'x'): 37, ('A', 4, 'normal'): 43, ('D', 5, 'normal'): 45,
+           ('E', 5, 'normal'): 48, ('G', 5, 'x'): 42, ('G', 5, 'circle-x'): 46, ('D', 4, 'x'): 44, ('F', 5, 'x'): 51, ('A', 5, 'x'): 49,
+           ('C', 6, 'x'): 52, ('A', 5, 'triangle'): 81, ('B', 4, 'x'): 54, ('E', 4, 'x'): 76, ('E', 5, 'x'): 56}
+
+
+def drum_key(n):
+    """the drum sound of one unpitched note: its instrument's sound when the file says it, else its place and notehead"""
+    try:
+        si = getattr(n, 'storedInstrument', None)
+        if si is not None and getattr(si, 'percMapPitch', None):
+            return int(si.percMapPitch)
+    except Exception:
+        pass
+    head = getattr(n, 'notehead', 'normal') or 'normal'
+    step, octv = getattr(n, 'displayStep', 'C'), getattr(n, 'displayOctave', 5)
+    return PERC_GM.get((step, octv, head)) or PERC_GM.get((step, octv, 'normal')) or next((v for (s_, o_, _h), v in PERC_GM.items() if (s_, o_) == (step, octv)), 38)
+
+
+def drum_notes(flat):
+    """unpitched notes and chords (caixa, bombo+prato...) -> plain notes on the drum key, for the drum channel"""
+    out = m21.stream.Stream()
+    for el in flat.notesAndRests:
+        items = list(el.notes) if isinstance(el, m21.percussion.PercussionChord) else [el]
+        if any(isinstance(x, m21.note.Unpitched) for x in items):
+            keys = [drum_key(x) if isinstance(x, m21.note.Unpitched) else x.pitch.midi for x in items]
+            nn = m21.chord.Chord([m21.pitch.Pitch(midi=k) for k in keys]) if len(keys) > 1 else m21.note.Note(m21.pitch.Pitch(midi=keys[0]))
+            nn.quarterLength = el.quarterLength
+            if el.volume.velocity:
+                nn.volume.velocity = el.volume.velocity
+            out.insert(el.offset, nn)
+        else:
+            out.insert(el.offset, el)
+    return out
+
+
 def render_part(part, tmap, prog, drums, path_wav, tmp, split_bass=False):
     """one part -> wav with FluidSynth, on the right General MIDI instrument.
     split_bass: a chord part (base) plays its low notes on an electric bass and the rest on the keyboard program."""
@@ -896,6 +932,8 @@ def render_part(part, tmap, prog, drums, path_wav, tmp, split_bass=False):
     except Exception:
         pass
     flat = part.flatten().notesAndRests.stream()
+    if drums:  # caixa, bombo, prato... written without pitch: each one on its drum sound
+        flat = drum_notes(flat)
     groups = [(flat, prog, drums, 0)]
     if split_bass and not drums:
         low, high = m21.stream.Stream(), m21.stream.Stream()

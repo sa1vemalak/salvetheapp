@@ -123,8 +123,15 @@ const Editor = (() => {
     }
     write(list);
   }
+  // percussion: ▲ ▼ go to the instrument written just above or below on the staff (caixa, tom, chimbal...)
+  function percStep(name, dir) {
+    const L = Partitura.PERCUSSAO.slice().sort((a, b) => a.altura - b.altura || a.nome.localeCompare(b.nome));
+    const i = L.findIndex(x => x.nome === name); if (i < 0) return name;
+    return L[Math.max(0, Math.min(L.length - 1, i + dir))].nome;
+  }
   function shiftPitch(semis) {
     const list = ev(); const e = list && list[st.sel.idx]; if (!e || e.rest) return;
+    if (st.P.isPerc(st.sel.pi)) { list[st.sel.idx] = { ...e, pitches: e.pitches.map(p => /^[a-z]/.test(p) ? percStep(p, Math.sign(semis)) : p) }; write(list); return; }
     const { fifths } = st.P.context(st.sel.pi, st.sel.num);
     list[st.sel.idx] = { ...e, pitches: e.pitches.map(p => Partitura.nameOf(Partitura.midiOf(p) + semis, semis < 0 && fifths <= 0 ? -1 : fifths)) };
     write(list);
@@ -138,7 +145,7 @@ const Editor = (() => {
   function toNote() {
     const list = ev(); const e = list && list[st.sel.idx]; if (!e || !e.rest) return;
     const near = list.find(x => !x.rest) || (st.P.events(st.sel.pi, st.sel.num - 1) || []).reverse().find(x => !x.rest);
-    list[st.sel.idx] = { ...e, rest: false, pitches: [near ? near.pitches[0] : 'B4'] }; write(list);
+    list[st.sel.idx] = { ...e, rest: false, pitches: [near ? near.pitches[0] : st.P.isPerc(st.sel.pi) ? 'caixa' : 'B4'] }; write(list);
   }
   function dynamic(mark) {
     if (twoStaves()) {   // on a piano or a harp the dynamic belongs to the staff of the selected note
@@ -149,7 +156,7 @@ const Editor = (() => {
     snapshot(); st.P.setDynamic(st.sel.pi, st.sel.num, st.sel.idx, mark); st.changed.add(`${st.sel.pi}:${st.sel.num}`); changed(); }
   function typeBar() {
     const { pi, num } = st.sel, cur = st.P.tokens(pi, num), { len } = st.P.context(pi, num);
-    const v = prompt(`Compasso ${num} (${len} tempos), som escrito. Ex.: mf D5:1 E5:0.5.( R:0.5 F#5:2>)\n> acento  . staccato  - tenuto  ^ marcato  @ fermata  ~ liga na próxima  ( ) ligadura de frase\nTercina: E5:1/3 E5:1/3 E5:1/3 · dinâmica antes da nota: p mf f · cresc / dim ... fim\nOutra voz na mesma pauta: voz 1 || voz 2 (até 4) · piano e harpa: pauta de cima // pauta de baixo`, cur);
+    const v = prompt(`Compasso ${num} (${len} tempos), som escrito. Ex.: mf D5:1 E5:0.5.( R:0.5 F#5:2>)\n> acento  . staccato  - tenuto  ^ marcato  @ fermata  ~ liga na próxima  ( ) ligadura de frase\nTercina: E5:1/3 E5:1/3 E5:1/3 · dinâmica antes da nota: p mf f · cresc / dim ... fim\nOutra voz na mesma pauta: voz 1 || voz 2 (até 4) · piano e harpa: pauta de cima // pauta de baixo${st.P.isPerc(pi) ? '\nPercussão pelo nome: ' + Partitura.PERCUSSAO.map(x => x.nome).join(' ') + ' (ex.: bombo:1 caixa:1 bombo+prato:2)' : ''}`, cur);
     if (v == null || v.trim() === cur) return;
     try { snapshot(); st.P.setTokens(pi, num, v.trim()); st.changed.add(`${pi}:${num}`); changed(); } catch (e) { st.undo.pop(); toast(e.message); }
   }

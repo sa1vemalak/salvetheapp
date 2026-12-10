@@ -89,6 +89,30 @@ const busy = P(Partitura.blank({ instrumentos: ['flauta'], compassos: 1 }));
 const m = busy.measure(0, 1); m.innerHTML = [1, 2, 3, 4, 5].map(v => `${v > 1 ? '<backup><duration>96</duration></backup>' : ''}<note><pitch><step>C</step><octave>5</octave></pitch><duration>96</duration><voice>${v}</voice><type>whole</type></note>`).join('');
 confere('compasso com 5 vozes: o app avisa e não reescreve', busy.checkBars().duasVozes.length === 1 && /MuseScore/.test(erro(() => busy.setTokens(0, 1, 'C5:4'))));
 
+console.log('Percussão sem altura');
+p = P(Partitura.blank({ titulo: 'Perc', instrumentos: ['flauta', 'timpanos', 'percussao'], compassos: 4 }));
+p.setTokens(2, 1, 'f bombo:1 caixa:1 bombo+prato:1 caixa:0.5 caixa:0.5');
+confere('caixa, bombo e prato escritos pelo nome e lidos de volta', p.tokens(2, 1) === 'f bombo:1 caixa:1 bombo+prato:1 caixa:0.5 caixa:0.5', p.tokens(2, 1));
+const pn = notasDe(p, 2, 1);
+confere('sem altura: <unpitched> no lugar da pauta (bombo F4, caixa C5, prato A5)', pn.every(n => !n.getElementsByTagName('pitch').length) &&
+  pn.map(n => t(n.getElementsByTagName('unpitched')[0], 'display-step') + t(n.getElementsByTagName('unpitched')[0], 'display-octave')).join() === 'F4,C5,F4,A5,C5,C5');
+confere('prato com cabeça em x, caixa e bombo normais', pn.map(n => t(n, 'notehead') || '-').join() === '-,-,-,x,-,-', pn.map(n => t(n, 'notehead') || '-').join());
+const sp = [...p.doc.getElementsByTagName('score-part')][2];
+const mids = [...sp.getElementsByTagName('midi-instrument')].map(m => t(m, 'midi-unpitched')).sort().join();
+confere('cada instrumento com o seu som de bateria (GM 36, 38, 49) no canal 10', mids === '37,39,50' && [...sp.getElementsByTagName('midi-channel')].every(c => c.textContent === '10'), mids);
+confere('nomes dos instrumentos na lista da parte', [...sp.getElementsByTagName('instrument-name')].map(x => x.textContent).sort().join() === 'Bombo,Caixa,Prato');
+p.setTokens(2, 2, 'bumbo:2 chimbal:0.5 chimbal:0.5 triangulo:1');
+confere('apelidos (bumbo) e outros instrumentos (chimbal, triângulo)', p.tokens(2, 2) === 'bombo:2 chimbal:0.5 chimbal:0.5 triangulo:1', p.tokens(2, 2));
+confere('caixa numa parte com notas é recusada', /percussão/.test(erro(() => p.setTokens(0, 1, 'caixa:4'))));
+confere('instrumento desconhecido na percussão: o app diz quais existem', /bombo, caixa/.test(erro(() => p.setTokens(2, 3, 'banjo:4'))));
+p.setTokens(1, 1, 'G2:2 C3:2');
+p.transpose(2, 1, 4);
+confere('transpor a música não mexe na percussão (os tímpanos sobem)', p.tokens(2, 1) === 'f bombo:1 caixa:1 bombo+prato:1 caixa:0.5 caixa:0.5' && p.tokens(1, 1) === 'A2:2 D3:2', p.tokens(1, 1));
+const parte = P(p.onlyPart(2));
+confere('a parte do percussionista não esconde os compassos com notas na pausa longa', parte.tokens(0, 1) === p.tokens(2, 1) && parte.tokens(0, 2) === p.tokens(2, 2));
+confere('relida, a grade continua igual', P(xml(p)).tokens(2, 2) === p.tokens(2, 2));
+confere('lista da percussão para o Caio', Partitura.PERCUSSAO.length >= 12 && Partitura.PERCUSSAO.some(x => x.nome === 'caixa' && x.midi === 38));
+
 console.log('Nomes');
 const r = n => (Partitura.reconhecer(n) || {}).key;
 confere('Piano, Harp, Arpa, Pno., Celesta, Órgão, Cembalo', [r('Piano'), r('Harp'), r('Arpa'), r('Pno.'), r('Celesta'), r('Órgão'), r('Cembalo')].join() === 'piano,harpa,harpa,piano,celesta,orgao,cravo');

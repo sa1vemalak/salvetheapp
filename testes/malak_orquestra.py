@@ -113,5 +113,21 @@ with tempfile.TemporaryDirectory() as tmp:
     confere('a parte do piano sai com as duas pautas (clave de sol e de fá)', '<staves>2</staves>' in pn and pn.count('<clef') >= 2 and '<octave>2</octave>' in pn and '<octave>6</octave>' in pn)
     confere('a parte do violino sai sozinha', '<staves>' not in escritos.get('violino.pdf', 'x<staves>'))
 
+# 8. percussão sem altura escrita no app: cada instrumento toca o seu som de bateria
+xml_perc = subprocess.run(['node', '-e', '''
+const path = require('path'), Partitura = require('./app/partitura.js');
+const { DOMParser } = require(path.resolve('server/functions/node_modules/linkedom'));
+const P = new Partitura(Partitura.blank({ titulo: 'T', instrumentos: ['flauta', 'percussao'], compassos: 2 }),
+  { DOMParser, XMLSerializer: class { serializeToString(d) { return d.toString(); } } });
+P.setTokens(1, 1, 'bombo:1 caixa:1 bombo+prato:1 chimbal:0.5 triangulo:0.5');
+process.stdout.write(P.toString());'''], cwd=RAIZ, capture_output=True, text=True, check=True).stdout
+with tempfile.TemporaryDirectory() as tmp:
+    x = os.path.join(tmp, 'perc.musicxml'); open(x, 'w').write(xml_perc)
+    pt = m21.converter.parse(x).parts[1]
+    sons = [[p.midi for p in n.pitches] for n in robo.drum_notes(pt.flatten().notesAndRests.stream()).notes]
+    confere('bombo 36, caixa 38, bombo+prato 36+49, chimbal 42, triângulo 81', sons == [[36], [38], [36, 49], [42], [81]], sons)
+    confere('a parte "Percussão" toca no canal da bateria', robo.program_for(pt, 'Percussão')[1] is True)
+    confere('tímpanos têm altura (não vão para a bateria)', robo.program_for(None, 'Tímpanos') == (47, False))
+
 print('\n' + ('tudo certo' if not falhas else f'{falhas} falha(s)'))
 sys.exit(1 if falhas else 0)
