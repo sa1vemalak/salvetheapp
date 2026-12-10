@@ -1,0 +1,183 @@
+// Teste da orquestra (rápido, sem Firebase): o app continua igual para o naipe de metais e passa a servir para orquestra.
+// Confere: nomes de parte reconhecidos (Violino II, Vc., Corni in F 1-2, Trombone Tenor...), as pautas de uma partitura nova
+// (claves, transposições, Violino I e II), o desenho da grade de orquestra (Verovio), o "Criar partitura" com os grupos
+// prontos e o Ouvir com os instrumentos separados por naipe.
+//   node testes/orquestra.js            (FOTOS=pasta para salvar prints)
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+
+const APP = path.join(__dirname, '..', 'app');
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/json', '.wasm': 'application/wasm' };
+const srv = http.createServer((req, res) => {
+  const f = path.join(APP, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
+  if (!f.startsWith(APP) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+  let b = fs.readFileSync(f);
+  if (f.endsWith('index.html')) b = String(b).replace('boot();\n})();', 'window.__t = { S, setSongs, panes, guessPart };\nboot();\n})();');
+  res.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream' }); res.end(b);
+});
+
+const falhas = []; let ok = 0;
+const confere = (nome, cond, extra = '') => { if (cond) { ok++; console.log('  ok   ' + nome); } else { falhas.push(nome); console.log('  FALHOU ' + nome + (extra ? ' -> ' + extra : '')); } };
+const FOTOS = process.env.FOTOS;
+if (FOTOS) fs.mkdirSync(FOTOS, { recursive: true });
+const foto = async (p, nome) => { if (FOTOS) await p.screenshot({ path: path.join(FOTOS, nome + '.png') }); };
+
+const ORQ = ['Flauta 1', 'Flauta 2', 'Oboé', 'Clarinete em B♭ 1', 'Clarinete em B♭ 2', 'Fagote', 'Trompa 1 em Fá', 'Trompa 2 em Fá', 'Trompete em B♭',
+  'Trombone', 'Tuba', 'Tímpanos', 'Violino I', 'Violino II', 'Viola', 'Violoncelo', 'Contrabaixo'];
+
+// uma banda com uma música do naipe de metais (4 instrumentos) e uma de orquestra (17), as duas com áudio de estudo
+async function banda(p) {
+  await p.evaluate(ORQ => {
+    const { S, setSongs } = window.__t;
+    localStorage.clear();
+    const slug = s => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const player = nomes => ({ mixes: Object.fromEntries([['tudo', '/x.m4a'], ...nomes.map(n => ['so-' + slug(n), '/x.m4a'])]), instrumentos: nomes.map(n => ({ key: slug(n), name: n })), measures: [[1, 0]] });
+    const metais = [['trumpet', 'Trompete'], ['tenor-sax', 'Sax Tenor'], ['trombone', 'Trombone'], ['base', 'Base']];
+    const col = () => ({ onSnapshot: cb => { setTimeout(() => cb({ docs: [], docChanges: () => [], metadata: {} }), 0); return () => {}; },
+      where() { return this; }, doc: () => ({ get: async () => ({ data: () => null, exists: false }), set: async () => {}, update: async () => {} }) });
+    window.SALVE = Object.assign(window.SALVE || {}, { ctx: () => ({ band: 'b', show: 's', role: 'dono', user: { uid: 'u' }, order: [] }) });
+    S.canWrite = true; S.uid = 'u'; S.db = { collection: col };
+    setSongs([
+      { id: 'metais', title: 'Música dos metais', order: 1, parts: metais.map(([key, name]) => ({ key, name, src: '/x.pdf' })),
+        player: { mixes: { tudo: '/x.m4a', 'so-trumpet': '/x.m4a', 'so-tenor-sax': '/x.m4a', 'so-trombone': '/x.m4a', 'so-base': '/x.m4a' }, instrumentos: metais.map(([key, name]) => ({ key, name })), measures: [[1, 0]] } },
+      { id: 'sinfonia', title: 'Sinfonia de teste', order: 2, parts: ORQ.map(n => ({ key: slug(n), name: n, src: '/x.pdf' })), player: player(ORQ) },
+      { id: 'nova', title: 'Música nova', order: 3, parts: [] },
+    ]);
+    document.querySelectorAll('.gate, .novidade').forEach(g => g.remove());
+    document.querySelector('#home').hidden = true; document.body.classList.remove('at-home');
+  }, ORQ);
+  await p.waitForTimeout(600);
+  // the "what's new" window of the real app is not what this test looks at
+  await p.addStyleTag({ content: '.novidade { display: none !important; }' });
+}
+const abrir = async (p, id) => { await p.evaluate(id => { const s = document.querySelector('#song'); s.value = id; s.dispatchEvent(new Event('change')); }, id); await p.waitForTimeout(500); };
+
+(async () => {
+  await new Promise(r => srv.listen(0, r));
+  const url = `http://localhost:${srv.address().port}/`;
+  const b = await chromium.launch();
+  const erros = [];
+  let ctx = await b.newContext({ viewport: { width: 1180, height: 820 }, colorScheme: 'dark' });
+  let p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message));
+  await p.goto(url); await p.waitForFunction(() => window.__t && window.Partitura, null, { timeout: 15000 });
+
+  console.log('Nomes das partes');
+  const nomes = await p.evaluate(() => Object.fromEntries(['Violino I', 'Violino II', 'Vl. 2', 'Viola', 'Vc.', 'Cb.', 'Contrabbasso', 'Flauti 1-2', 'Oboi',
+    'Corno Inglese', 'Clarinetto in A', 'Klarinette in B 2', 'Bass Clarinet', 'Fagotti', 'Corni in F 1-2', 'Trombe in C', 'Trombone Tenor',
+    'Bass Trombone', 'Timpani', 'Gran Cassa', 'Harp', 'Sax Tenor', 'Trompete em B♭', 'Base'].map(n => [n, Partitura.reconhecer(n)])));
+  const k = n => nomes[n] && nomes[n].key;
+  confere('cordas: Violino I/II, Viola, Vc., Cb., Contrabbasso', k('Violino I') === 'violino' && nomes['Violino II'].numero === 'II' && nomes['Vl. 2'].numero === '2' &&
+    k('Viola') === 'viola' && k('Vc.') === 'violoncelo' && k('Cb.') === 'contrabaixo' && k('Contrabbasso') === 'contrabaixo');
+  confere('madeiras: Flauti 1-2, Oboi, Corno Inglese (não é trompa), Clarinetto in A, Klarinette in B, clarone, Fagotti',
+    k('Flauti 1-2') === 'flauta' && nomes['Flauti 1-2'].numero === '1-2' && k('Oboi') === 'oboe' && k('Corno Inglese') === 'corne-ingles' &&
+    k('Clarinetto in A') === 'clarinete-la' && k('Klarinette in B 2') === 'clarinete' && k('Bass Clarinet') === 'clarone' && k('Fagotti') === 'fagote');
+  confere('metais: Corni in F, Trombe in C, Trombone Tenor é trombone (não sax), Bass Trombone',
+    k('Corni in F 1-2') === 'trompa' && k('Trombe in C') === 'trompete-do' && k('Trombone Tenor') === 'trombone' && k('Bass Trombone') === 'trombone-baixo');
+  confere('percussão e harpa', k('Timpani') === 'timpanos' && k('Gran Cassa') === 'percussao' && nomes['Harp'].nome === 'Harpa');
+  confere('os da banda continuam os mesmos', k('Sax Tenor') === 'sax-tenor' && k('Trompete em B♭') === 'trompete' && k('Base') === 'base');
+  const arquivos = await p.evaluate(() => Object.fromEntries(['Trompete.pdf', 'Tenor.pdf', 'Alto.pdf', 'Piano.pdf', 'Base.pdf', 'Grade.pdf', '06 Música - Trombone.pdf',
+    'Violino II.pdf', 'Corni in F 1-2.pdf', 'Trombone Tenor.pdf', 'Trompete 2.pdf', 'Violoncelo.pdf'].map(f => [f, window.__t.guessPart(f)])));
+  confere('envio de PDFs: nomes da banda iguais a antes', arquivos['Trompete.pdf'] === 'Trompete (B♭)' && arquivos['Tenor.pdf'] === 'Tenor Sax' && arquivos['Alto.pdf'] === 'Alto Sax' &&
+    arquivos['Piano.pdf'] === 'Base' && arquivos['Base.pdf'] === 'Base' && arquivos['Grade.pdf'] === 'Grade' && arquivos['06 Música - Trombone.pdf'] === 'Trombone', JSON.stringify(arquivos));
+  confere('envio de PDFs: orquestra com o número da estante', arquivos['Violino II.pdf'] === 'Violino II' && arquivos['Corni in F 1-2.pdf'] === 'Trompa 1-2 em Fá' &&
+    arquivos['Trombone Tenor.pdf'] === 'Trombone' && arquivos['Trompete 2.pdf'] === 'Trompete 2 (B♭)' && arquivos['Violoncelo.pdf'] === 'Violoncelo', JSON.stringify(arquivos));
+
+  console.log('Partitura nova de orquestra');
+  const SINF = ['flauta', 'flauta', 'oboe', 'oboe', 'clarinete', 'clarinete', 'fagote', 'fagote', 'trompa', 'trompa', 'trompa', 'trompa', 'trompete', 'trompete',
+    'trombone', 'trombone', 'trombone-baixo', 'tuba', 'timpanos', 'percussao', 'violino', 'violino', 'viola', 'violoncelo', 'contrabaixo'];
+  const g = await p.evaluate(SINF => {
+    const xml = Partitura.blank({ titulo: 'Sinfonia', instrumentos: SINF, formula: '3/4', fifths: 0, compassos: 8, bpm: 96 });
+    const d = new DOMParser().parseFromString(xml, 'application/xml');
+    const parts = [...d.querySelectorAll('score-part')].map(sp => sp.querySelector('part-name').textContent);
+    const at = id => d.querySelector(`part#${id} attributes`);
+    const info = [...d.querySelectorAll('part')].map(pt => { const a = pt.querySelector('attributes'); return { clef: a.querySelector('clef sign').textContent, line: a.querySelector('clef line')?.textContent || '', fifths: +a.querySelector('key fifths').textContent, tr: a.querySelector('transpose chromatic')?.textContent || '' }; });
+    // a band score is written exactly as before
+    const banda = Partitura.blank({ titulo: 'X', instrumentos: ['trompete', 'sax-tenor', 'trombone', 'base'], formula: '4/4', fifths: -2, compassos: 4 });
+    return { xml, parts, info, ids: Partitura.pautas(SINF).map(x => x.key), banda, erro: !!d.querySelector('parsererror') };
+  }, SINF);
+  const at = n => g.info[g.parts.indexOf(n)] || {};
+  confere('25 pautas na ordem da grade, Violino I e II, Trompa 1 a 4', !g.erro && g.parts.length === 25 && g.parts[0] === 'Flauta 1' && g.parts[8] === 'Trompa 1 em Fá' &&
+    g.parts[11] === 'Trompa 4 em Fá' && g.parts[20] === 'Violino I' && g.parts[21] === 'Violino II' && g.parts[24] === 'Contrabaixo', g.parts.join(' | '));
+  confere('chaves únicas (trompa, trompa-2...)', new Set(g.ids).size === 25 && g.ids.includes('trompa-4') && g.ids.includes('violino-2'), g.ids.join(','));
+  confere('viola na clave de dó (3ª linha), violoncelo em fá, percussão sem armadura', at('Viola').clef === 'C' && at('Viola').line === '3' && at('Violoncelo').clef === 'F' &&
+    at('Percussão').clef === 'percussion' && at('Percussão').fifths === 0, JSON.stringify([at('Viola'), at('Percussão')]));
+  confere('Dó maior: trompa em Fá escreve em Sol (1♯), clarinete em Ré (2♯), contrabaixo soa uma oitava abaixo', at('Trompa 1 em Fá').fifths === 1 && at('Trompa 1 em Fá').tr === '-7' &&
+    at('Clarinete 1 em B♭').fifths === 2 && at('Contrabaixo').tr === '-12' && at('Flauta 1').tr === '');
+  confere('partitura da banda igual a antes (Trompete, Sax Tenor, Trombone, Base)', /Trompete em B♭.*Sax Tenor.*Trombone.*Base/.test(g.banda) && !/pauta|Trompete 1/.test(g.banda));
+
+  // the orchestra score drawn by the same engine as the editor (Verovio)
+  const mei = await p.evaluate(async xml => {
+    await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'lib/verovio-toolkit-wasm.js'; s.onload = ok; s.onerror = bad; document.head.append(s); });
+    await new Promise(ok => { if (verovio.module.calledRun) ok(); else verovio.module.onRuntimeInitialized = ok; });
+    const tk = new verovio.toolkit(); tk.setOptions({ pageWidth: 2100, pageHeight: 2970, scale: 30 });
+    tk.loadData(xml); const svg = tk.renderToSVG(1); const m = tk.getMEI();
+    window.__svg = svg;
+    return { staves: (m.match(/<staffDef /g) || []).length, cClef: /shape="C"[^>]*line="3"|line="3"[^>]*shape="C"/.test(m), perc: /clef\.shape="perc"|shape="perc"/.test(m), pages: tk.getPageCount(), svg: svg.length };
+  }, g.xml);
+  confere('o desenho mostra as 25 pautas, com a clave de dó da viola e a de percussão', mei.staves === 25 && mei.cClef && mei.perc && mei.svg > 10000, JSON.stringify(mei));
+  if (FOTOS) { await p.evaluate(() => { const w = document.createElement('div'); w.id = 'grade'; w.style.cssText = 'position:fixed;inset:0;z-index:999;background:#fff;overflow:auto'; w.innerHTML = window.__svg; document.body.append(w); });
+    await foto(p, 'ipad-0-grade-orquestra'); await p.evaluate(() => document.querySelector('#grade').remove()); }
+
+  console.log('Criar partitura');
+  await banda(p); await abrir(p, 'nova');
+  await p.evaluate(() => {  // keeps the score from being saved (no Firebase here): only what the form sends is checked
+    window.__pedidos = []; const orig = Partitura.blank;
+    Partitura.blank = o => { window.__pedidos.push(o.instrumentos.slice()); orig(o); throw new Error('teste: não salva'); };
+    Editor.open(window.salveApp.currentSong());
+  });
+  await p.waitForSelector('.ed-new');
+  const tela = await p.evaluate(() => ({ naipes: [...document.querySelectorAll('.ed-naipe')].map(x => x.textContent), marcados: [...document.querySelectorAll('.ed-new input[name=i]:checked')].map(x => x.value),
+    grupos: [...document.querySelectorAll('.ed-grupos .chip')].map(x => x.textContent) }));
+  confere('instrumentos separados por naipe', tela.naipes.join('|') === 'Madeiras|Metais|Percussão|Teclados e harpa|Vozes|Cordas|Base', tela.naipes.join('|'));
+  confere('começa marcado como antes (trompete, sax tenor, trombone, base)', tela.marcados.slice().sort().join() === ['base', 'sax-tenor', 'trombone', 'trompete'].join(), tela.marcados.join());
+  confere('grupos prontos: metais, cordas, sinfônica', tela.grupos.join('|') === 'Naipe de metais|Orquestra de cordas|Orquestra sinfônica');
+  await foto(p, 'ipad-1-criar-partitura');
+  await p.click('.ed-new button[type=submit]'); await p.waitForTimeout(300);
+  confere('naipe de metais sai na ordem de sempre', (await p.evaluate(() => window.__pedidos.pop() || [])).join() === 'trompete,sax-tenor,trombone,base');
+  await p.click('.ed-grupos .chip:has-text("Orquestra sinfônica")'); await p.waitForTimeout(100);
+  await foto(p, 'ipad-2-orquestra-sinfonica');
+  await p.click('.ed-new button[type=submit]'); await p.waitForTimeout(300);
+  const sinf = await p.evaluate(() => window.__pedidos.pop() || []);
+  confere('orquestra sinfônica: 25 pautas na ordem da grade', sinf.join() === SINF.join(), sinf.join());
+  await p.click('.ed-grupos .chip:has-text("Orquestra de cordas")'); await p.waitForTimeout(100);
+  await p.selectOption('select[name="q-violino"]', '3');
+  await p.click('.ed-new button[type=submit]'); await p.waitForTimeout(300);
+  confere('quantas pautas: 3 violinos', (await p.evaluate(() => window.__pedidos.pop() || [])).join() === 'violino,violino,violino,viola,violoncelo,contrabaixo');
+  await p.uncheck('.ed-new input[value=violino]');
+  confere('desmarcar esconde a quantidade e volta para 1', await p.$eval('select[name="q-violino"]', e => e.hidden && e.value === '1'));
+  const toques = await p.$$eval('.ed-new label, .ed-grupos .chip', xs => xs.filter(x => x.getBoundingClientRect().height < 44).length);
+  confere('tudo que se toca tem pelo menos 44 px', toques === 0, toques + ' pequenos');
+  await p.click('.ed-new [data-x]');
+
+  console.log('Ouvir');
+  await abrir(p, 'sinfonia'); await p.click('#playerBtn'); await p.waitForTimeout(400);
+  const mix = await p.evaluate(() => ({ grupos: [...document.querySelectorAll('#pMix .mixgrp')].map(x => x.textContent), botoes: document.querySelectorAll('#pMix .mixch').length }));
+  confere('orquestra: instrumentos do Ouvir separados por naipe', mix.grupos.join('|') === 'Madeiras|Metais|Percussão|Cordas' && mix.botoes === 17, JSON.stringify(mix));
+  await foto(p, 'ipad-3-ouvir-orquestra');
+  await abrir(p, 'metais'); await p.waitForTimeout(300);
+  const mix2 = await p.evaluate(() => ({ grupos: document.querySelectorAll('#pMix .mixgrp').length, botoes: [...document.querySelectorAll('#pMix .mixch')].map(x => x.textContent) }));
+  confere('naipe de metais: os 4 botões de sempre, sem títulos', mix2.grupos === 0 && mix2.botoes.join() === 'Trompete,Sax Tenor,Trombone,Base', JSON.stringify(mix2));
+  await ctx.close();
+
+  console.log('Celular');
+  ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' });
+  p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message));
+  await p.goto(url); await p.waitForFunction(() => window.__t && window.Partitura, null, { timeout: 15000 });
+  await banda(p); await abrir(p, 'nova');
+  await p.evaluate(() => Editor.open(window.salveApp.currentSong())); await p.waitForSelector('.ed-new');
+  await p.click('.ed-grupos .chip:has-text("Orquestra sinfônica")');
+  const cabe = await p.evaluate(() => { const f = document.querySelector('.ed-new'); return f.scrollWidth <= f.clientWidth + 1 && [...f.querySelectorAll('.ed-insl')].every(x => x.getBoundingClientRect().right <= f.getBoundingClientRect().right + 1); });
+  confere('no celular a lista cabe na largura (rola só para baixo)', cabe);
+  await foto(p, 'celular-1-criar-partitura');
+  await p.click('.ed-new [data-x]');
+  await abrir(p, 'sinfonia'); await p.evaluate(() => document.querySelector('#playerBtn').click()); await p.waitForTimeout(500);
+  const cel = await p.evaluate(() => { const box = document.querySelector('#pMix').getBoundingClientRect(); return [...document.querySelectorAll('#pMix .mixch')].every(x => x.getBoundingClientRect().right <= box.right + 1); });
+  confere('no celular os 17 instrumentos cabem no Ouvir', cel);
+  await foto(p, 'celular-2-ouvir-orquestra');
+  await ctx.close();
+
+  await b.close(); srv.close();
+  confere('nenhum erro de JavaScript', erros.length === 0, erros.join(' | '));
+  console.log(`\n${ok} ok, ${falhas.length} falhas`);
+  process.exit(falhas.length ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

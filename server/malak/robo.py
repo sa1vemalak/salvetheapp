@@ -92,6 +92,14 @@ class Job:
 # ---------------- 1. read the score ----------------
 # part name (Portuguese or English) -> General MIDI program (0-127); checked in order, most specific first
 GM = [
+    # orchestra names and abbreviations (Italian, German, French too) first: 'Corno inglese' is not a horn, 'Contrabbasso' is
+    # not the band's electric bass, 'Vc.' / 'Cb.' / 'Fl.' are what a printed score shows on the second system
+    (r'corne? ingl|cor anglais|english horn|corno inglese|englisch ?horn', 69), (r'violoncel|\bcellos?\b|\bvc\b|\bvcl\b', 42),
+    (r'contrabai|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b', 32), (r'\bvla\b|bratsche|\bviole\b', 41),
+    (r'\bvln?\b|violine|\bviolon\b|violini', 40), (r'flautim|piccolo|ottavino', 72), (r'flauto|flauti|\bflote|\bfl\b', 73),
+    (r'\boboi\b|\bob\b', 68), (r'clarone|bass ?clarinet|clarinetto basso|bassklarinette', 71), (r'clarinett|klarinett|\bcl\b', 71),
+    (r'contrafag|contrabassoon|controfagott|kontrafagott', 70), (r'\bfagot|\bfg\b|\bbsn\b', 70),
+    (r'\bcorni\b|\bcorno\b|horner|\bhn\b', 60), (r'\btromb[ae]\b', 56), (r'posaune', 57), (r'pauken|\btimp\b', 47),
     ('piano eletrico|electric piano|rhodes|wurli', 4), ('cravo|harpsichord', 6), ('celesta', 8), ('glockenspiel|glock', 9),
     ('vibrafone|vibraphone|vibes', 11), ('marimba', 12), ('xilofone|xylophone', 13), ('sinos|tubular|bells', 14),
     ('orgao|organ|hammond', 16), ('acordeon|acordeao|sanfona|accordion', 21), ('gaita|harmonica', 22), ('bandoneon', 23),
@@ -656,13 +664,18 @@ def partitura_master(score, names, chart_parts, title, bpm=None):
     import copy
     out = m21.stream.Score()
     out.metadata = m21.metadata.Metadata(title=title); out.metadata.composer = ''
-    SHORT = [(r'trompete|trumpet', 'Tpt.'), (r'sax\w*\s*tenor|tenor', 'Sax T.'), (r'sax\w*\s*alto|alto', 'Sax A.'),
+    SHORT = [(r'trombone', 'Tbn.'), (r'corne?\s*ingl|english horn', 'C. Ing.'), (r'flautim|piccolo', 'Picc.'), (r'obo[eé]', 'Ob.'),
+             (r'clarone', 'Clarone'), (r'contrafag', 'Cfg.'), (r'fagot', 'Fg.'), (r'tuba', 'Tba.'), (r't[ií]mpan', 'Timp.'), (r'percuss', 'Perc.'),
+             (r'violoncel|cello', 'Vc.'), (r'contrabai|contrabass', 'Cb.'), (r'violino|violin', 'Vln.'), (r'\bviola\b', 'Vla.'), (r'harpa|harp', 'Hp.'),
+             (r'trompete|trumpet', 'Tpt.'), (r'sax\w*\s*tenor|tenor', 'Sax T.'), (r'sax\w*\s*alto|alto', 'Sax A.'),
              (r'bar[ií]tono', 'Sax Bar.'), (r'trombone', 'Tbn.'), (r'trompa|horn', 'Tpa.'), (r'flauta|flute', 'Fl.'),
              (r'clarinete', 'Cl.'), (r'base|cifra', 'Base'), (r'baixo|bass', 'Bx.'), (r'piano|teclado', 'Pno.'), (r'guitarra|viol[aã]o', 'Gt.')]
     for i, (pt, nm) in enumerate(zip(score.parts, names)):
         p = copy.deepcopy(chart_parts[i]) if i in chart_parts else copy.deepcopy(pt)
         p.partName = nm
-        p.partAbbreviation = next((ab for rx, ab in SHORT if re.search(rx, nm, re.I)), nm[:6])
+        ab = next((ab for rx, ab in SHORT if re.search(rx, nm, re.I)), None)
+        num = re.search(r'\s((?:[1-9]|IV|I{1,3})(?:\s*[-e]\s*[1-9])?)(?:\s+(?:em|in)\s+\S+)?\s*$', nm or '')  # 'Violino II' -> 'Vln. II'
+        p.partAbbreviation = (ab + (' ' + num.group(1) if num else '')) if ab else nm[:6]
         ins = p.getInstrument(returnDefault=False)
         if ins is not None:
             ins.partName = nm; ins.partAbbreviation = p.partAbbreviation; ins.instrumentName = nm
@@ -710,11 +723,19 @@ def comping_part(score, bar_chords, name='Base'):
 
 # transposing instruments: (words in the part name, interval from written to sounding)
 TRANSP = [
+    # orchestra: the instrument's key written in its name comes first (clarinete em Lá, trompa em Mi♭, trompete em Ré...)
+    (r'(corne?\s*ingl|cor anglais|english horn|corno inglese|englisch\s*horn)', '-P5'),
+    (r'(clarinet\w*|klarinett\w*|\bcl\b)\.?\s*(\d\s*)?(em|in|en)\s*(l[aá]|a)\b', '-m3'),
+    (r'(trompa|horn|corn[oi]|tpa|hn)\w*\.?\s*(\d\s*)?(em|in)\s*(mi\s*b|mi♭|e\s*b|e♭|es)(?!\w)', '-M6'),
+    (r'(trompete|trumpet|tromb[ae]\b)\w*\s*(\d\s*)?(em|in)\s*(mi\s*b|mi♭|e\s*b|e♭|es)(?!\w)', 'm3'),
+    (r'(trompete|trumpet|tromb[ae]\b)\w*\s*(\d\s*)?(em|in)\s*(r[eé]|d)\b', 'M2'),
+    (r'(flautim|piccolo|ottavino)', 'P8'), (r'(glock)', 'P15'), (r'(xilofone|xylophon|celesta)', 'P8'),
+    (r'(\bcb\b|contrabai|contrabass|contrabbass|double\s*bass|kontrabass|contrafag|contrabassoon|controfagott)', '-P8'),
     (r'sax\w*\s*(tenor)|tenor\s*sax|sax\.?\s*t\b', '-M9'), (r'sax\w*\s*(bar[ií]tono|baritone)|bari\s*sax', '-M13'),
     (r'sax\w*\s*alto|alto\s*sax|sax\.?\s*a\b', '-M6'), (r'sax\w*\s*soprano|soprano\s*sax', '-M2'),
     (r'clarone|bass\s*clarinet', '-M9'), (r'(clarinete|clarineta|clarinet|requinta).*(e\s*b|mi\s*b|e♭)', 'm3'),
-    (r'(trompete|trumpet|cornet|flugel|clarinete|clarineta|clarinet|tpt)', '-M2'),
-    (r'(trompa|french horn|horn|tpa)', '-P5'),
+    (r'(trompete|trumpet|tromb[ae]\b|cornet|flugel|clarinete|clarineta|clarinet|klarinett|\bcl\b|tpt)', '-M2'),
+    (r'(trompa|french horn|horn|tpa|corn[oi]\b|\bhn\b)', '-P5'),
 ]
 
 
@@ -1405,7 +1426,7 @@ def run(job):
                     b = H.room(H.pan(b, {'trumpet': 36, 'tenor-sax': 92, 'trombone': 62}[horn]), 0.30)
                     sf.write(w, b, H.SR)
                 else:
-                    sb = bool(re.search(r'base|cifra|chord|harmonia|teclado|piano|guitarra|viol', name, re.I))
+                    sb = bool(re.search(r'base|cifra|chord|harmonia|teclado|piano|guitarra|viol[aã]o', name, re.I))  # not violino/viola/violoncelo
                     render_part(pt, tmap, prog, drums, w, tmp, split_bass=sb)
                     a, sr0 = sf.read(w, always_2d=True)
                     if a.shape[1] == 1:

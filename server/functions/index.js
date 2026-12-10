@@ -40,8 +40,9 @@ const int = d => ({ type: 'integer', description: d });
 const obj = (props, req = Object.keys(props)) => ({ type: 'object', properties: props, required: req, additionalProperties: false });
 
 // instruments Caio can add to a score (the same list as app/partitura.js > Partitura.INSTRUMENTOS)
-const INSTRUMENTOS = { 'trompete': 'Trompete em Si bemol', 'sax-alto': 'Sax Alto (Mi bemol)', 'sax-tenor': 'Sax Tenor (Si bemol)', 'trombone': 'Trombone',
-  'flauta': 'Flauta', 'violino': 'Violino', 'acordeon': 'Acordeon', 'voz': 'Voz', 'guitarra': 'Guitarra', 'baixo': 'Baixo', 'base': 'Base (cifras)' };
+// the band's first 11 keep the words Caio always had; the orchestra's come from the list, with B♭ in words
+const INSTRUMENTOS = Object.fromEntries(Partitura.INSTRUMENTOS.map(x => [x.key, ({ 'trompete': 'Trompete em Si bemol', 'sax-alto': 'Sax Alto (Mi bemol)',
+  'sax-tenor': 'Sax Tenor (Si bemol)', 'base': 'Base (cifras)' })[x.key] || x.nome.replace('B♭', 'Si bemol')]));
 
 const TOOLS = [
   { name: 'ver_show', description: 'O show aberto: nome, músicas na ordem (id, título, rótulo, partes) e marcadores da DAW (compasso da DAW onde cada música começa e onde a partitura troca).', input_schema: obj({}), strict: true },
@@ -111,7 +112,7 @@ Atenção com o PDF: só nas músicas com partitura criada no app o Malak redese
   Como ler: procure tudo que foi escrito à mão (notas riscadas e reescritas, setas, círculos, dinâmicas como p/f/cresc, acentos, ligaduras, "8va", "tacet"/"não toca", compassos riscados, repetições, cifras, palavras). Para cada marca, leia o compasso com ver_notas, entenda o que o músico quis mudar e proponha a mudança (corrigir_notas, estrutura, cifras, letra ou, se for só um lembrete como "respira" ou "olhar o maestro", anotar). Lembretes que já estão escritos no app não precisam virar anotação de novo.
   Na resposta, liste em palavras simples o que você leu em cada compasso e o que vai mudar, e diga com clareza o que não deu para ler ou ficou ambíguo (pergunte, em vez de chutar). Rabisco de ensaio que não muda a música (desenho, risco solto, "ok") você ignora.
 O que você ainda não consegue: notas de enfeite (apojatura) e compassos com mais de duas vozes ou duas pautas (ver_notas avisa). Se pedirem, diga com clareza que isso ainda não dá por aqui e, se ajudar, proponha uma anotação no lugar. Nunca diga que fez algo que não está na proposta.
-Ao corrigir notas: mude só o que foi pedido, mantenha o resto do compasso igual ao lido (inclusive dinâmicas, ligaduras e marcas), e confira que as durações somam o compasso (4/4 = 4). As alturas são as escritas na parte (trompete em Si bemol, sax etc. como o músico lê).
+Ao corrigir notas: mude só o que foi pedido, mantenha o resto do compasso igual ao lido (inclusive dinâmicas, ligaduras e marcas), e confira que as durações somam o compasso (4/4 = 4). As alturas são as escritas na parte (trompete e clarinete em Si bemol, sax, trompa em Fá etc. como o músico lê; a viola lê na clave de dó).
 
 Como trabalhar:
 - Sempre consulte as ferramentas antes de afirmar algo sobre o show; nunca invente compasso, parte ou música.

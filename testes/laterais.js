@@ -51,6 +51,9 @@ async function banda(p) {
   });
   await p.waitForTimeout(900);
 }
+// the app shows the real broadcasts ("o app já voltou") when it opens; their window is not what this test looks at
+const semAvisoGeral = p => p.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+  const st = document.createElement('style'); st.textContent = '.novidade { display: none !important; }'; document.head.append(st); }));
 const foto = async (p, nome) => { if (FOTOS) await p.screenshot({ path: path.join(FOTOS, nome + '.png') }); };
 const caixa = (p, sel) => p.$eval(sel, e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), w: Math.round(r.width), vis: getComputedStyle(e).visibility }; });
 
@@ -62,7 +65,7 @@ const caixa = (p, sel) => p.$eval(sel, e => { const r = e.getBoundingClientRect(
 
   console.log('Tela larga (iPad deitado)');
   let ctx = await b.newContext({ viewport: { width: 1180, height: 820 }, colorScheme: 'dark', ...(VIDEO ? { recordVideo: { dir: path.join(VIDEO, 'ipad'), size: { width: 1180, height: 820 } } } : {}) });
-  let p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message));
+  let p = await ctx.newPage(); await semAvisoGeral(p); p.on('pageerror', e => erros.push(e.message));
   await p.goto(url); await p.waitForFunction(() => window.__t, null, { timeout: 15000 }); await banda(p);
   let L = await caixa(p, '#sideL'), R = await caixa(p, '#sideR'), C = await caixa(p, '#stage');
   confere('menu à esquerda, ferramentas à direita e a partitura no meio', L.x === 0 && L.w > 200 && R.x > C.x && C.x >= L.w - 1, JSON.stringify({ L, C, R }));
@@ -117,7 +120,7 @@ const caixa = (p, sel) => p.$eval(sel, e => { const r = e.getBoundingClientRect(
 
   console.log('Tela estreita (celular)');
   ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark', ...(VIDEO ? { recordVideo: { dir: path.join(VIDEO, 'celular'), size: { width: 390, height: 844 } } } : {}) });
-  p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message));
+  p = await ctx.newPage(); await semAvisoGeral(p); p.on('pageerror', e => erros.push(e.message));
   await p.goto(url); await p.waitForFunction(() => window.__t, null, { timeout: 15000 }); await banda(p);
   C = await caixa(p, '#stage');
   confere('no celular a partitura usa a largura toda e as gavetas ficam fechadas', C.w === 390 && (await caixa(p, '#sideL')).vis === 'hidden' && (await caixa(p, '#sideR')).vis === 'hidden', JSON.stringify(C));

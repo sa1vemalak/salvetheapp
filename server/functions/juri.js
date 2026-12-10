@@ -14,7 +14,7 @@
 
 const POR_DIA = 10;   // sugestões avaliadas na hora por pessoa por dia (as outras esperam a rotina)
 
-const APP = `O salvetheapp é um app (site que vira app no celular e no iPad) para bandas com sopros: cada músico abre a sua
+const APP = `O salvetheapp é um app (site que vira app no celular e no iPad) para bandas e orquestras (hoje quem mais usa são naipes de metais e sopros): cada músico abre a sua
 parte da partitura numa estante digital, anota, ouve um áudio de estudo, segue a DAW (Logic etc.) no show e conversa com
 robôs: o Caio (lê e edita a partitura com o músico), o Malak (desenha os PDFs e gera o áudio de estudo a partir da
 partitura) e o Mestrinho (tira um arranjo de sopros de uma gravação). Ordem de prioridades do dono: 1) editar e criar

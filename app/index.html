@@ -211,6 +211,7 @@ body.reading .page .num { display: none; }
 .mixer { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
 .mixer button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
   background: transparent; font-weight: 500; font-size: 14px; white-space: nowrap; color: var(--muted); }
+.mixer .mixgrp { flex: 1 1 100%; grid-column: 1 / -1; font-size: 12px; color: var(--muted); padding: 4px 2px 0; }
 .mixer .mixch i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
 .mixer .mixch[aria-pressed="true"] { color: var(--fg); border-color: var(--fg); }
 .mixer .mixch[aria-pressed="true"] i { background: var(--accent); border-color: var(--accent); }
@@ -502,8 +503,14 @@ body.editing-score .palette, body.editing-score .moremenu { display: none; }
 .addblank input { margin-top: 3px; }
 .ed-new fieldset { border: 1px solid var(--line); border-radius: 12px; margin: 0; padding: 10px 12px; }
 .ed-new legend { font-weight: 500; font-size: 14px; padding: 0 4px; }
-.ed-ins { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 12px; }
-.ed-ins label { display: flex; gap: 8px; align-items: center; font-size: 15px; min-height: 32px; }
+.ed-ins { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 2px 12px; }
+.ed-insl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ed-ins label { display: flex; gap: 8px; align-items: center; font-size: 15px; min-height: 44px; flex: 1; min-width: 0; }
+.ed-new .ed-insl select { padding: 4px 6px; min-height: 36px; font-size: 16px; }
+.ed-naipe { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-weight: 500; }
+.ed-naipe:first-of-type { margin-top: 0; }
+.ed-grupos { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-grupos .chip { min-height: 44px; }
 .ed-new .ed-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .ed-new .ed-row label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .ed-new select, .ed-new input[type=number] { padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: #1d1e22; font-size: 16px; }
@@ -1814,7 +1821,7 @@ function showSong() {
 }
 function emptyState() {
   const d = el('div', 'empty');
-  d.append(el('h2', '', 'Nenhuma música no app ainda'), el('p', '', 'Toque em Adicionar e escolha os PDFs de uma música (grade, base, sax, trombone, trompete).'));
+  d.append(el('h2', '', 'Nenhuma música no app ainda'), el('p', '', 'Toque em Adicionar e escolha os PDFs de uma música (a grade e uma parte para cada instrumento).'));
   const w = el('div', 'pane'); w.style.overflow = 'auto'; w.append(d); return w;
 }
 function renderSongSelect() {
@@ -2693,7 +2700,19 @@ const PARTS = [
   [/drum|bateria/i, 'bateria', 'Bateria'], [/voz|vocal/i, 'voz', 'Voz'],
 ];
 const slug = s => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'parte';
-function guessPart(fn) { for (const [re, k, n] of PARTS) if (re.test(fn)) return n; return fn.replace(/\.pdf$/i, '').split(/\s*-\s*/).pop(); }
+// the band's parts keep the names they always had; orchestra parts get their name and desk ('Violino II', 'Trompa 3 em Fá')
+const LEGADO = { trompete: 'Trompete (B♭)', 'sax-alto': 'Alto Sax', 'sax-tenor': 'Tenor Sax', trombone: 'Trombone', baixo: 'Baixo', guitarra: 'Guitarra', voz: 'Voz', base: 'Base' };
+const comNumero = (nome, num) => num ? nome.replace(/^(.*?)((?: em | \().*)?$/, (_, a, b) => `${a} ${num}${b ? ' ' + b.trim() : ''}`) : nome;
+function guessPart(fn) {
+  const nome = fn.replace(/\.pdf$/i, '');
+  if (/grade|score|full/i.test(nome)) return 'Grade';
+  if (/base|keys|teclado|rhythm/i.test(nome) || /piano/i.test(nome) && !/pianoforte/i.test(nome)) return 'Base';
+  if (/drum|bateria/i.test(nome)) return 'Bateria';
+  const r = window.Partitura && Partitura.reconhecer(nome);
+  if (r) return comNumero(r.key && LEGADO[r.key] || r.nome, r.numero);
+  for (const [re, k, n] of PARTS) if (re.test(nome)) return n;
+  return nome.split(/\s*-\s*/).pop();
+}
 $('#addBtn').onclick = () => openAdd();
 function openAdd() {
   if (!S.db || !S.assets) { toast('Para adicionar músicas, entre no app conectado à internet.'); return; }
@@ -2705,7 +2724,7 @@ function openAdd() {
     <datalist id="songList"></datalist>
     <label class="addblank"><input type="checkbox" id="newBlank"> <span><b>Criar a partitura aqui no app</b><br><span class="hint">Começa em branco: você escolhe os instrumentos e escreve tocando nas notas ou pedindo ao Caio.</span></span></label>
     <div class="field"><label for="newFiles">PDFs das partes</label><input type="file" id="newFiles" accept="application/pdf,.pdf" multiple></div>
-    <div class="hint">Um PDF por parte (grade, base, trompete…). Dê o nome de cada parte ao lado do arquivo. Se o nome da música já existir, as partes entram nela.</div>
+    <div class="hint">Um PDF por parte (grade, base, trompete, violino…). Dê o nome de cada parte ao lado do arquivo. Se o nome da música já existir, as partes entram nela.</div>
     <div class="field"><label for="newSrc">Arquivo original <span class="hint" style="display:inline">(opcional)</span></label><input type="file" id="newSrc" accept=".musicxml,.mxl,.xml,.mscz,.mscx,.mid,.midi,.gp,.gpx,.gp5,.sib,.musx,.dorico" multiple></div>
     <div class="hint">MusicXML, MuseScore, MIDI ou Guitar Pro. Fica guardado na música para o Malak e para o Caio.</div>
     <div class="field"><label for="newGuia">Só tenho a gravação <span class="hint" style="display:inline">(sem partitura)</span></label><input type="file" id="newGuia" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg"></div>
@@ -3096,9 +3115,16 @@ const Player = (() => {
   function buildMixer() {
     const list = P.data?.instrumentos || [{ key: 'trumpet', name: 'Trompete' }, { key: 'tenor-sax', name: 'Sax' }, { key: 'trombone', name: 'Trombone' }, { key: 'base', name: 'Base' }];
     const sig = list.map(x => x.key).join('|'); if (sig === mixFor) return; mixFor = sig;
-    const box = $('#pMix'); box.querySelectorAll('.mixch').forEach(b => b.remove());
-    const after = box.querySelector('.mixall');
-    [...list].reverse().forEach(x => { const b = el('button', 'mixch'); b.dataset.p = x.key; b.setAttribute('aria-pressed', 'true'); b.append(el('i'), document.createTextNode(x.name)); b.onclick = mixClick; after.after(b); });
+    const box = $('#pMix'); box.querySelectorAll('.mixch, .mixgrp').forEach(b => b.remove());
+    // many instruments (an orchestra): a small title over each section (Madeiras, Metais, Cordas…)
+    const naipe = x => (window.Partitura && Partitura.reconhecer(x.name)?.naipe) || 'outros';
+    const titulo = k => (window.Partitura?.NAIPES || []).find(n => n[0] === k)?.[1] || 'Outros';
+    const items = [];
+    list.forEach((x, i) => {
+      if (list.length > 6 && (i === 0 || naipe(list[i - 1]) !== naipe(x))) items.push(el('span', 'mixgrp', titulo(naipe(x))));
+      const b = el('button', 'mixch'); b.dataset.p = x.key; b.setAttribute('aria-pressed', 'true'); b.append(el('i'), document.createTextNode(x.name)); b.onclick = mixClick; items.push(b);
+    });
+    box.querySelector('.mixall').after(...items);
   }
   function mixClick(e) {
     const b = e.currentTarget, av = avail();
@@ -3540,7 +3566,7 @@ const Home = (() => {
       const li = el('li', 'setempty setfirst');
       if (!S.db) li.textContent = 'Sem conexão.';
       else if (S.canWrite) {
-        li.append(el('b', '', 'Este show ainda não tem músicas'), el('span', '', 'Envie os PDFs das partes (grade, base, sopros…). Se tiver o arquivo do MuseScore, Finale, Sibelius ou Dorico (MusicXML), envie junto: ele fica guardado para a diagramação automática.'));
+        li.append(el('b', '', 'Este show ainda não tem músicas'), el('span', '', 'Envie os PDFs das partes (grade e uma parte para cada instrumento). Se tiver o arquivo do MuseScore, Finale, Sibelius ou Dorico (MusicXML), envie junto: ele fica guardado para a diagramação automática.'));
         const b = el('button', 'btn primary', '+ Adicionar a primeira música'); b.type = 'button'; b.onclick = () => openAdd(); li.append(b);
       } else li.textContent = 'Este show ainda não tem músicas. Quem é dono ou editor da banda pode adicionar.';
       list.replaceChildren(li); return;

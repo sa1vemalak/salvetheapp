@@ -499,34 +499,135 @@
   };
 
   /* ---------- a new score from nothing ---------- */
-  // instruments the app knows how to write for (written pitch; transpose = what sounds)
+  // instruments the app knows how to write for (written pitch; tr = [diatonic, chromatic] from written to what sounds).
+  // The first 11 are the band's (their keys, names and order stay as they were); the rest open the app to the orchestra.
+  // naipe: the section; ordem: the place in an orchestral score (madeiras, metais, percussão, teclados, vozes, cordas, base).
   Partitura.INSTRUMENTOS = [
-    { key: 'trompete', nome: 'Trompete em B♭', abrev: 'Tpt.', clef: 'G', tr: [-1, -2] },
-    { key: 'sax-alto', nome: 'Sax Alto', abrev: 'A. Sax', clef: 'G', tr: [-5, -9] },
-    { key: 'sax-tenor', nome: 'Sax Tenor', abrev: 'T. Sax', clef: 'G', tr: [-8, -14] },
-    { key: 'trombone', nome: 'Trombone', abrev: 'Tbn.', clef: 'F' },
-    { key: 'flauta', nome: 'Flauta', abrev: 'Fl.', clef: 'G' },
-    { key: 'violino', nome: 'Violino', abrev: 'Vln.', clef: 'G' },
-    { key: 'acordeon', nome: 'Acordeon', abrev: 'Acd.', clef: 'G' },
-    { key: 'voz', nome: 'Voz', abrev: 'Vz.', clef: 'G' },
-    { key: 'guitarra', nome: 'Guitarra', abrev: 'Gt.', clef: 'G', tr: [-7, -12] },
-    { key: 'baixo', nome: 'Baixo', abrev: 'Bx.', clef: 'F', tr: [-7, -12] },
-    { key: 'base', nome: 'Base', abrev: 'Base', clef: 'G', cifra: true },
+    { key: 'trompete', nome: 'Trompete em B♭', abrev: 'Tpt.', clef: 'G', tr: [-1, -2], naipe: 'metais', ordem: 32 },
+    { key: 'sax-alto', nome: 'Sax Alto', abrev: 'A. Sax', clef: 'G', tr: [-5, -9], naipe: 'madeiras', ordem: 21 },
+    { key: 'sax-tenor', nome: 'Sax Tenor', abrev: 'T. Sax', clef: 'G', tr: [-8, -14], naipe: 'madeiras', ordem: 22 },
+    { key: 'trombone', nome: 'Trombone', abrev: 'Tbn.', clef: 'F', naipe: 'metais', ordem: 34 },
+    { key: 'flauta', nome: 'Flauta', abrev: 'Fl.', clef: 'G', naipe: 'madeiras', ordem: 11 },
+    { key: 'violino', nome: 'Violino', abrev: 'Vln.', clef: 'G', naipe: 'cordas', ordem: 60 },
+    { key: 'acordeon', nome: 'Acordeon', abrev: 'Acd.', clef: 'G', naipe: 'teclados', ordem: 46 },
+    { key: 'voz', nome: 'Voz', abrev: 'Vz.', clef: 'G', naipe: 'vozes', ordem: 50 },
+    { key: 'guitarra', nome: 'Guitarra', abrev: 'Gt.', clef: 'G', tr: [-7, -12], naipe: 'base', ordem: 70 },
+    { key: 'baixo', nome: 'Baixo', abrev: 'Bx.', clef: 'F', tr: [-7, -12], naipe: 'base', ordem: 71 },
+    { key: 'base', nome: 'Base', abrev: 'Base', clef: 'G', cifra: true, naipe: 'base', ordem: 72 },
+    // orchestra
+    { key: 'flautim', nome: 'Flautim', abrev: 'Picc.', clef: 'G', tr: [7, 12], naipe: 'madeiras', ordem: 10 },
+    { key: 'oboe', nome: 'Oboé', abrev: 'Ob.', clef: 'G', naipe: 'madeiras', ordem: 12 },
+    { key: 'corne-ingles', nome: 'Corne Inglês', abrev: 'C. Ing.', clef: 'G', tr: [-4, -7], naipe: 'madeiras', ordem: 13 },
+    { key: 'clarinete', nome: 'Clarinete em B♭', abrev: 'Cl.', clef: 'G', tr: [-1, -2], naipe: 'madeiras', ordem: 14 },
+    { key: 'clarinete-la', nome: 'Clarinete em Lá', abrev: 'Cl. (Lá)', clef: 'G', tr: [-2, -3], naipe: 'madeiras', ordem: 15 },
+    { key: 'clarone', nome: 'Clarone', abrev: 'Clarone', clef: 'G', tr: [-8, -14], naipe: 'madeiras', ordem: 16 },
+    { key: 'fagote', nome: 'Fagote', abrev: 'Fg.', clef: 'F', naipe: 'madeiras', ordem: 17 },
+    { key: 'contrafagote', nome: 'Contrafagote', abrev: 'Cfg.', clef: 'F', tr: [-7, -12], naipe: 'madeiras', ordem: 18 },
+    { key: 'sax-soprano', nome: 'Sax Soprano', abrev: 'S. Sax', clef: 'G', tr: [-1, -2], naipe: 'madeiras', ordem: 20 },
+    { key: 'sax-baritono', nome: 'Sax Barítono', abrev: 'Bar. Sax', clef: 'G', tr: [-12, -21], naipe: 'madeiras', ordem: 23 },
+    { key: 'trompa', nome: 'Trompa em Fá', abrev: 'Tpa.', clef: 'G', tr: [-4, -7], naipe: 'metais', ordem: 30 },
+    { key: 'trompete-do', nome: 'Trompete em Dó', abrev: 'Tpt. (Dó)', clef: 'G', naipe: 'metais', ordem: 31 },
+    { key: 'trombone-baixo', nome: 'Trombone Baixo', abrev: 'Tbn. B.', clef: 'F', naipe: 'metais', ordem: 35 },
+    { key: 'bombardino', nome: 'Bombardino', abrev: 'Bomb.', clef: 'F', naipe: 'metais', ordem: 36 },
+    { key: 'tuba', nome: 'Tuba', abrev: 'Tba.', clef: 'F', naipe: 'metais', ordem: 37 },
+    { key: 'timpanos', nome: 'Tímpanos', abrev: 'Timp.', clef: 'F', naipe: 'percussao', ordem: 40 },
+    { key: 'percussao', nome: 'Percussão', abrev: 'Perc.', clef: 'perc', naipe: 'percussao', ordem: 41 },
+    { key: 'coro', nome: 'Coro', abrev: 'Coro', clef: 'G', naipe: 'vozes', ordem: 51 },
+    { key: 'viola', nome: 'Viola', abrev: 'Vla.', clef: 'C', naipe: 'cordas', ordem: 62 },
+    { key: 'violoncelo', nome: 'Violoncelo', abrev: 'Vc.', clef: 'F', naipe: 'cordas', ordem: 63 },
+    { key: 'contrabaixo', nome: 'Contrabaixo', abrev: 'Cb.', clef: 'F', tr: [-7, -12], naipe: 'cordas', ordem: 64 },
   ];
+  // the sections, in score order, with the names people read
+  Partitura.NAIPES = [['madeiras', 'Madeiras'], ['metais', 'Metais'], ['percussao', 'Percussão'], ['teclados', 'Teclados e harpa'],
+    ['vozes', 'Vozes'], ['cordas', 'Cordas'], ['base', 'Base']];
+  // the clef of an instrument, as MusicXML: G (treble), F (bass), C (alto, the viola's), perc (percussion)
+  Partitura.clefXML = c => c === 'F' ? ['F', 4] : c === 'C' ? ['C', 3] : c === 'perc' ? ['percussion', null] : ['G', 2];
+
+  /* what instrument a part name (or a file name) is: 'Violino II', 'Vc.', 'Corni in F 1-2', 'Trombone Tenor', 'Klarinette in A'...
+     Returns {key (one of INSTRUMENTOS, or null for piano/harpa/órgão/celesta), nome, naipe, ordem, numero ('2', 'II', '1-2' or '')}, or null.
+     Portuguese, English, Italian, German and French names and the usual abbreviations. */
+  const ROMAN = { i: 1, ii: 2, iii: 3, iv: 4 };
+  const RECONHECER = [
+    // order matters: the specific name before the general one (corne inglês before trompa, clarone before clarinete, cello before violino)
+    [/\b(flautim|piccolo|ottavino|picc?)\b|kleine flote|petite flute/, 'flautim'],
+    [/flaut|flute|flote|floete|traversa|\bfl\b|\bfls\b/, 'flauta'],
+    [/corne? ingl|cor anglais|english horn|corno inglese|englisch ?horn|\bc\. ?ingl?\b/, 'corne-ingles'],
+    [/\b(oboe|oboes|oboi|hautbois|ob)\b/, 'oboe'],
+    [/clarone|bass ?clarinet|clarinett?o basso|clarinete baixo|bassklarinette|clarinette basse|\bb\. ?cl\b|\bbcl\b/, 'clarone'],
+    [/(clarinet\w*|klarinett\w*|\bcl)\.?\s*(\d(\s*[-e,&]\s*\d)?\s*)?(em|in|en)\s*(la|a)\b/, 'clarinete-la'],
+    [/clarinet|klarinett|\bcl\b|requinta/, 'clarinete'],
+    [/contra ?fag|contrabassoon|controfagott|kontrafagott|contrebasson|\bcfg\b|\bcbsn\b/, 'contrafagote'],
+    [/\b(fagot\w*|bassoons?|bassons?|fg|bsn)\b/, 'fagote'],
+    [/sax\w*\.?\s*sop|soprano\s*sax|\bs\. ?sax\b/, 'sax-soprano'],
+    [/sax\w*\.?\s*alt|alto\s*sax|\ba\. ?sax\b/, 'sax-alto'],
+    [/sax\w*\.?\s*ten|tenor\s*sax|\bt\. ?sax\b/, 'sax-tenor'],
+    [/sax\w*\.?\s*bar|bari(tone)?\s*sax|\bbar\. ?sax\b/, 'sax-baritono'],
+    [/\b(trompas?|horns?|corni|corno|cors?|horner|horn|hn|hns|tpa)\b/, 'trompa'],
+    [/(trompete|trumpet|trombe|tromba|trompette|trompeten?|\btpt|\btr)\.?\s*(\d(\s*[-e,&]\s*\d)?\s*)?(em|in|en)\s*(do|c|ut)\b/, 'trompete-do'],
+    [/trompete|trumpet|\btromb[ae]\b|trompette|trompeten?\b|\btpt\b|flugel|cornet/, 'trompete'],
+    [/trombone baixo|bass ?trombone|trombone basso|bassposaune|trombone basse|\bb\. ?tbn\b/, 'trombone-baixo'],
+    [/trombon|posaune|\btbn\b|\btrb\b/, 'trombone'],
+    [/bombardino|euphonium|eufonio|baritone horn|\bbomb\b/, 'bombardino'],
+    [/\btubas?\b|\btba\b/, 'tuba'],
+    [/timpan|tympan|pauken|timbales|\btimp\b/, 'timpanos'],
+    [/percuss|bateria|drum|\bcaixa\b|pratos?\b|cymbal|bombo|triang|glock|xilofone|xylophon|vibrafone|vibraphon|marimba|pandeiro|cassa|bass drum|grosse trommel|tam-?tam|tamburo|tambour|campana|sinos|\bperc\b|schlagzeug/, 'percussao'],
+    [/violoncel|\bcellos?\b|\bvioloncell\w*|\bvc\b|\bvcl\b|\bvlc\b|\bvcs\b/, 'violoncelo'],
+    [/contrabai|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b|\bkb\b|\bcbs\b/, 'contrabaixo'],
+    [/\b(violas?|viole|bratsche|altos?\s*\(?viola|vla|vle|va)\b/, 'viola'],
+    [/violin|violino|violini|violon\b|violons|geige|\bvl\b|\bvln\b|\bvn\b|\bvni?\b|\bvl\.?\s*[12i]/, 'violino'],
+    [/\b(coro|choir|chorus|coral|chor)\b/, 'coro'],
+    [/acorde[oa]n|sanfona|accordion|akkordeon/, 'acordeon'],
+    [/guitarra|guitar|violao|gitarre/, 'guitarra'],
+    [/\b(baixo|bass|bajo)\b/, 'baixo'],
+    [/\b(voz|vocal|voice|canto|soprano|contralto|mezzo)\b/, 'voz'],
+    [/\bbase\b|cifra/, 'base'],
+    [/\bpiano\b|pianoforte|klavier/, null, 'Piano'], [/harpa|harp|arpa|harfe/, null, 'Harpa'],
+    [/orgao|organ|organo|orgel/, null, 'Órgão'], [/celesta|celeste/, null, 'Celesta'], [/cravo|cembalo|harpsichord|clavecin/, null, 'Cravo'],
+    [/continuo/, null, 'Contínuo'],
+  ];
+  Partitura.reconhecer = function (nome) {
+    const plain = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/\.(pdf|mxl|musicxml|xml|mscz|mscx)$/, '').replace(/[_]+/g, ' ').replace(/♭/g, 'b');
+    for (const [re, key, extra] of RECONHECER) {
+      if (!re.test(plain)) continue;
+      const ins = key && Partitura.INSTRUMENTOS.find(x => x.key === key);
+      // the desk number at the end ('Violino II', 'Trompa 3', 'Flauta 1-2', 'Vl. I'); a key ('em Fá', 'in B') is not a number
+      const m = plain.replace(/\b(em|in|en)\s+\S+\s*$/, '').match(/(?:^|[\s.(-])((?:[1-9]|iv|i{1,3})(?:\s*(?:[-e,&/]|e)\s*(?:[1-9]|iv|i{1,3}))?)\s*\)?\s*$/);
+      const numero = m ? m[1].replace(/\s+/g, '').replace(/^(iv|i{1,3})$/, x => x.toUpperCase()) : '';
+      return ins ? { key, nome: ins.nome, naipe: ins.naipe, ordem: ins.ordem, numero }
+        : { key: null, nome: extra, naipe: 'teclados', ordem: 45, numero };
+    }
+    return null;
+  };
+
+  /* the staves of a new score from a list of instrument keys, where a key can come more than once ('violino' twice =
+     Violino I and Violino II; 'trompa' four times = Trompa 1 to 4). A key that comes once keeps its plain name. */
+  Partitura.pautas = function (keys) {
+    const count = {}, seen = {};
+    for (const k of keys) count[k] = (count[k] || 0) + 1;
+    return keys.map(k => Partitura.INSTRUMENTOS.find(x => x.key === k)).filter(Boolean).map(ins => {
+      const n = seen[ins.key] = (seen[ins.key] || 0) + 1, many = count[ins.key] > 1;
+      const num = !many ? '' : ins.naipe === 'cordas' ? ['I', 'II', 'III', 'IV', 'V', 'VI'][n - 1] || String(n) : String(n);
+      // 'Trompa em Fá' + 2 = 'Trompa 2 em Fá'; 'Violino' + II = 'Violino II'
+      const nome = !many ? ins.nome : ins.nome.replace(/^(.*?)( em .*)?$/, (_, a, b) => `${a} ${num}${b || ''}`);
+      return { ins, key: n === 1 ? ins.key : `${ins.key}-${n}`, nome, abrev: many ? `${ins.abrev} ${num}` : ins.abrev };
+    });
+  };
   // opts: {titulo, instrumentos: [keys], formula: '4/4', fifths, compassos, bpm}
   Partitura.blank = function (opts) {
     const [beats, type] = String(opts.formula || '4/4').split('/').map(Number);
     const len = beats * 4 / type, bars = Math.max(1, Math.min(400, opts.compassos | 0 || 32)), fifths = opts.fifths | 0;
-    const list = (opts.instrumentos || []).map(k => Partitura.INSTRUMENTOS.find(x => x.key === k)).filter(Boolean);
+    const list = Partitura.pautas(opts.instrumentos || []);
     if (!list.length) throw new Error('escolha pelo menos um instrumento');
     const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const rest = `<note><rest measure="yes"/><duration>${len * DIV}</duration><voice>1</voice></note>`;
     // slashes sit on the middle line (B4), spelled as the key spells B so no accidental is drawn
     const slashes = f => Array.from({ length: beats }, () => `<note><pitch><step>B</step>${f <= -1 ? '<alter>-1</alter>' : f >= 7 ? '<alter>1</alter>' : ''}<octave>4</octave></pitch><duration>${len * DIV / beats}</duration><voice>1</voice><type>${type === 8 ? 'eighth' : type === 2 ? 'half' : 'quarter'}</type><stem>none</stem><notehead>slash</notehead></note>`).join('');
-    const parts = list.map((ins, i) => {
-      // a transposing instrument shows its own key signature
-      const f = ins.tr ? ((fifths - ins.tr[1] * 7) % 12 + 12 + 6) % 12 - 6 : fifths;
-      const clef = ins.clef === 'F' ? '<clef><sign>F</sign><line>4</line></clef>' : '<clef><sign>G</sign><line>2</line></clef>';
+    const parts = list.map(({ ins, nome, abrev }, i) => {
+      // a transposing instrument shows its own key signature; percussion has none
+      const f = ins.clef === 'perc' ? 0 : ins.tr ? ((fifths - ins.tr[1] * 7) % 12 + 12 + 6) % 12 - 6 : fifths;
+      const [sign, line] = Partitura.clefXML(ins.clef);
+      const clef = `<clef><sign>${sign}</sign>${line ? `<line>${line}</line>` : ''}</clef>`;
       const tr = ins.tr ? `<transpose><diatonic>${ins.tr[0]}</diatonic><chromatic>${ins.tr[1]}</chromatic></transpose>` : '';
       let ms = '';
       for (let n = 1; n <= bars; n++) {
@@ -534,7 +635,7 @@
         const tempo = n === 1 && i === 0 && opts.bpm ? `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${opts.bpm | 0}</per-minute></metronome></direction-type><sound tempo="${opts.bpm | 0}"/></direction>` : '';
         ms += `<measure number="${n}">${attrs}${tempo}${ins.cifra ? slashes(f) : rest}</measure>`;
       }
-      return { head: `<score-part id="P${i + 1}"><part-name>${esc(ins.nome)}</part-name><part-abbreviation>${esc(ins.abrev)}</part-abbreviation></score-part>`, body: `<part id="P${i + 1}">${ms}</part>` };
+      return { head: `<score-part id="P${i + 1}"><part-name>${esc(nome)}</part-name><part-abbreviation>${esc(abrev)}</part-abbreviation></score-part>`, body: `<part id="P${i + 1}">${ms}</part>` };
     });
     return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>${esc(opts.titulo || 'Sem título')}</work-title></work>` +
       `<part-list>${parts.map(p => p.head).join('')}</part-list>${parts.map(p => p.body).join('')}</score-partwise>`;
@@ -583,7 +684,7 @@
         if (key != null) { const k = mk('key'); k.append(mk('fifths', key)); at.append(k); }
         if (time || first) { const t = mk('time'); t.append(mk('beats', beats), mk('beat-type', type)); at.append(t); }
         if (first) {
-          const c = mk('clef'); c.append(mk('sign', ins.clef === 'F' ? 'F' : 'G'), mk('line', ins.clef === 'F' ? 4 : 2)); at.append(c);
+          const [sign, line] = Partitura.clefXML(ins.clef), c = mk('clef'); c.append(mk('sign', sign)); if (line) c.append(mk('line', line)); at.append(c);
           if (ins.tr) { const tr = mk('transpose'); tr.append(mk('diatonic', ins.tr[0]), mk('chromatic', ins.tr[1])); at.append(tr); }
         }
         m.append(at);

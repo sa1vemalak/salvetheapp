@@ -204,10 +204,21 @@ const Editor = (() => {
     const scrim = el('div', 'scrim'), f = document.createElement('form'); f.className = 'modal ed-new';
     f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', 'Criar partitura');
     const ins = Partitura.INSTRUMENTOS, padrao = ['trompete', 'sax-tenor', 'trombone', 'base'];
+    // ready-made groups: {instrument key: how many staves}
+    const GRUPOS = [
+      ['Naipe de metais', { trompete: 1, 'sax-tenor': 1, trombone: 1, base: 1 }],
+      ['Orquestra de cordas', { violino: 2, viola: 1, violoncelo: 1, contrabaixo: 1 }],
+      ['Orquestra sinfônica', { flauta: 2, oboe: 2, clarinete: 2, fagote: 2, trompa: 4, trompete: 2, trombone: 2, 'trombone-baixo': 1, tuba: 1,
+        timpanos: 1, percussao: 1, violino: 2, viola: 1, violoncelo: 1, contrabaixo: 1 }],
+    ];
+    const linha = x => `<div class="ed-insl"><label><input type="checkbox" name="i" value="${x.key}"${padrao.includes(x.key) ? ' checked' : ''}> ${esc(x.nome)}</label>` +
+      `<select name="q-${x.key}" aria-label="Quantas pautas de ${esc(x.nome)}"${padrao.includes(x.key) ? '' : ' hidden'}>${[1, 2, 3, 4].map(n => `<option value="${n}">${n === 1 ? '1 pauta' : n + ' pautas'}</option>`).join('')}</select></div>`;
+    const porNaipe = Partitura.NAIPES.map(([k, nome]) => [nome, ins.filter(x => x.naipe === k)]).filter(([, l]) => l.length);
     f.innerHTML = `
       <h3>Criar partitura</h3>
       <p class="hint">“${esc(song.title)}” ainda não tem partitura editável. Crie uma em branco aqui; depois escreva tocando nas notas ou peça ao Caio para escrever cifras e linhas.</p>
-      <fieldset><legend>Instrumentos</legend><div class="ed-ins">${ins.map(x => `<label><input type="checkbox" name="i" value="${x.key}"${padrao.includes(x.key) ? ' checked' : ''}> ${esc(x.nome)}</label>`).join('')}</div></fieldset>
+      <div class="ed-grupos" role="group" aria-label="Escolher de uma vez">${GRUPOS.map(([n], i) => `<button type="button" class="chip" data-g="${i}">${esc(n)}</button>`).join('')}</div>
+      <fieldset><legend>Instrumentos</legend>${porNaipe.map(([nome, l]) => `<p class="ed-naipe">${esc(nome)}</p><div class="ed-ins">${l.map(linha).join('')}</div>`).join('')}</fieldset>
       <div class="ed-row">
         <label>Fórmula <select name="f">${['4/4', '3/4', '2/4', '6/8', '2/2', '12/8'].map(f => `<option>${f}</option>`).join('')}</select></label>
         <label>Tom <select name="k">${TONS.map(([n, f]) => `<option value="${f}">${n}</option>`).join('')}</select></label>
@@ -218,14 +229,26 @@ const Editor = (() => {
     const close = () => { scrim.remove(); f.remove(); };
     document.body.append(scrim, f);
     f.querySelector('[data-x]').onclick = close; scrim.onclick = close;
+    // a ticked instrument shows how many staves it gets (Violino I and II, Trompas 1 to 4)
+    const qtd = cb => { const q = f.querySelector(`[name="q-${cb.value}"]`); q.hidden = !cb.checked; if (!cb.checked) q.value = '1'; };
+    f.querySelectorAll('input[name=i]').forEach(cb => { cb.onchange = () => qtd(cb); });
+    f.querySelectorAll('[data-g]').forEach(b => { b.onclick = () => {
+      const g = GRUPOS[+b.dataset.g][1];
+      f.querySelectorAll('input[name=i]').forEach(cb => { cb.checked = !!g[cb.value]; qtd(cb); if (g[cb.value]) f.querySelector(`[name="q-${cb.value}"]`).value = String(g[cb.value]); });
+    }; });
     f.onsubmit = async e => {
       e.preventDefault();
-      const keys = [...f.querySelectorAll('input[name=i]:checked')].map(x => x.value);
+      // the band's instruments alone keep the order they always had; with any other one the staves follow the orchestral score
+      const marcados = [...f.querySelectorAll('input[name=i]:checked')].map(x => x.value);
+      const antigos = ins.slice(0, 11).map(x => x.key), pos = k => ins.findIndex(x => x.key === k);
+      const ordem = marcados.every(k => antigos.includes(k)) ? marcados.sort((a, b) => pos(a) - pos(b))
+        : marcados.sort((a, b) => ins[pos(a)].ordem - ins[pos(b)].ordem);
+      const keys = ordem.flatMap(k => Array(Math.max(1, Math.min(4, +f.querySelector(`[name="q-${k}"]`).value || 1))).fill(k));
       if (!keys.length) { toast('Escolha pelo menos um instrumento.'); return; }
       const btn = f.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Criando…';
       try {
         const xml = Partitura.blank({ titulo: song.title, instrumentos: keys, formula: f.f.value, fifths: +f.k.value, compassos: +f.n.value || 32, bpm: +f.b.value || 100 });
-        const partes = keys.map(k => { const x = ins.find(y => y.key === k); return { key: k, name: x.nome }; });
+        const partes = Partitura.pautas(keys).map(x => ({ key: x.key, name: x.nome }));
         await salvarPartitura(song, xml, 'Partitura criada no app', { partes, nova: true, semAudio: true });
         close(); open(song);
       } catch (err) { console.error(err); toast('Não consegui criar: ' + err.message); btn.disabled = false; btn.textContent = 'Criar e editar'; }
@@ -329,6 +352,9 @@ const Editor = (() => {
         // in the score's order: next to its family (sax alto before sax tenor), else before the Base, else at the end
         const fam = ins.nome.split(' ')[0].toLowerCase();
         let antes = P.parts().findIndex(p => p.name.toLowerCase().startsWith(fam));
+        // an orchestra instrument goes where the orchestral score puts it (before the first part that comes after it)
+        if (antes < 0 && Partitura.INSTRUMENTOS.indexOf(ins) >= 11)
+          antes = P.parts().findIndex((p, i) => P.isChart(i) || (Partitura.reconhecer(p.name)?.ordem ?? 99) > ins.ordem);
         if (antes < 0) antes = P.parts().findIndex((p, i) => P.isChart(i) || /^base/i.test(p.name));
         const r = P.addPart(ins.key, { copiarDe: src, oitava: c.oitava | 0, antes: antes < 0 ? null : antes });
         partes.splice(r.pi, 0, { key: ins.key, name: ins.nome });
