@@ -108,6 +108,8 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   const modo = await p.evaluate(() => [['Trompete.pdf', 'Bateria.pdf', 'Piano.pdf'], ['Drums.pdf', 'Tuba.pdf', 'Sax Barítono.pdf', 'Clarinete.pdf', 'Trombone Baixo.pdf', 'Pandeiro.pdf'],
     ['Trompete.pdf', 'Trompa 1 em Fá.pdf', 'Piano.pdf'], ['Violoncelo.pdf'], ['Sinfonia - Viola.pdf']].map(l => window.__t.ehOrquestra(l)));
   confere('modo orquestra só com instrumento que banda de metais não tem (bateria, tuba, clarinete não ligam)', modo.join() === 'false,false,true,true,true', modo.join());
+  const nomesBanda = await p.evaluate(() => ['Trompete', 'Flugelhorn', 'Cornet', 'Caixa', 'Bombo', 'Pratos', 'Percussão', 'Contrabaixo'].map(f => window.__t.guessPart(f + '.pdf', window.__t.ehOrquestra(['Trompete.pdf', 'Contrabaixo.pdf', 'Piano.pdf']))));
+  confere('banda: flugelhorn, cornet e cada peça da percussão mantêm o nome; contrabaixo não liga o modo orquestra', nomesBanda.join() === 'Trompete (B♭),Flugelhorn,Cornet,Caixa,Bombo,Pratos,Percussão,Baixo', nomesBanda.join());
   const tons = await p.evaluate(() => ['Horn in Eb 2.pdf', 'Trumpet in D.pdf', 'Clarinet in Eb.pdf', 'Bolero de Flauta - Violino II.pdf', 'Bass Guitar.pdf', 'Glockenspiel.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('envio de PDFs: o tom escrito fica no nome, e o instrumento é o do fim do nome', tons.join() === 'Trompa 2 em Mi♭,Trompete em Ré,Requinta em Mi♭,Violino II,Baixo,Glockenspiel', tons.join());
 
@@ -214,6 +216,20 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   await toca(5, 1); await p.click('.ed-tools [data-k="up"]'); await p.waitForTimeout(500);
   confere('▲ na caixa leva ao instrumento de cima na pauta (tom grave)', /^f bombo:1 tom-grave:1/.test(await p.evaluate(() => Editor.partitura().tokens(4, 1))), await p.evaluate(() => Editor.partitura().tokens(4, 1)));
   await p.evaluate(() => { document.querySelector('.editing-score .ed-close') && (window.confirm = () => true); document.querySelector('.ed-close').click(); });
+  await p.waitForTimeout(200);
+  // a big orchestra score opens on one part (the whole grade redraws slowly), with every bar of rest there to tap
+  await p.evaluate(() => {
+    const P = new Partitura(Partitura.blank({ titulo: 'Grande', instrumentos: ['flauta', 'flauta', 'oboe', 'clarinete', 'fagote', 'trompa', 'trompete', 'trombone', 'timpanos', 'violino', 'violino', 'viola'], compassos: 12 }));
+    const song = window.salveApp.currentSong();
+    song.partitura = { xml: 'data:application/xml;charset=utf-8,' + encodeURIComponent(P.toString()) };
+    Editor.open(song);
+  });
+  await p.waitForSelector('.ed-page svg', { timeout: 20000 }); await p.waitForTimeout(300);
+  const grande = await p.evaluate(() => ({ pautas: document.querySelector('.ed-page g.measure').querySelectorAll(':scope > g.staff').length,
+    pausas: document.querySelectorAll('.ed-page g.mRest, .ed-page g.rest').length, longa: document.querySelectorAll('.ed-page g.multiRest').length,
+    grade: [...document.querySelectorAll('.ed-parts .chip')].some(c => c.textContent === 'Grade') }));
+  confere('grade de 12 partes abre numa parte só, com os 12 compassos de pausa para tocar, e a Grade a um toque', grande.pautas === 1 && grande.pausas === 12 && grande.longa === 0 && grande.grade, JSON.stringify(grande));
+  await p.evaluate(() => { window.confirm = () => true; document.querySelector('.ed-close').click(); });
   await p.waitForTimeout(200);
 
   console.log('Ouvir');
@@ -394,6 +410,13 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
     return r.width > 0 && (r.top >= a.bottom || r.bottom <= a.top) && r.bottom <= innerHeight;
   });
   confere('com o Ouvir aberto a barra Regendo vai para baixo e não cobre o player', semCobrir);
+  const comPaleta = await p.evaluate(() => {
+    const pal = document.querySelector('.palette'); const era = pal.classList.contains('closed'); pal.classList.remove('closed');
+    const e = document.querySelector('.regpill:not(.ouvir)'), r = e.getBoundingClientRect(), a = pal.getBoundingClientRect();
+    const ok = getComputedStyle(e).display === 'none' || r.bottom <= a.top || r.top >= a.bottom;
+    if (era) pal.classList.add('closed'); return ok;
+  });
+  confere('com o Ouvir e o Anotar abertos a barra Regendo não cobre a paleta', comPaleta);
   await ctx.close();
 
   await b.close(); srv.close();

@@ -23,7 +23,8 @@ const Editor = (() => {
   }
 
   /* ---------- drawing ---------- */
-  function xmlForView() { return st.view < 0 ? st.P.toString() : st.P.onlyPart(st.view); }
+  // one part is drawn bar by bar (no long rests joined into one): every bar of rest can be tapped and written
+  function xmlForView() { return st.view < 0 ? st.P.toString() : st.P.onlyPart(st.view, { multirest: false }); }
   function render(keepScroll) {
     const body = st.wrap.querySelector('.ed-pages'); const y = keepScroll ? body.scrollTop : 0;
     // keep the selected note where the eye is: its distance from the top of the window stays the same

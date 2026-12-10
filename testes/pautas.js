@@ -135,6 +135,27 @@ for (const c of casos) {
   if (a._ser.serializeToString(a.doc) !== xml(b)) { iguais = false; qual = 'transpor ' + c; }
 }
 confere('reescrever e transpor compassos da banda: MusicXML igual ao de antes', iguais, qual);
+// the whole-score jobs read each part once (cache): with a key change and a time change in the middle, transposing
+// and checking give exactly what the old code gave, and after them the score reads its signatures again
+{
+  const grade = ['trompete', 'sax-alto', 'trombone', 'flauta'];
+  const monta = V => {
+    const q = new V(V.blank({ instrumentos: grade, compassos: 8, fifths: 0 }), env);
+    q.setKey(3, 'Eb'); q.setTime(5, '3/4');
+    for (let pi = 0; pi < grade.length; pi++) for (let n = 1; n <= 8; n++) q.setTokens(pi, n, n >= 5 ? 'C5:1 D5:1 E5:1' : 'C5:1 D5:1 E5:2');
+    // one bar read short (the sax's bar 2, and a 3/4 bar of the trombone) for checkBars to find
+    for (const [pi, num] of [[1, 2], [2, 6]]) { const ns = [...q.measure(pi, num).children].filter(x => x.tagName === 'note'); ns[ns.length - 1].remove(); }
+    return q;
+  };
+  const a = monta(velho), b = monta(Partitura);
+  const ca = JSON.stringify(a.checkBars()), cb = JSON.stringify(b.checkBars());
+  confere('conferir compassos com troca de tom e de fórmula: igual ao de antes (acha o 2 do sax e o 6 do trombone)', ca === cb && /"num":"2"/.test(cb) && /"num":"6"/.test(cb), ca + ' / ' + cb);
+  a.transpose(1, 1, 8); b.transpose(1, 1, 8);
+  confere('transpor com troca de tom e de fórmula no meio: MusicXML igual ao de antes', a._ser.serializeToString(a.doc) === xml(b));
+  confere('os compassos em 3/4 também foram transpostos', b.tokens(0, 6) !== 'C5:1 D5:1 E5:1' && b.tokens(0, 6) === a.tokens(0, 6), b.tokens(0, 6));
+  b.setKey(6, 'A'); a.setKey(6, 'A');
+  confere('depois de transpor, a partitura lê o tom novo (nada guardado de antes)', b.context(0, 7).fifths === a.context(0, 7).fifths && b._ctx == null, b.context(0, 7).fifths + ' ' + a.context(0, 7).fifths);
+}
 
 // nomes de partes: o tom escrito fica, requinta, percussão com altura, nomes em espanhol, baixo antes de guitarra
 const rec = n => { const r = Partitura.reconhecer(n); return r && `${r.key}|${r.nome}|${r.numero}`; };

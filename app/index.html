@@ -404,6 +404,8 @@ body.at-home .palette { display: none; }
 body.editing-score .regpill, body:has(.scrim) .regpill, body.abreL .regpill, body.abreR .regpill, body.at-home .regpill { display: none; }
 /* with the player open above the score, the pills go to the bottom (they would cover its bar counter and buttons) */
 body:has(.center > #player:not([hidden])) .regpill { top: auto; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+/* …and while the Anotar palette is open there too (it fills the bottom of a phone), the pill waits until it closes */
+body:has(.center > #player:not([hidden])):has(.palette:not(.closed)) .regpill { display: none; }
 .bandmodal select { min-height: 44px; font-size: 16px; }
 .syncmark { position: absolute; z-index: 3; pointer-events: none; background: color-mix(in srgb, var(--accent) 14%, transparent); outline: 3px solid var(--accent); border-radius: 4px; }
 .syncsheet { position: fixed; z-index: 45; left: 16px; right: 16px; margin: 0 auto; width: fit-content; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: center; background: var(--chrome); color: var(--fg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 14px 18px; box-sizing: border-box; }
@@ -1421,7 +1423,7 @@ const Estante = (() => {
   }
   const esc = t => String(t ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   // semGrade: a musician choosing their own desk does not get the conductor's (only the owner gives it)
-  const select = (atual, attrs, semGrade) => `<select ${attrs}><option value="">Nenhuma</option>${opcoes(atual).filter(([v]) => !semGrade || v !== 'grade' || atual === 'grade').map(([v, n]) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  const select = (atual, attrs, semGrade) => `<select ${attrs}><option value="">Sem estante</option>${opcoes(atual).filter(([v]) => !semGrade || v !== 'grade' || atual === 'grade').map(([v, n]) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   // a desk set (or changed) by the owner or by the person: the first pane opens it once; a part picked by hand wins after that
   function aplicar() {
     const c = ctx(); if (!c.band || !c.estante) return;
@@ -2018,7 +2020,7 @@ const Band = (() => {
         ${editor ? '<button class="btn" id="bNewShow" type="button">+ Novo show</button>' : ''}</div>
       ${editor ? `<div class="bsec"><b>Convidar</b><div class="hint">O botão copia uma mensagem pronta com o link. Cole no WhatsApp da pessoa. Ela entra com Google ou e-mail e já cai na banda.</div>
         <label class="brow bconvest" style="justify-content:flex-start"><span>Estante (opcional)</span>${Estante.select('', 'id="bInvEst" aria-label="Estante de quem vai entrar"', true)}</label>
-        <div class="hint">Numa orquestra, escolha a estante (ex.: Violino II) e mande o mesmo link para todo o naipe: cada um já entra na parte certa. O regente entra com um link comum; depois, em Membros, marque a estante Grade para ele.</div>
+        <div class="hint">Numa orquestra, escolha a estante (ex.: Violino II) e mande o mesmo link para todo o naipe: cada um já entra na parte certa. O regente entra com um link comum; depois, em Pessoas da banda, marque a estante Grade para ele.</div>
         <div class="brow"><button class="btn" data-inv="musico" type="button">Link para músico</button><button class="btn" data-inv="editor" type="button">Link para editor</button></div>
         <input id="bInvLink" readonly placeholder="o link aparece aqui" style="width:100%"></div>` : ''}
       ${editor ? `<div class="bsec" id="bUso"><b>Robôs neste mês</b><div class="hint" id="bUsoTxt">carregando…</div></div>` : ''}
@@ -2810,7 +2812,11 @@ function guessPart(fn, orq) {
   if (/drum|bateria/i.test(nome)) return 'Bateria';
   // "06 Música - Trompa 2 em Mib.pdf": the instrument is the last part of the name (the song's title may have
   // an instrument's word in it, like "Bolero de Flauta - Violino")
-  const r = window.Partitura && Partitura.reconhecer(nome.split(/\s+-\s+/).pop());
+  const ultimo = nome.split(/\s+-\s+/).pop();
+  const r = window.Partitura && Partitura.reconhecer(ultimo);
+  // a flugelhorn, a cornet or one drum of the percussion keeps its own name (as always): two parts never get one name
+  if (r && r.key === 'contrabaixo' && !orq && /contrabaixo/i.test(ultimo)) return 'Baixo';  // a band's bass, as always
+  if (r && (r.key === 'trompete' && /flugel|cornet|corneta/i.test(ultimo) || r.key === 'percussao' && !/^\s*(percuss|percus)/i.test(ultimo))) return ultimo.trim();
   // the band's old name only when the part is in the usual key: "Trumpet in D" stays "Trompete em Ré"
   const padrao = r && r.key && (Partitura.INSTRUMENTOS.find(x => x.key === r.key) || {}).nome === r.nome;
   if (r) return comNumero(padrao && LEGADO[r.key] || r.nome, r.numero);
@@ -2818,8 +2824,9 @@ function guessPart(fn, orq) {
   return nome.split(/\s*-\s*/).pop();
 }
 // an orchestra upload: some file is an instrument a horn band never has (a band's drums, tuba, clarinet or baritone sax don't count)
+// ('Contrabaixo' is not here: in a Brazilian band it is often the electric bass)
 const ORQ_SO = ['trompa', 'oboe', 'corne-ingles', 'fagote', 'contrafagote', 'flautim', 'clarinete-la', 'requinta', 'trompete-do', 'viola', 'violoncelo',
-  'contrabaixo', 'timpanos', 'harpa', 'celesta', 'cravo', 'orgao', 'glockenspiel', 'xilofone', 'vibrafone', 'marimba', 'sinos'];
+  'timpanos', 'harpa', 'celesta', 'cravo', 'orgao', 'glockenspiel', 'xilofone', 'vibrafone', 'marimba', 'sinos'];
 const ehOrquestra = nomes => !!window.Partitura && nomes.some(n => { const r = Partitura.reconhecer(String(n).split(/\s+-\s+/).pop()); return !!r && ORQ_SO.includes(r.key); });
 $('#addBtn').onclick = () => openAdd();
 function openAdd() {

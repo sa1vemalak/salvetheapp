@@ -711,13 +711,14 @@
   const ROMAN = { i: 1, ii: 2, iii: 3, iv: 4 };
   const RECONHECER = [
     // order matters: the specific name before the general one (corne inglês before trompa, clarone before clarinete, cello before violino)
+    [/clarinett?[eo]?\s+piccolo|piccolo\s+clarinet/, 'requinta'],  // before the piccolo (flute)
     [/\b(flautim|flautin|piccolo|ottavino|picc?)\b(?!\.?\s*(trumpet|clarinet|tromba|trompete|clarinete))|kleine flote|petite flute/, 'flautim'],
     [/flaut|flute|flote|floete|traversa|\bfl\b|\bfls\b/, 'flauta'],
     [/corn[eo]? ingl|cor anglais|english horn|corno inglese|englisch ?horn|\bc\. ?ingl?\b/, 'corne-ingles'],
     [/\b(oboe|oboes|oboi|hautbois|ob)\b/, 'oboe'],
     [/clarone|bass ?clarinet|clarinett?o basso|clarinete baixo|bassklarinette|clarinette basse|\bb\. ?cl\b|\bbcl\b/, 'clarone'],
-    [/requint[ao]|(clarinet\w*|klarinett\w*|\bcl)\.?\s*(\d(\s*[-e,&]\s*\d)?\s*)?(em|in|en)\s*(mi ?b|mib|eb|es|e ?flat|mi bemol|mi bemolle)\b|piccolo clarinet/, 'requinta'],
-    [/(clarinet\w*|klarinett\w*|\bcl)\.?\s*(\d(\s*[-e,&]\s*\d)?\s*)?(em|in|en)\s*(la|a)\b/, 'clarinete-la'],
+    [/requint[ao]|(clarinet\w*|klarinett\w*|\bcl)\.?\s*((\d|iv|i{1,3})(\s*[-e,&]\s*(\d|iv|i{1,3}))?\s*)?(em|in|en)\s*(mi ?b|mib|eb|es|e ?flat|mi bemol|mi bemolle)\b|piccolo clarinet/, 'requinta'],
+    [/(clarinet\w*|klarinett\w*|\bcl)\.?\s*((\d|iv|i{1,3})(\s*[-e,&]\s*(\d|iv|i{1,3}))?\s*)?(em|in|en)\s*(la|a)\b/, 'clarinete-la'],
     [/clarinet|klarinett|\bcl\b/, 'clarinete'],
     [/contra ?fag|contrabassoon|controfagott|kontrafagott|contrebasson|\bcfg\b|\bcbsn\b/, 'contrafagote'],
     [/\b(fagot\w*|bassoons?|bassons?|fg|bsn)\b/, 'fagote'],
@@ -727,7 +728,7 @@
     [/sax\w*\.?\s*bar|bari(tone)?\s*sax|\bbar\. ?sax\b/, 'sax-baritono'],
     [/bombardino|euphonium|eufonio|baritone horn|\bbomb\b/, 'bombardino'],  // before the horn: 'Baritone Horn' is not a horn
     [/\b(trompas?|horns?|corni|corno|cors?|horner|horn|hn|hns|tpa)\b/, 'trompa'],
-    [/(trompete|trompeta|trumpet|trombe|tromba|trompette|trompeten?|\btpt|\btr)\.?\s*(\d(\s*[-e,&]\s*\d)?\s*)?(em|in|en)\s*(do|c|ut)\b/, 'trompete-do'],
+    [/(trompete|trompeta|trumpet|trombe|tromba|trompette|trompeten?|\btpt|\btr)\.?\s*((\d|iv|i{1,3})(\s*[-e,&]\s*(\d|iv|i{1,3}))?\s*)?(em|in|en)\s*(do|c|ut)\b/, 'trompete-do'],
     [/trompete|trompeta|trumpet|\btromb[ae]\b|trompette|trompeten?\b|\btpt\b|flugel|cornet/, 'trompete'],
     [/trombone baixo|bass ?trombone|trombone basso|bassposaune|trombone basse|\bb\. ?tbn\b/, 'trombone-baixo'],
     [/trombon|posaune|\btbn\b|\btrb\b/, 'trombone'],
@@ -747,8 +748,9 @@
     [/guitarra|guitar|violao|gitarre/, 'guitarra'],
     [/\b(voz|vocal|voice|canto|soprano|contralto|mezzo)\b/, 'voz'],
     [/\bbase\b|cifra/, 'base'],
+    [/cravo|cembalo|harpsichord|clavecin|\bhpsd\b/, 'cravo'],  // before the harp: 'Harpsichord' is not a harp
     [/\bpiano\b|pianoforte|klavier|\bpno\b|\bpf\b/, 'piano'], [/harpa|harp|\barpa\b|harfe|\bhp\b|\bhrp\b/, 'harpa'],
-    [/orgao|organ|organo|orgel|\borg\b/, 'orgao'], [/celesta|celeste|\bcel\b/, 'celesta'], [/cravo|cembalo|harpsichord|clavecin|\bhpsd\b/, 'cravo'],
+    [/orgao|organ|organo|orgel|\borg\b/, 'orgao'], [/celesta|celeste|\bcel\b/, 'celesta'],
     [/continuo/, null, 'Contínuo'],
   ];
   /* the key written in a part's name ('em Mib', 'in E', 'in Es', 'en Re', 'in B flat'), in Portuguese ('Mi♭'), or ''.
@@ -772,7 +774,7 @@
       const ins = key && Partitura.INSTRUMENTOS.find(x => x.key === key);
       // the desk number at the end ('Violino II', 'Trompa 3', 'Flauta 1-2', 'Vl. I'); a key ('em Fá', 'in B') is not a number
       const m = plain.replace(/\s*\([^)]*\)\s*$/, '').replace(/\b(em|in|en)\s+\S+\s*$/, '').match(/(?:^|[\s.(-])((?:[1-9]|iv|i{1,3})(?:\s*(?:[-e,&/]|e)\s*(?:[1-9]|iv|i{1,3}))?)\s*\)?\s*$/);
-      const numero = m ? m[1].replace(/\s+/g, '').replace(/^(iv|i{1,3})$/, x => x.toUpperCase()) : '';
+      const numero = m ? m[1].replace(/\s+/g, '').replace(/\b(iv|i{1,3})\b/g, x => x.toUpperCase()) : '';
       // a horn, a trumpet or a clarinet in another key keeps the key written on the part ('Trompa em Mi♭', 'Trumpet in D'):
       // the Malak plays it from the name, and the musician sees the right part
       const tom = ins && /^(trompa|trompete|clarinete)$/.test(key) && Partitura.tomEscrito(plain);
@@ -795,7 +797,9 @@
     const slug = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (!r) return slug(n);
     const num = r.numero.toLowerCase().replace(/iv|i{1,3}/g, x => ARABIC[x]).replace(/\s+/g, '').replace(/[e,&/]/g, '-');
-    return (r.key || slug(r.nome)) + (num ? ' ' + num : '');
+    // the same desk whatever key the part is written in: 'Clarinet 1 in A' and 'Clarinete 1 em B♭' are the 1st clarinet
+    const mesa = { 'clarinete-la': 'clarinete', 'trompete-do': 'trompete' }[r.key] || r.key;
+    return (mesa || slug(r.nome)) + (num ? ' ' + num : '');
   };
 
   /* one more staff of an instrument the score may already have: the first keeps the instrument's key ('trompa'), the

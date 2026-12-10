@@ -39,13 +39,20 @@ confere('banda: mesmo som e mesma transposição de antes', all(som(n)[0] == p a
         {n: (som(n)[0], transp(n)) for n in BANDA})
 
 # 2. orquestra: o som certo pelo nome ou pela abreviação (o 2º sistema da grade só mostra 'Vc.', 'Cb.', 'Fl.'...)
-ORQ = {'Violino I': 40, 'Vln. II': 40, 'Viola': 41, 'Vla.': 41, 'Violoncello': 42, 'Vc.': 42, 'Contrabbasso': 43, 'Cb.': 43, 'Contrabaixo': 43, 'Baritone Horn': 58, 'Órgão': 19,
+ORQ = {'Violino I': 40, 'Vln. II': 40, 'Viola': 41, 'Vla.': 41, 'Violoncello': 42, 'Vc.': 42, 'Contrabbasso': 43, 'Cb.': 43, 'Baritone Horn': 58, 'Bassoon': 70, 'Contrabass Tuba': 58, 'Alto Flute': 73, 'Clar. in Sib': 71,
        'Flauto 1': 73, 'Fl.': 73, 'Piccolo': 72, 'Oboi': 68, 'Ob.': 68, 'Corno inglese': 69, 'Clarinetto in A': 71, 'Cl.': 71,
        'Fagotti': 70, 'Contrafagotto': 70, 'Corni in F': 60, 'Hn. 3': 60, 'Trombe in C': 56, 'Posaune': 57, 'Tuba': 58, 'Timpani': 47, 'Pauken': 47}
 errados = {n: som(n)[0] for n, p in ORQ.items() if som(n)[0] != p}
 confere('orquestra: cada instrumento com o seu som', not errados, errados)
 confere('"Corno inglese" não toca como trompa', som('Corno inglese')[0] == 69)
 confere('"Contrabbasso" toca como contrabaixo de arco (não baixo elétrico)', som('Contrabbasso')[0] == 43 and som('Baixo')[0] == 33)
+orq_t = lambda n: robo.set_transposition(m21.stream.Part(), n, True)
+confere('"Contrabaixo" e "Órgão" na banda iguais a antes; numa orquestra, contrabaixo de arco (oitava abaixo) e órgão de tubos',
+        som('Contrabaixo') == (32, False) and transp('Contrabaixo') is None and som('Órgão')[0] == 16 and
+        robo.program_for(None, 'Contrabaixo', True) == (43, False) and orq_t('Contrabaixo') == '-P8' and robo.program_for(None, 'Órgão', True)[0] == 19)
+confere('orquestra reconhecida pelos nomes (viola, cello, trompa, tímpanos...), banda de metais não',
+        robo.eh_orquestra(['Flauta', 'Violino I', 'Viola', 'Contrabaixo']) and not robo.eh_orquestra(['Trompete', 'Sax Tenor', 'Trombone', 'Contrabaixo', 'Bateria', 'Violão']))
+confere('triângulo, pandeirola, castanholas e gongo na bateria; timbales são os tímpanos', all(som(n)[1] for n in ['Triangle', 'Tambourine', 'Castanets', 'Gong']) and som('Timbales') == (47, False))
 confere('pratos, tam-tam e gran cassa com o nome cru da grade tocam como percussão', all(som(n)[1] for n in ['Pratos', 'Piatti', 'Cymbals', 'Tam-tam', 'Gran Cassa', 'Platillos']))
 
 # 3. transposições (o PDF é lido como está escrito; o som tem que sair no tom)
@@ -60,7 +67,9 @@ TR2 = {'Trompa em Mi': '-m6', 'Horn in E': '-m6', 'Trompa em Mi♭': '-M6', 'Hor
        'Requinta em Mi♭': 'm3', 'Requinta': 'm3', 'Clarinet in Eb': 'm3', 'Clarinetto in Es': 'm3', 'Clarinete em B♭': '-M2', 'Trompete em B♭': '-M2'}
 TR2.update({'Trompa 1-2 em Ré': '-m7', 'Trompa I em Mi♭': '-M6', 'Clarinete I em Lá': '-m3', 'Clarinete 1-2 em Lá': '-m3', 'Trompete I em Ré': 'M2',
             'Trompete 1-2 em Mi♭': 'm3', 'Tpt. in D': 'M2', 'Horn in B': '-M2', 'Corno in Sib': '-M2', 'Trompa em Si♭': '-M2', 'Horn in B basso': '-M9',
-            'Corni I-II in F': '-P5', 'Hn. 3 in E': '-m6', 'Baritone Horn': None, 'Bombardino': None, 'Piccolo Trumpet': '-M2', 'Piccolo': 'P8'})
+            'Corni I-II in F': '-P5', 'Hn. 3 in E': '-m6', 'Baritone Horn': None, 'Bombardino': None, 'Piccolo Trumpet': 'm7', 'Piccolo Trumpet in A': 'M6', 'Piccolo': 'P8', 'Horn in E-flat': '-M6', 'Clarinet in E-flat': 'm3',
+            'Trompeta en Do': None, 'Contrabass Trombone': None, 'Contrabass Tuba': None, 'Contrabass Clarinet': '-M16', 'Clarinetto piccolo in Mib': 'm3',
+            'Clar. in Sib': '-M2', 'Hörner in F': '-P5'})
 errados = {n: transp(n) for n, t in TR2.items() if transp(n) != t}
 confere('trompas e trompetes em outros tons e a requinta', not errados, errados)
 
@@ -137,7 +146,8 @@ with tempfile.TemporaryDirectory() as tmp:
     de_novo = m21.converter.parse(xl)
     nomes2 = robo.names_from_old(de_novo, faixas)
     g2 = robo.audio_groups(de_novo, nomes2)
-    confere('partitura lida de novo: mesmas faixas, cada uma com o seu nome (nada desloca)', [nomes2[g[0]] for g in g2] == faixas, ([nomes2[g[0]] for g in g2], faixas))
+    confere('partitura lida de novo: mesmas faixas, cada pauta com o seu nome (nada desloca)', [nomes2[g[0]] for g in g2] == faixas and
+            nomes2 == ['Trompete', 'Base', 'Pauta 2', 'Piano', 'Piano', 'Violino'] and len(g2) == len(g1), (nomes2, faixas))
     escritos = {}
 
     def mscore2(cmd, **kw):

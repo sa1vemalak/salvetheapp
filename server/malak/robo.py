@@ -93,24 +93,26 @@ class Job:
 # part name (Portuguese or English) -> General MIDI program (0-127); checked in order, most specific first
 GM = [
     (r'trombone ?baix|bass ?trombone|trombone basso|bassposaune|trombone basse', 57),
-    (r'baritone horn|bombardino|euphonium|eufonio', 58),
+    (r'baritone horn|bombardino|euphonium|eufonio', 58), (r'\btubas?\b', 58),
+    (r'trombone\s*contrabbass|contrabass\w*\s*(trombone|posaune)', 57), (r'bass ?guitar|baixo el[eé]trico|electric bass', 33),
     # orchestra names and abbreviations (Italian, German, French too) first: 'Corno inglese' is not a horn, 'Contrabbasso' is
     # not the band's electric bass, 'Vc.' / 'Cb.' / 'Fl.' are what a printed score shows on the second system
     (r'corn[eo]? ingl|cor anglais|english horn|corno inglese|englisch ?horn', 69), (r'violoncel|\bcellos?\b|\bvc\b|\bvcl\b', 42),
     # the orchestra's double bass is bowed: GM 43 (contrabass), not 32 (a plucked bass whose long notes die away)
-    (r'contrabai|contrabaj|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b', 43), (r'\bvla\b|bratsche|\bviole\b', 41),
-    (r'\bvln?\b|violine|\bviolon\b|violini', 40), (r'flautim|flautin|ottavino|piccolo(?!\s*(trumpet|clarinet|tromba))', 72), (r'flauto|flauti|\bflote|\bfl\b', 73),
-    (r'\boboi\b|\bob\b', 68), (r'clarone|bass ?clarinet|clarinetto basso|bassklarinette', 71), (r'clarinett|klarinett|\bcl\b', 71),
-    (r'contrafag|contrabassoon|controfagott|kontrafagott', 70), (r'\bfagot|\bfg\b|\bbsn\b', 70),
-    (r'\bcorni\b|\bcorno\b|horner|\bhn\b', 60), (r'\btromb[ae]\b', 56), (r'posaune', 57), (r'pauken|\btimp\b', 47),
+    # ('Contrabaixo' in Portuguese is the band's bass too: it is the bowed one only in an orchestra, see program_for)
+    (r'(contrabaj|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b)(?!\w*\s*(tuba|clarinet|klarinett|trombone|posaune|fagot|bassoon|sax))', 43), (r'\bvla\b|bratsche|\bviole\b', 41),
+    (r'\bvln?\b|violine|\bviolon\b|violini', 40), (r'flautim|flautin|ottavino|(?<!clarinetto )(?<!clarinete )piccolo(?!\s*(trumpet|clarinet|tromba))', 72), (r'flauto|flauti|\bflote|\bfl\b|\bflutes?\b', 73),
+    (r'\boboi\b|\bob\b', 68), (r'clarone|bass ?clarinet|clarinetto basso|bassklarinette', 71), (r'clarinett|klarinett|\bcl\b|\bclar\b', 71),
+    (r'contrafag|contrabassoon|controfagott|kontrafagott', 70), (r'\bfagot|\bfg\b|\bbsn\b|\bbassoons?\b|\bbassons?\b', 70),
+    (r'\bcorni\b|\bcorno\b|horner|\bhn\b|\bhorns?\b(?! in f)', 60), (r'\btromb[ae]\b', 56), (r'posaune', 57), (r'pauken|\btimp\b', 47),
     ('piano eletrico|electric piano|rhodes|wurli', 4), ('cravo|harpsichord', 6), ('celesta', 8), ('glockenspiel|glock', 9),
     ('vibrafone|vibraphone|vibes', 11), ('marimba', 12), ('xilofone|xylophone', 13), ('sinos|tubular|bells', 14),
-    ('hammond', 16), ('orgao|organ', 19), ('acordeon|acordeao|sanfona|accordion', 21), ('gaita|harmonica', 22), ('bandoneon', 23),
+    ('orgao|organ|hammond', 16), ('acordeon|acordeao|sanfona|accordion', 21), ('gaita|harmonica', 22), ('bandoneon', 23),
     ('violao de nylon|nylon|violao|classical guitar|acoustic guitar', 24), ('aco|steel', 25), ('guitarra limpa|clean', 27),
     ('guitarra|electric guitar|guitar', 29), ('cavaquinho|cavaco|bandolim|mandolin|banjo|ukulele', 105),
     ('baixo acustico|acoustic bass|contrabaixo|double bass|upright', 32), ('fretless', 35), ('baixo|bass', 33),
     ('violino|violin', 40), ('viola', 41), ('violoncelo|cello', 42), ('cordas|strings', 48), ('harpa|harp', 46),
-    ('tímpano|timpano|timpani', 47), ('coro|choir|coral', 52), ('voz|vocal|voice|canto|soprano voice|melodia', 53),
+    ('tímpano|timpano|timpani|timbales', 47), ('coro|choir|coral', 52), ('voz|vocal|voice|canto|soprano voice|melodia', 53),
     ('trompete|trumpet|flugel|cornet|tpt', 56), ('trombone|tbn', 57), ('tuba|bombardino|euphonium', 58), ('surdina|mute', 59),
     ('trompa|french horn|horn in f|horn', 60), ('metais|brass', 61), ('sax soprano|soprano sax', 64), ('sax alto|alto sax|alto|a\\. ?sx', 65),
     ('sax tenor|tenor sax|tenor|t\\. ?sx', 66), ('sax baritono|baritone sax|bari', 67), ('sax', 65), ('oboe|oboé', 68),
@@ -119,7 +121,7 @@ GM = [
     ('ocarina', 79), ('sintetizador|synth lead|lead', 80), ('pad', 88), ('sitar', 104), ('kalimba', 108), ('steel drum|steel pan', 114),
     ('base', 0), ('teclado|keyboard|keys|piano', 0),
 ]
-DRUMS = 'bateria|drum|percuss|percus|pratos?\\b|piatti|cymbal|tam-?tam|gran cassa|grosse trommel|bombo|platillos|caja\\b|pandeiro|caixa|surdo|tamborim|agogo|agogô|cuica|cuíca|conga|bongo|cajon|cajón|ganza|ganzá|shaker|triangulo|triângulo|chocalho|timbal|repique|zabumba|kit'
+DRUMS = 'bateria|drum|percus|triangle|tambourine|tamburin|castanet|castanhola|gong\\b|pratos?\\b|piatti|cymbal|tam-?tam|gran cassa|grosse trommel|bombo|platillos|caja\\b|pandeiro|caixa|surdo|tamborim|agogo|agogô|cuica|cuíca|conga|bongo|cajon|cajón|ganza|ganzá|shaker|triangulo|triângulo|chocalho|timbal\\b|repique|zabumba|kit'
 
 
 BASE_NAME = r'base|cifra|chord|harmonia|teclado|piano|guitarra|viol'
@@ -158,12 +160,25 @@ def repeats_instrument(nm, names):
     return False
 
 
-def program_for(part, name):
-    """(GM program, is drums): the part name first (the PDF reader tags every staff as 'Voice'), then the file's instrument"""
+ORQ_NOMES = r'viola\b|\bvla\b|violoncel|\bcello|\bvc\b|oboe|oboi|fagot|bassoon|\btrompas?\b|\bcorni\b|\bhorns?\b|timpan|pauken|harp|harpa'
+
+
+def eh_orquestra(names):
+    """an orchestra score: strings below the violin, double reeds, horns, timpani or harp somewhere in it"""
+    return any(re.search(ORQ_NOMES, (nm or '').lower()) for nm in names)
+
+
+def program_for(part, name, orq=False):
+    """(GM program, is drums): the part name first (the PDF reader tags every staff as 'Voice'), then the file's instrument.
+    orq: the score is an orchestra's (eh_orquestra): 'Contrabaixo' is the bowed double bass and 'Órgão' the pipe organ."""
     n = (name or '').lower()
     if re.search(DRUMS, n):
         return 0, True
     plain = __import__('unicodedata').normalize('NFD', n).encode('ascii', 'ignore').decode()
+    if orq and re.search(r'contrabai', plain) and not re.search(r'el[eé]tric', plain):
+        return 43, False
+    if orq and re.search(r'orgao|organ\b|organo|orgel', plain):
+        return 19, False
     for pat, prog in GM:
         if re.search(pat, plain) or re.search(pat, n):
             return prog, False
@@ -729,14 +744,18 @@ def comping_part(score, bar_chords, name='Base'):
 _NUM = r'(?:\s*(?:\d|iv|i{1,3})(?:\s*(?:[-,&/]|e)\s*(?:\d|iv|i{1,3}))?)?\s*'
 _HN = r'(?:trompa|horn|corn[oi]|tpa|hn)\w*\.?' + _NUM + r'(?:em|in|en)\s*'
 _TP = r'(?:trompete|trompeta|trumpet|tromb[ae]\b|tpt\b)\w*\.?' + _NUM + r'(?:em|in|en)\s*'
-_CL = r'(?:clarinet\w*|klarinett\w*|\bcl\b)\.?' + _NUM + r'(?:em|in|en)\s*'
-_FLAT = r'(?:\s*b\b|♭|\s*bemol|\s*flat|s\b)'  # 'mi b', 'mi♭', 'mi bemol', 'e flat', 'es'
+_CL = r'(?:clarinet\w*|klarinett\w*|\bcl\b|\bclar\b)\.?' + _NUM + r'(?:em|in|en)\s*'
+_FLAT = r'(?:\s*b\b|♭|\s*bemol|\s*-?\s*flat|s\b)'  # 'mi b', 'mi♭', 'mi bemol', 'e flat', 'es'
 # transposing instruments: (words in the part name, interval from written to sounding)
 TRANSP = [
     # orchestra: the instrument's key written in its name comes first (clarinete em Lá, trompa em Mi♭, trompete em Ré...)
     (r'(corn[eo]?\s*ingl|cor anglais|english horn|corno inglese|englisch\s*horn)', '-P5'),
     (_CL + r'(l[aá]|a)\b', '-m3'),
-    (_CL + r'(mi|e)' + _FLAT, 'm3'), (r'requint[ao]|piccolo clarinet', 'm3'),
+    (_CL + r'(mi|e)' + _FLAT, 'm3'), (r'requint[ao]|piccolo clarinet|clarinett?[eo]? piccolo', 'm3'),
+    (r'contrabass\w*\s*clarinet|clarinetto contrabbasso|clarinete contrabaixo|kontrabassklarinette', '-M16'),
+    # the piccolo trumpet (in B♭ or A) sounds above the written note, not below like the B♭ trumpet
+    (r'(piccolo\s*(trumpet|tromba)|trompete piccolo|tromba piccola)\w*.*\b(em|in|en)\s*(l[aá]|a)\b', 'M6'),
+    (r'piccolo\s*(trumpet|tromba)|trompete piccolo|tromba piccola', 'm7'),
     # horns: Mozart, Beethoven, Brahms write them in E♭, E, D, G, A, B♭ (alto or basso), C basso
     (_HN + r'(mi|e)' + _FLAT, '-M6'),
     (_HN + r'(si|b)(\s*b\b|♭|\s*bemol|\s*flat)?\s*(basso|grave)', '-M9'),
@@ -753,30 +772,37 @@ TRANSP = [
     (_TP + r'(f[aá]|f)\b', 'P4'),
     (_TP + r'(l[aá]|a)\b', '-m3'),
     (r'(flautim|flaut[ií]n|piccolo|ottavino)(?!\s*(trumpet|clarinet|tromba))', 'P8'), (r'(glock)', 'P15'), (r'(xilofone|xylophon|celesta)', 'P8'),
-    (r'(\bcb\b|contrabai|contrabaj|contrabass|contrabbass|double\s*bass|kontrabass|contrafag|contrabassoon|controfagott)', '-P8'),
+    (r'contrabass\w*\s*(tuba|trombone|posaune)|(tuba|trombone)\s*contrabbass', None),
+    (r'(\bcb\b|contrabaj|contrabass|contrabbass|double\s*bass|kontrabass|contrebasse|contrafag|contrabassoon|controfagott)', '-P8'),
     (r'sax\w*\s*(tenor)|tenor\s*sax|sax\.?\s*t\b', '-M9'), (r'sax\w*\s*(bar[ií]tono|baritone)|bari\s*sax', '-M13'),
     (r'sax\w*\s*alto|alto\s*sax|sax\.?\s*a\b', '-M6'), (r'sax\w*\s*soprano|soprano\s*sax', '-M2'),
     (r'clarone|bass\s*clarinet', '-M9'),
     (r'bombardino|euphonium|baritone horn|eufonio', None),
-    (r'(trompete|trompeta|trumpet|tromb[ae]\b|cornet|flugel|clarinete|clarineta|clarinet|klarinett|\bcl\b|tpt)', '-M2'),
+    (r'(trompete|trompeta|trumpet|tromb[ae]\b|cornet|flugel|clarinete|clarineta|clarinet|klarinett|\bcl\b|\bclar\b|tpt)', '-M2'),
     (r'(trompa|french horn|horn|tpa|corn[oi]\b|\bhn\b)', '-P5'),
 ]
 
 
-def set_transposition(part, name):
-    """A part read from a PDF comes at written pitch: give it the instrument's transposition, so it sounds right."""
+def set_transposition(part, name, orq=False):
+    """A part read from a PDF comes at written pitch: give it the instrument's transposition, so it sounds right.
+    orq: an orchestra score, where 'Contrabaixo' is the double bass (written an octave above); in a band it stays as it was."""
     n = (name or '').lower()
-    if re.search(r'\b(em|in)\s*(d[oó]|c)\b(?!\s*(basso|grave))', n):
+    plain = __import__('unicodedata').normalize('NFD', n).encode('ascii', 'ignore').decode()
+    if re.search(r'\b(em|in|en)\s*(d[oó]|c|ut)\b(?!\s*(basso|grave))', n):
         return None  # 'Trompete em Dó' etc.: concert pitch
-    for pat, iv in TRANSP:
-        if re.search(pat, n):
-            if iv is None:  # sounds as written (the euphonium is not a horn)
-                return None
-            inst = part.getInstrument(returnDefault=True)
-            inst.transposition = m21.interval.Interval(iv)
-            part.atSoundingPitch = False
-            return iv
-    return None
+    found = None
+    if orq and re.search(r'contrabai', plain) and not re.search(r'el[eé]tric', plain):
+        found = '-P8'
+    for pat, iv in ([] if found else TRANSP):
+        if re.search(pat, n) or re.search(pat, plain):
+            found = iv or 'nada'
+            break
+    if found and found != 'nada':
+        inst = part.getInstrument(returnDefault=True)
+        inst.transposition = m21.interval.Interval(found)
+        part.atSoundingPitch = False
+        return found
+    return None  # sounds as written (the euphonium is not a horn)
 
 
 def unfold(score, plan):
@@ -1052,6 +1078,15 @@ def load_wav(p, n=None):
     if n is not None:
         a = np.pad(a, ((0, max(0, n - len(a))), (0, 0)))[:n]
     return a
+
+
+def to_i16(a):
+    """a track kept in memory as 16 bits (the WAVs FluidSynth and the horns write are 16 bits already: nothing is lost)"""
+    return np.clip(np.rint(a * 32767.0), -32768, 32767).astype(np.int16)
+
+
+def from_i16(a):
+    return a.astype(np.float32) / np.float32(32767.0)
 
 
 def write_m4a(a, path, tmp):
@@ -1585,7 +1620,7 @@ def run(job):
             for i, (pt, nm) in enumerate(zip(score.parts, names)):
                 if i in chart_parts:
                     continue  # the base is made from the chord symbols, already at concert pitch
-                iv = set_transposition(pt, nm)
+                iv = set_transposition(pt, nm, eh_orquestra(names))
                 if iv:
                     print('transposição', nm, iv, flush=True)
         # corrections asked for (bar by bar), then keep the score as read (before repeats are written out)
@@ -1600,6 +1635,7 @@ def run(job):
             print('compassos com tempo errado na leitura:', nm, bars, flush=True)
         # the audio tracks, decided now (writing the repeats out below makes plain parts of the piano's two staves)
         grupos = audio_groups(score, names)
+        orq_score = eh_orquestra(names)  # 'Contrabaixo' bowed and 'Órgão' a pipe organ only in an orchestra
         xml_lido = os.path.join(tmp, 'lido.musicxml')
         try:
             for pt, nm in zip(score.parts, names):
@@ -1640,7 +1676,7 @@ def run(job):
             k = keys_all[g0] if g0 < len(keys_all) else slug(names[g0] if g0 < len(names) else name)
             if g0 != i:
                 name = names[g0] if g0 < len(names) else name
-            prog, drums = program_for(pt, name)
+            prog, drums = program_for(pt, name, orq_score)
             naipe_of[k] = naipe_de(prog, drums, name)
             w = os.path.join(tmp, f'{k}.wav' if g0 == i else f'{k}-pauta{i}.wav')
             two = sum(1 for j, x in first_of.items() if x == g0) > 1
@@ -1672,14 +1708,22 @@ def run(job):
         if not wavs:
             raise RuntimeError('Não consegui gerar o som de nenhum instrumento.')
         n = max(sf.info(w).frames for ws in wavs for w in ws)
-        tracks = {k: sum(load_wav(w, n) for w in ws) for k, ws in zip(keys, wavs)}
-        for ws in wavs:  # Cloud Run's disk is memory: each track's WAV goes once it is loaded
+        # an orchestra has 25-30 tracks and Cloud Run's disk is memory: each WAV is deleted as soon as it is read, and the
+        # tracks are kept in 16 bits (what the WAVs already were), half of float32; only the full mix stays in float32
+        tracks, escala, total = {}, {}, None
+        for k, ws in zip(keys, wavs):
+            a = None
             for w in ws:
+                x = load_wav(w, n)
+                a = x if a is None else a + x
                 try:
                     os.remove(w)
                 except OSError:
                     pass
-        total = sum(tracks.values())
+            total = a.copy() if total is None else total + a
+            escala[k] = max(1.0, float(np.abs(a).max()))  # a piano's two staves together can pass 1.0: kept whole
+            tracks[k] = to_i16(a / escala[k])
+            del a, x
 
         job.step('Preparando as mixagens do player', 82)
         ver = time.strftime('%Y%m%d%H%M%S')
@@ -1694,14 +1738,15 @@ def run(job):
                          'versao': 1, 'criadaEm': int(time.time() * 1000), 'origem': how, 'editadaPor': 'Malak'}
         mixes = {}
         # each mix is made only when it is written (an orchestra has 60+ mixes: all in memory at once would not fit)
-        todo = [('tudo', lambda: total)] + [('so-' + k, lambda k=k: tracks[k]) for k in tracks]
+        f = lambda k: from_i16(tracks[k]) * np.float32(escala[k])  # noqa: E731
+        todo = [('tudo', lambda: total)] + [('so-' + k, lambda k=k: f(k)) for k in tracks]
         if len(tracks) > 2:
-            todo += [('sem-' + k, lambda k=k: total - tracks[k]) for k in tracks]
+            todo += [('sem-' + k, lambda k=k: total - f(k)) for k in tracks]
         # an orchestra (many instruments in two or more sections): one mix per section and one without it, so the
         # player turns the strings, the winds... on and off in one touch. A band's 4 instruments stay as they were.
         naipes = naipes_do_player(naipe_of, list(tracks))
         for nome, ks in naipes.items():
-            todo += [('naipe-' + nome, lambda ks=ks: sum(tracks[k] for k in ks)), ('sem-naipe-' + nome, lambda ks=ks: total - sum(tracks[k] for k in ks))]
+            todo += [('naipe-' + nome, lambda ks=ks: sum(f(k) for k in ks)), ('sem-naipe-' + nome, lambda ks=ks: total - sum(f(k) for k in ks))]
         for name, make in todo:
             p = os.path.join(tmp, name + '.m4a')
             a = make()
