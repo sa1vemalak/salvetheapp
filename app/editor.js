@@ -346,20 +346,24 @@ const Editor = (() => {
     for (const c of lista.filter(x => x.tipo === 'nova_parte')) {
       try {
         const ins = Partitura.INSTRUMENTOS.find(x => x.key === c.instrumento); if (!ins) throw new Error('instrumento desconhecido');
-        if (partes.some(x => x.key === ins.key)) throw new Error(`a música já tem ${ins.nome}`);
+        const nova = Partitura.novaPauta(partes.map(x => x.key), ins.key);   // a second horn is 'trompa-2' (Trompa 2 em Fá)
         const src = c.copiar_de ? achar(c.copiar_de) : null;
         if (c.copiar_de && src < 0) throw new Error(`não achei a parte "${c.copiar_de}" para copiar`);
         // in the score's order: next to its family (sax alto before sax tenor), else before the Base, else at the end
         const fam = ins.nome.split(' ')[0].toLowerCase();
         let antes = P.parts().findIndex(p => p.name.toLowerCase().startsWith(fam));
+        if (nova.key !== ins.key) {   // the next desk of the same instrument goes right after the last one (Trompa 1, Trompa 2...)
+          const ult = P.parts().map(p => p.name.toLowerCase().startsWith(fam)).lastIndexOf(true);
+          antes = ult + 1 < P.parts().length ? ult + 1 : -2;
+        }
         // an orchestra instrument goes where the orchestral score puts it (before the first part that comes after it)
-        if (antes < 0 && Partitura.INSTRUMENTOS.indexOf(ins) >= 11)
+        if (antes === -1 && Partitura.INSTRUMENTOS.indexOf(ins) >= 11)
           antes = P.parts().findIndex((p, i) => P.isChart(i) || (Partitura.reconhecer(p.name)?.ordem ?? 99) > ins.ordem);
-        if (antes < 0) antes = P.parts().findIndex((p, i) => P.isChart(i) || /^base/i.test(p.name));
-        const r = P.addPart(ins.key, { copiarDe: src, oitava: c.oitava | 0, antes: antes < 0 ? null : antes });
-        partes.splice(r.pi, 0, { key: ins.key, name: ins.nome });
+        if (antes === -1) antes = P.parts().findIndex((p, i) => P.isChart(i) || /^base/i.test(p.name));
+        const r = P.addPart(ins.key, { copiarDe: src, oitava: c.oitava | 0, antes: antes < 0 ? null : antes, nome: nova.nome, abrev: nova.abrev });
+        partes.splice(r.pi, 0, { key: nova.key, name: nova.nome });
         if (r.pulados.length) erros.push(`${ins.nome}: não copiei os compassos ${r.pulados.slice(0, 8).join(', ')}${r.pulados.length > 8 ? '…' : ''} : eles têm tempo a mais na parte de origem. Corrija a origem ou peça ao Caio para escrever esses compassos`);
-        feitas.push(c); novas.push(ins.key);
+        feitas.push(c); novas.push(nova.key);
       } catch (e) { erros.push(`${c.instrumento}: ${e.message}`); }
     }
     // structure changes (time, key, tempo, rehearsal marks, repeats, bars in or out) in the order Caio wrote them, before the notes

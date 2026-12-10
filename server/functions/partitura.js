@@ -614,6 +614,16 @@
     return (r.key || slug(r.nome)) + (num ? ' ' + num : '');
   };
 
+  /* one more staff of an instrument the score may already have: the first keeps the instrument's key ('trompa'), the
+     next ones get '-2', '-3' ('trompa-2', 'Trompa 2 em Fá'; a string's is 'Violino II'). keys: the parts' keys now. */
+  Partitura.novaPauta = function (keys, insKey) {
+    const ins = Partitura.INSTRUMENTOS.find(x => x.key === insKey); if (!ins) return null;
+    if (!keys.includes(ins.key)) return { key: ins.key, nome: ins.nome, abrev: ins.abrev };
+    let n = 2; while (keys.includes(`${ins.key}-${n}`)) n++;
+    const num = ins.naipe === 'cordas' ? ['I', 'II', 'III', 'IV', 'V', 'VI'][n - 1] || String(n) : String(n);
+    return { key: `${ins.key}-${n}`, nome: ins.nome.replace(/^(.*?)( em .*)?$/, (_, a, b) => `${a} ${num}${b || ''}`), abrev: `${ins.abrev} ${num}` };
+  };
+
   /* the staves of a new score from a list of instrument keys, where a key can come more than once ('violino' twice =
      Violino I and Violino II; 'trompa' four times = Trompa 1 to 4). A key that comes once keeps its plain name. */
   Partitura.pautas = function (keys) {
@@ -680,7 +690,7 @@
     const d = this.doc, mk = (tag, text) => { const e = d.createElement(tag); if (text != null) e.textContent = String(text); return e; };
     const used = new Set(parts.map(p => p.id)); let n = parts.length + 1; while (used.has('P' + n)) n++;
     const id = 'P' + n;
-    const sp = d.createElement('score-part'); sp.setAttribute('id', id); sp.append(mk('part-name', ins.nome), mk('part-abbreviation', ins.abrev));
+    const sp = d.createElement('score-part'); sp.setAttribute('id', id); sp.append(mk('part-name', opts.nome || ins.nome), mk('part-abbreviation', opts.abrev || ins.abrev));
     const part = d.createElement('part'); part.setAttribute('id', id);
     let first = true, beats = 4, type = 4;
     for (const rm of this.measures(ref)) {
