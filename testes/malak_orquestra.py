@@ -60,6 +60,9 @@ confere('contrafagote, clarone (clarinete baixo), trompa basso e trompete piccol
 confere('banda com viola caipira, "Horns" ou timbales não vira orquestra; com tímpanos ou viola, sim',
         not robo.eh_orquestra(['Trompete', 'Viola caipira', 'Contrabaixo']) and not robo.eh_orquestra(['Horns', 'Contrabaixo']) and
         not robo.eh_orquestra(['Timbales', 'Contrabaixo']) and robo.eh_orquestra(['Tímpanos']) and robo.eh_orquestra(['Viola', 'Violoncelo']))
+confere('banda com "Horns 1", "Horn Section", "Alto/Tenor/Baritone Horn" ou "Sax Horn" não vira orquestra (baixo e órgão como antes)',
+        not robo.eh_orquestra(['Trompete', 'Sax', 'Trombone', 'Baritone Horn', 'Contrabaixo', 'Órgão']) and not robo.eh_orquestra(['Horns 1', 'Horn Section', 'Alto Horn', 'Tenor Horn', 'Sax Horn']) and
+        robo.eh_orquestra(['Horn 1']) and robo.eh_orquestra(['Horn in F']) and robo.eh_orquestra(['Horns in F 1-2']) and robo.eh_orquestra(['Trompa 1 em Fá']))
 confere('pratos, tam-tam e gran cassa com o nome cru da grade tocam como percussão', all(som(n)[1] for n in ['Pratos', 'Piatti', 'Cymbals', 'Tam-tam', 'Gran Cassa', 'Platillos']))
 
 # 3. transposições (o PDF é lido como está escrito; o som tem que sair no tom)

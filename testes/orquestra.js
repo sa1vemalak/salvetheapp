@@ -111,6 +111,16 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   confere('modo orquestra só com instrumento que banda de metais não tem (bateria, tuba, clarinete, viola caipira, "Horns", timbales não ligam)', modo.join() === 'false,false,true,true,true,false,false,false', modo.join());
   const nomesBanda = await p.evaluate(() => ['Trompete', 'Flugelhorn', 'Cornet', 'Caixa', 'Bombo', 'Pratos', 'Percussão', 'Contrabaixo', 'Timbales', 'Viola caipira'].map(f => window.__t.guessPart(f + '.pdf', window.__t.ehOrquestra(['Trompete.pdf', 'Contrabaixo.pdf', 'Piano.pdf']))));
   confere('banda: flugelhorn, cornet e cada peça da percussão mantêm o nome; contrabaixo não liga o modo orquestra', nomesBanda.join() === 'Trompete (B♭),Flugelhorn,Cornet,Caixa,Bombo,Pratos,Percussão,Baixo,Timbales,Viola caipira', nomesBanda.join());
+  const hornsBanda = await p.evaluate(() => {
+    const t = window.__t, banda = ['Trompete.pdf', 'Horns 1.pdf', 'Horn Section.pdf', 'Alto Horn.pdf', 'Tenor Horn.pdf', 'Baritone Horn.pdf', 'Piano.pdf', 'Contrabaixo.pdf'];
+    const orq = t.ehOrquestra(banda);
+    return [orq, ...banda.map(f => t.guessPart(f, orq)), t.ehOrquestra(['Horns in F 1-2.pdf']), t.ehOrquestra(['Horn 1.pdf'])];
+  });
+  confere('banda com "Horns 1", "Horn Section", "Alto/Tenor/Baritone Horn": não liga a orquestra e os nomes ficam como antes; "Horns in F" e "Horn 1" são da orquestra',
+    hornsBanda.join() === 'false,Trompete (B♭),Horns 1,Horn Section,Alto Horn,Tenor Horn,Baritone Horn,Base,Baixo,true,true', hornsBanda.join());
+  const basso = await p.evaluate(() => ['Horn 1 in Bb basso.pdf', 'Horn 2 in Bb basso.pdf', 'Corno II in C basso.pdf', 'Corni I e II in C basso.pdf', 'Horn 1 in Bb alto.pdf'].map(f => window.__t.guessPart(f, true)));
+  confere('trompa basso/alto mantém o número da estante (trompa 1 e 2 não viram a mesma parte)',
+    basso.join() === 'Trompa 1 em Si♭ basso,Trompa 2 em Si♭ basso,Trompa II em Dó basso,Trompa I-II em Dó basso,Trompa 1 em Si♭', basso.join());
   const tons = await p.evaluate(() => ['Horn in Eb 2.pdf', 'Trumpet in D.pdf', 'Clarinet in Eb.pdf', 'Bolero de Flauta - Violino II.pdf', 'Bass Guitar.pdf', 'Glockenspiel.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('envio de PDFs: o tom escrito fica no nome, e o instrumento é o do fim do nome', tons.join() === 'Trompa 2 em Mi♭,Trompete em Ré,Requinta em Mi♭,Violino II,Baixo,Glockenspiel', tons.join());
 

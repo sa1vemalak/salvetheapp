@@ -164,14 +164,16 @@ def repeats_instrument(nm, names):
     return False
 
 
-# ('Horns' alone is a band's horn section, and 'Viola caipira' a Brazilian guitar: neither makes an orchestra)
-ORQ_NOMES = r'viola\b(?!\s*(caipira|de 10|dez|brasileira|sertaneja))|\bvla\b|violoncel|\bcello|\bvc\b|oboe|oboi|fagot|bassoon|\btrompas?\b|\bcorni\b|\bhorn\b|horn in|timpan|pauken|harp|harpa|cravo|celesta|corne? ingl'
+# ('Horns' is a band's horn section (see eh_orquestra), and 'Viola caipira' a Brazilian guitar: neither makes an orchestra)
+ORQ_NOMES = r'viola\b(?!\s*(caipira|de 10|dez|brasileira|sertaneja))|\bvla\b|violoncel|\bcello|\bvc\b|oboe|oboi|fagot|bassoon|\btrompas?\b|\bcorni\b|\bhorn\b|horns? in |timpan|pauken|harp|harpa|cravo|celesta|corne? ingl'
 
 
 def eh_orquestra(names):
     """an orchestra score: strings below the violin, double reeds, horns, timpani or harp somewhere in it"""
     plain = lambda t: __import__('unicodedata').normalize('NFD', (t or '').lower()).encode('ascii', 'ignore').decode()  # noqa: E731
-    return any(re.search(ORQ_NOMES, plain(nm)) for nm in names)
+    # a band's horns ('Horns 1', 'Horn Section', 'Alto/Tenor/Baritone Horn', 'Sax Horn') don't make an orchestra
+    banda = lambda t: re.sub(r'\bhorns\b(?!.*\b(in|em|en)\s)|\bhorn\s*section|\b(alto|tenor|baritone|sax)\s*-?\s*horns?\b|\bsaxhorn\w*', ' ', t)  # noqa: E731
+    return any(re.search(ORQ_NOMES, banda(plain(nm))) for nm in names)
 
 
 def program_for(part, name, orq=False):

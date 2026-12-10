@@ -2813,6 +2813,8 @@ function guessPart(fn, orq) {
   // "06 Música - Trompa 2 em Mib.pdf": the instrument is the last part of the name (the song's title may have
   // an instrument's word in it, like "Bolero de Flauta - Violino")
   const ultimo = nome.split(/\s+-\s+/).pop();
+  // a band's horn section ('Horns 1', 'Horn Section') and the brass band's alto/tenor horn keep their names, as always
+  if (HORN_BANDA.test(ultimo)) return ultimo.trim();
   const r = window.Partitura && Partitura.reconhecer(ultimo);
   // a flugelhorn, a cornet or one drum of the percussion keeps its own name (as always): two parts never get one name
   if (r && r.key === 'contrabaixo' && !orq && /contrabaixo/i.test(ultimo)) return 'Baixo';  // a band's bass, as always
@@ -2827,8 +2829,9 @@ function guessPart(fn, orq) {
 // ('Contrabaixo' is not here: in a Brazilian band it is often the electric bass)
 const ORQ_SO = ['trompa', 'oboe', 'corne-ingles', 'fagote', 'contrafagote', 'flautim', 'clarinete-la', 'requinta', 'trompete-do', 'viola', 'violoncelo',
   'timpanos', 'harpa', 'celesta', 'cravo', 'orgao', 'glockenspiel', 'xilofone', 'vibrafone', 'marimba', 'sinos'];
-// ('Horns' alone is a band's horn section, not the orchestra's horns)
-const ehOrquestra = nomes => !!window.Partitura && nomes.some(n => { const u = String(n).split(/\s+-\s+/).pop(); const r = Partitura.reconhecer(u); return !!r && ORQ_SO.includes(r.key) && !/^\s*horns\s*(\.\w+)?$/i.test(u); });
+// ('Horns', 'Horns 1', 'Horn Section', 'Alto Horn', 'Tenor Horn' are a band's horns; 'Horn 1', 'Horns in F', 'Trompa', 'Corno' are the orchestra's)
+const HORN_BANDA = /\bhorns\b(?!.*\b(in|em|en)\s)|\bhorn\s*section|\b(alto|tenor|baritone|sax)\s*-?\s*horns?\b|\bsaxhorn/i;
+const ehOrquestra = nomes => !!window.Partitura && nomes.some(n => { const u = String(n).split(/\s+-\s+/).pop(); const r = Partitura.reconhecer(u); return !!r && ORQ_SO.includes(r.key) && !HORN_BANDA.test(u); });
 $('#addBtn').onclick = () => openAdd();
 function openAdd() {
   if (!S.db || !S.assets) { toast('Para adicionar músicas, entre no app conectado à internet.'); return; }
