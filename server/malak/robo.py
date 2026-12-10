@@ -1112,7 +1112,7 @@ def multi_rests(path):
     tree.write(path, encoding='UTF-8', xml_declaration=True)
 
 
-def engrave_parts(xml_path, title, partes, tmp, dest, so=None):
+def engrave_parts(xml_path, title, partes, tmp, dest, so=None, sem_grade=False):
     """a score written in the app has no PDFs: MuseScore draws the full score and one PDF per instrument
     (same as the Mestrinho does), so the band reads it on the stand, writes on it and follows the DAW"""
     import copy
@@ -1126,12 +1126,14 @@ def engrave_parts(xml_path, title, partes, tmp, dest, so=None):
         return pdf
     full = m21.converter.parse(xml_path)
     out = []
-    if len(full.parts) > 1 and (not so or 'grade' in so):
+    if len(full.parts) > 1 and (not so or 'grade' in so) and not sem_grade:
         out.append({'key': 'grade', 'name': 'Grade', 'src': upload(eng(xml_path, os.path.join(tmp, 'grade.pdf')), f'{dest}/grade.pdf', 'application/pdf')})
     for i, pt in enumerate(full.parts):
         meta = partes[i] if i < len(partes) else {}
         name = meta.get('name') or pt.partName or f'Parte {i + 1}'
         key = meta.get('key') or slug(name)
+        while any(o['key'] == key for o in out):  # two staves with the same name ('Horn in F' twice): keys stay unique
+            key += '-2'
         if so and key not in so:  # only the instruments asked for (a part added to a score that has its own PDFs)
             continue
         one = m21.stream.Score(); one.metadata = m21.metadata.Metadata(title=f'{title} · {name}')
@@ -1140,6 +1142,41 @@ def engrave_parts(xml_path, title, partes, tmp, dest, so=None):
         px = os.path.join(tmp, f'parte-app-{i}.musicxml'); one.write('musicxml', fp=px); multi_rests(px)
         out.append({'key': key, 'name': name, 'src': upload(eng(px, os.path.join(tmp, f'{slug(key)}.pdf'), True), f'{dest}/{slug(key)}.pdf', 'application/pdf')})
     return out
+
+
+NAIPE_MIN = 7  # from how many instruments the player gets section mixes (the band's 4 do not)
+
+
+def naipe_de(prog, drums, name=''):
+    """the section of an instrument from its General MIDI program, with the same names as app/partitura.js NAIPES:
+    madeiras (saxes too), metais, percussao, teclados (piano, harp, organ...), vozes, cordas, base (the band's chart part)"""
+    if drums or prog == 47 or 8 <= prog <= 15 or prog in (112, 113, 114, 115, 116, 117, 118, 119):
+        return 'percussao'
+    if re.search(r'\bbase\b|cifra', name or '', re.I):
+        return 'base'
+    if 40 <= prog <= 45 or 48 <= prog <= 51:
+        return 'cordas'
+    if prog == 32 and re.search(r'contrabai|contrabass|contrabbass|double\s*bass|kontrabass|contrebasse|\bcb\b', name or '', re.I):
+        return 'cordas'  # the orchestra's double bass (the band's bass stays in the base)
+    if 56 <= prog <= 63:
+        return 'metais'
+    if 64 <= prog <= 79:
+        return 'madeiras'
+    if 52 <= prog <= 54:
+        return 'vozes'
+    if prog == 46 or 0 <= prog <= 7 or 16 <= prog <= 23:
+        return 'teclados'
+    return 'base'
+
+
+def naipes_do_player(naipe_of, keys):
+    """{section: [instrument keys]} when the song has many instruments in at least two sections, else {}"""
+    if len(keys) < NAIPE_MIN:
+        return {}
+    out = {}
+    for k in keys:
+        out.setdefault(naipe_of.get(k, 'base'), []).append(k)
+    return out if len(out) >= 2 else {}
 
 
 # Change this when the reading or the sound changes, so songs made by an older robot are made again when asked.
@@ -1287,6 +1324,21 @@ def run(job):
                 subprocess.run(['mscore3', '-o', out, path], check=True, capture_output=True, timeout=600, env=dict(os.environ, QT_QPA_PLATFORM='offscreen'))
                 path = out
             src_files, how = [path], 'arquivo original'
+            # only the file, no PDF for the musicians (an orchestra often has just the full score in MusicXML):
+            # draw one PDF per instrument from it (and the grade, unless the band sent the grade's PDF)
+            e_grade = lambda p: bool(re.search(r'grade|score|partitura|full', (p.get('name') or '') + (p.get('key') or ''), re.I))
+            atuais = song.get('parts', [])
+            if not any(p.get('src') and not e_grade(p) for p in atuais):
+                job.step('Desenhando uma parte para cada instrumento a partir do arquivo', 8)
+                grade = next((p for p in atuais if p.get('src') and e_grade(p)), None)
+                try:
+                    feitas = engrave_parts(path, song.get('title') or song_id, [], tmp, f'bands/{band}/partituras/{song_id}/pdf-original', sem_grade=grade is not None)
+                    todas = ([grade] if grade else []) + feitas
+                    song_ref.update({'parts': todas})
+                    parts = [p for p in todas if p.get('src')]
+                    print('partes desenhadas do arquivo original:', [p['name'] for p in feitas], flush=True)
+                except Exception as e:  # the audio still comes out; the parts can be drawn again with "Refazer o áudio"
+                    print('não desenhei as partes do arquivo original:', e, flush=True); traceback.print_exc()
         if not src_files:
             grade = next((p for p in parts if re.search(r'grade|score|partitura|full', p.get('name', '') + p.get('key', ''), re.I)), None)
             pdfs = [grade] if grade else parts
@@ -1412,10 +1464,12 @@ def run(job):
 
         # --- audio per instrument ---
         keys, wavs, labels = [], [], []
+        naipe_of = {}  # each instrument's section, for the orchestra's section mixes (naipe_de)
         for i, (pt, name) in enumerate(zip(score.parts, names)):
             job.step(f'Gerando o som de {name}', 50 + int(30 * i / len(score.parts)))
             k = keys_all[i] if i < len(keys_all) else slug(name)
             prog, drums = program_for(pt, name)
+            naipe_of[k] = naipe_de(prog, drums, name)
             w = os.path.join(tmp, f'{k}.wav')
             try:
                 horn = SAMPLED.get(prog) if not drums else None
@@ -1459,6 +1513,12 @@ def run(job):
         todo = [('tudo', total)] + [('so-' + k, a) for k, a in tracks.items()]
         if len(tracks) > 2:
             todo += [('sem-' + k, total - a) for k, a in tracks.items()]
+        # an orchestra (many instruments in two or more sections): one mix per section and one without it, so the
+        # player turns the strings, the winds... on and off in one touch. A band's 4 instruments stay as they were.
+        naipes = naipes_do_player(naipe_of, list(tracks))
+        for nome, ks in naipes.items():
+            a = sum(tracks[k] for k in ks)
+            todo += [('naipe-' + nome, a), ('sem-naipe-' + nome, total - a)]
         for name, a in todo:
             p = os.path.join(tmp, name + '.m4a')
             write_m4a(a, p, tmp)
@@ -1491,6 +1551,8 @@ def run(job):
             'sound': 'Som gerado pelo Malak (FluidR3 GM). Confira as notas e o andamento.',
             'entrada': entrada, 'compassosErrados': errados,
         }
+        if naipes:
+            player['naipes'] = naipes
         if LAST_VETOR:
             player['lidosDoPdf'] = {'simbolos': LAST_VETOR[0], 'imagem': LAST_VETOR[1]}
         upd = {'player': player, 'status': 'aguardando conferência'}

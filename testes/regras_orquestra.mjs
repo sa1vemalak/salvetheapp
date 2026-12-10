@@ -56,6 +56,16 @@ await t('quem é de fora NÃO anota', assertFails(setDoc(doc(db('fora'), 'bands/
 await t('editor continua anotando em qualquer parte', assertSucceeds(setDoc(doc(db('ed'), 'bands/O/ann/sinf__violino-ii__1'), ann('sinf', 'violino-ii', 1))));
 await t('editor escreve o mapa das estantes da música', assertSucceeds(updateDoc(doc(db('ed'), 'bands/O/songs/velha'), { naipes: { 'violino-i': 'violino 1' } })));
 await t('depois do mapa, o spalla anota na música velha', assertSucceeds(setDoc(doc(db('spalla'), 'bands/O/ann/velha__violino-i__1'), ann('velha', 'violino-i', 1))));
+
+// an orchestra invite with the desk: everyone of the section uses the same link and lands on their part
+await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), 'bands/O/members/ed'), { role: 'editor' }); });
+const agora = Date.now();
+await t('editor cria link de músico com a estante Violino II', assertSucceeds(setDoc(doc(db('ed'), 'bands/O/invites/V2'), { role: 'musico', bandName: 'Orquestra', createdAt: agora, by: 'ed', estante: 'violino 2' })));
+await t('link com estante grande demais é recusado', assertFails(setDoc(doc(db('ed'), 'bands/O/invites/V3'), { role: 'musico', createdAt: agora, by: 'ed', estante: 'x'.repeat(61) })));
+await t('quem entra pelo link fica na estante do link', assertSucceeds(setDoc(doc(db('n1'), 'bands/O/members/n1'), { role: 'musico', invite: 'V2', estante: 'violino 2', joinedAt: agora })));
+await t('quem entra NÃO escolhe outra estante na porta', assertFails(setDoc(doc(db('n2'), 'bands/O/members/n2'), { role: 'musico', invite: 'V2', estante: 'violino 1', joinedAt: agora })));
+await t('app antigo entra pelo link sem a estante (escolhe depois)', assertSucceeds(setDoc(doc(db('n3'), 'bands/O/members/n3'), { role: 'musico', invite: 'V2', joinedAt: agora })));
+await t('entrar com link NÃO traz chefe de naipe', assertFails(setDoc(doc(db('n4'), 'bands/O/members/n4'), { role: 'musico', invite: 'V2', estante: 'violino 2', lider: true })));
 await env.cleanup();
 console.log(`\n${ok} ok, ${fail} falhas`);
 process.exit(fail ? 1 : 0);

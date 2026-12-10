@@ -8,7 +8,12 @@ const http = require('http'), fs = require('fs'), path = require('path');
 
 const APP = path.join(__dirname, '..', 'app');
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/json', '.wasm': 'application/wasm' };
+const SILENCIO = (() => { const n = 8000, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8);
+  b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
+  b.write('data', 36); b.writeUInt32LE(n * 2, 40); return b; })();
 const srv = http.createServer((req, res) => {
+  // the player's audios: a second of silence for any .m4a (only which file the player asks for is checked)
+  if (/\.m4a$/.test(req.url.split('?')[0])) { res.writeHead(200, { 'Content-Type': 'audio/wav' }); return res.end(SILENCIO); }
   const f = path.join(APP, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
   if (!f.startsWith(APP) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
   let b = fs.readFileSync(f);
@@ -31,7 +36,11 @@ async function banda(p) {
     const { S, setSongs } = window.__t;
     localStorage.clear();
     const slug = s => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const player = nomes => ({ mixes: Object.fromEntries([['tudo', '/x.m4a'], ...nomes.map(n => ['so-' + slug(n), '/x.m4a'])]), instrumentos: nomes.map(n => ({ key: slug(n), name: n })), measures: [[1, 0]] });
+    // as the Malak leaves it for an orchestra: one audio per section and one without each section (player.naipes)
+    const naipes = { madeiras: nomes => nomes.slice(0, 6), metais: nomes => nomes.slice(6, 11), percussao: nomes => nomes.slice(11, 12), cordas: nomes => nomes.slice(12) };
+    const player = nomes => ({ mixes: Object.fromEntries([['tudo', '/x.m4a'], ...nomes.map(n => ['so-' + slug(n), '/x.m4a']),
+      ...Object.keys(naipes).flatMap(n => [['naipe-' + n, `/naipe-${n}.m4a`], ['sem-naipe-' + n, `/sem-naipe-${n}.m4a`]])]),
+      naipes: Object.fromEntries(Object.entries(naipes).map(([n, f]) => [n, f(nomes).map(slug)])), instrumentos: nomes.map(n => ({ key: slug(n), name: n })), measures: [[1, 0]] });
     const metais = [['trumpet', 'Trompete'], ['tenor-sax', 'Sax Tenor'], ['trombone', 'Trombone'], ['base', 'Base']];
     window.__updates = [];
     const col = nome => ({ onSnapshot: cb => { setTimeout(() => cb({ docs: [], docChanges: () => [], metadata: {} }), 0); return () => {}; },
@@ -157,6 +166,17 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   const mix = await p.evaluate(() => ({ grupos: [...document.querySelectorAll('#pMix .mixgrp')].map(x => x.textContent), botoes: document.querySelectorAll('#pMix .mixch').length }));
   confere('orquestra: instrumentos do Ouvir separados por naipe', mix.grupos.join('|') === 'Madeiras|Metais|Percussão|Cordas' && mix.botoes === 17, JSON.stringify(mix));
   await foto(p, 'ipad-3-ouvir-orquestra');
+  // one touch on a section's title: only that section plays (its own audio, made by the Malak)
+  const pedidos = []; p.on('request', r => pedidos.push(new URL(r.url()).pathname));
+  await p.click('#pMix .mixgrp[data-naipe="cordas"]'); await p.waitForTimeout(300);
+  await p.click('#pMix .mixall'); await p.waitForTimeout(300);
+  await p.evaluate(() => [...document.querySelectorAll('#pMix .mixgrp')].filter(g => g.dataset.naipe !== 'cordas').forEach(g => g.click())); await p.waitForTimeout(600);
+  const ligados = await p.$$eval('#pMix .mixch[aria-pressed="true"]', xs => xs.map(x => x.textContent));
+  confere('tocar no título "Cordas" desliga o naipe; desligar os outros deixa só as cordas', ligados.join() === 'Violino I,Violino II,Viola,Violoncelo,Contrabaixo', ligados.join());
+  confere('só as cordas tocam o áudio do naipe feito pelo Malak (sem juntar no aparelho)', pedidos.includes('/naipe-cordas.m4a'), pedidos.filter(x => /m4a/.test(x)).join());
+  await p.click('#pMix .mixall'); await p.click('#pMix .mixgrp[data-naipe="metais"]'); await p.waitForTimeout(600);
+  confere('"tudo menos os metais" toca o áudio sem os metais', pedidos.includes('/sem-naipe-metais.m4a'), pedidos.filter(x => /m4a/.test(x)).join());
+  await p.click('#pMix .mixall'); await p.waitForTimeout(200);
   await abrir(p, 'metais'); await p.waitForTimeout(300);
   const mix2 = await p.evaluate(() => ({ grupos: document.querySelectorAll('#pMix .mixgrp').length, botoes: [...document.querySelectorAll('#pMix .mixch')].map(x => x.textContent) }));
   confere('naipe de metais: os 4 botões de sempre, sem títulos', mix2.grupos === 0 && mix2.botoes.join() === 'Trompete,Sax Tenor,Trombone,Base', JSON.stringify(mix2));

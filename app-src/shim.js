@@ -222,9 +222,10 @@ async function library() {
   return s.docs.map(d => ({ id: d.id, title: d.data().title, tag: d.data().tag || '' })).sort((a, b) => a.title.localeCompare(b.title));
 }
 const INVITE_DAYS = 7;
-async function makeInvite(role) {
-  const c = code();
-  await setDoc(doc(fs, 'bands', CTX.band, 'invites', c), { role, bandName: CTX.bandName, createdAt: Date.now(), by: CTX.user.uid });
+// estante (optional): the desk the person will play ('violino 2'), so 60 musicians of an orchestra don't need the owner one by one
+async function makeInvite(role, estante) {
+  const c = code(), est = String(estante || '').slice(0, 60);
+  await setDoc(doc(fs, 'bands', CTX.band, 'invites', c), { role, bandName: CTX.bandName, createdAt: Date.now(), by: CTX.user.uid, ...(est ? { estante: est } : {}) });
   return `${location.origin}/?convite=${CTX.band}.${c}`;
 }
 async function members() {
@@ -244,13 +245,13 @@ async function removeMember(uid) { await deleteDoc(doc(fs, 'bands', CTX.band, 'm
 async function acceptInvite(band, c) {
   const inv = await getDoc(doc(fs, 'bands', band, 'invites', c));
   if (!inv.exists()) throw new Error('Convite inválido ou já apagado.');
-  const { role, bandName, createdAt } = inv.data();
+  const { role, bandName, createdAt, estante } = inv.data();
   const me = doc(fs, 'bands', band, 'members', CTX.user.uid);
   const already = await getDoc(me).catch(() => null);
   // links are valid for 7 days (the rules check it too); someone already in the band just opens it
   if ((!already || !already.exists()) && !(Date.now() - (createdAt || 0) < INVITE_DAYS * 864e5))
     throw new Error(`Este convite venceu (vale ${INVITE_DAYS} dias). Peça um link novo para quem te convidou.`);
-  if (!already || !already.exists()) await setDoc(me, { role, invite: c, name: CTX.user.displayName || '', email: CTX.user.email || '', joinedAt: Date.now() });
+  if (!already || !already.exists()) await setDoc(me, { role, invite: c, name: CTX.user.displayName || '', email: CTX.user.email || '', joinedAt: Date.now(), ...(typeof estante === 'string' && estante ? { estante } : {}) });
   const r = already && already.exists() ? already.data().role : role;
   await noteBand(band, bandName || band, r);
   return band;

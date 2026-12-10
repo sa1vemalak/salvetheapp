@@ -33,7 +33,7 @@ service cloud.firestore {
     }
     // a member entry, as the app writes it (shim.js: createBand / acceptInvite)
     function isValidMember(d) {
-      return d.keys().hasAll(['role']) && d.keys().hasOnly(['role', 'invite', 'name', 'email', 'joinedAt']) &&
+      return d.keys().hasAll(['role']) && d.keys().hasOnly(['role', 'invite', 'name', 'email', 'joinedAt', 'estante']) &&
         (!('name' in d) || (d.name is string && d.name.size() <= 120)) &&
         (!('email' in d) || (d.email is string && d.email.size() <= 254)) &&
         (!('joinedAt' in d) || d.joinedAt is int);
@@ -44,7 +44,8 @@ service cloud.firestore {
     }
     // fields of a new invite
     function isValidInvite(d) {
-      return d.keys().hasAll(['role', 'createdAt', 'by']) && d.keys().hasOnly(['role', 'bandName', 'createdAt', 'by']) &&
+      return d.keys().hasAll(['role', 'createdAt', 'by']) && d.keys().hasOnly(['role', 'bandName', 'createdAt', 'by', 'estante']) &&
+        (!('estante' in d) || (d.estante is string && d.estante.size() <= 60)) &&
         d.role in ['editor', 'musico'] && d.by == request.auth.uid && d.createdAt is int &&
         // the date is the real one (up to 10 min of clock difference), so nobody makes a link that never expires
         d.createdAt > request.time.toMillis() - 600000 && d.createdAt < request.time.toMillis() + 600000 &&
@@ -90,6 +91,10 @@ service cloud.firestore {
            request.resource.data.role in ['editor', 'musico'] &&
            exists(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)) &&
            request.resource.data.role == get(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)).data.role &&
+           // the desk comes only from the link (an orchestra invite "Violino II"), never chosen at the door
+           // (an app still on an older version joins without it, and the person picks the desk later)
+           (!('estante' in request.resource.data) ||
+            request.resource.data.estante == get(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)).data.get('estante', null)) &&
            inviteValid(get(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)).data)));
         // the owner changes the role, the desk ('estante': the part the person plays, 'grade' = conductor) and who leads
         // a section ('lider'), never the name/e-mail the person wrote

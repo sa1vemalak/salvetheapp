@@ -211,7 +211,8 @@ body.reading .page .num { display: none; }
 .mixer { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
 .mixer button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
   background: transparent; font-weight: 500; font-size: 14px; white-space: nowrap; color: var(--muted); }
-.mixer .mixgrp { flex: 1 1 100%; grid-column: 1 / -1; font-size: 12px; color: var(--muted); padding: 4px 2px 0; }
+.mixer .mixgrp { flex: 1 1 100%; grid-column: 1 / -1; justify-content: flex-start; font-size: 13px; color: var(--muted); border: 0 !important; background: transparent; padding: 0 2px; }
+.mixer .mixgrp::after { content: " · liga/desliga"; font-size: 12px; opacity: .7; }
 .mixer .mixch i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
 .mixer .mixch[aria-pressed="true"] { color: var(--fg); border-color: var(--fg); }
 .mixer .mixch[aria-pressed="true"] i { background: var(--accent); border-color: var(--accent); }
@@ -509,6 +510,7 @@ body.editing-score .palette, body.editing-score .moremenu { display: none; }
 .ed-new .ed-insl select { padding: 4px 6px; min-height: 36px; font-size: 16px; }
 .ed-naipe { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-weight: 500; }
 .ed-naipe:first-of-type { margin-top: 0; }
+.bconvest { gap: 8px; font-size: 14px; }
 .bitem .blider { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; white-space: nowrap; }
 .ed-grupos { display: flex; flex-wrap: wrap; gap: 6px; }
 .ed-grupos .chip { min-height: 44px; }
@@ -1967,7 +1969,7 @@ const Band = (() => {
   const close = () => { scrim?.remove(); m?.remove(); m = scrim = null; };
   /* mensagens prontas que vão junto com o link ou o código quando o dono copia o convite */
   const quemConvida = () => { const u = SALVE.ctx().user || {}; return String(u.displayName || (u.email || '').split('@')[0] || '').trim(); };
-  const msgConvite = (banda, quem, tipo, link) => `Olá! Você foi convidado para a banda ${banda || 'no salvetheapp'}${quem ? ` por ${quem}` : ''}${tipo === 'editor' ? ', como editor' : ''}.\nEntre por este link (vale 7 dias): ${link}`;
+  const msgConvite = (banda, quem, tipo, link, estante) => `Olá! Você foi convidado para a banda ${banda || 'no salvetheapp'}${quem ? ` por ${quem}` : ''}${tipo === 'editor' ? ', como editor' : ''}${estante ? `, na estante ${estante}` : ''}.\nEntre por este link (vale 7 dias): ${link}`;
   const msgCodigo = (quem, codigo, site) => `Olá! Você foi convidado${quem ? ` por ${quem}` : ''} para testar o salvetheapp, o app que salva músicos.\nSeu código de acesso: ${codigo}\nEntre em ${site}, crie sua conta e use o código para criar a sua banda.`;
   async function open() {
     if (!window.SALVE) return;
@@ -1981,6 +1983,8 @@ const Band = (() => {
         <div class="blist">${shows.map(s => `<div class="bitem${s.id === c.show ? ' cur' : ''}"><button class="linkish" data-open="${s.id}" type="button"><b>${escH(s.name)}</b> <small>${(s.order || []).length} músicas</small></button>${editor ? `<button class="btn" data-edit="${s.id}" type="button">Editar</button>` : ''}</div>`).join('') || '<div class="hint">Nenhum show ainda.</div>'}</div>
         ${editor ? '<button class="btn" id="bNewShow" type="button">+ Novo show</button>' : ''}</div>
       ${editor ? `<div class="bsec"><b>Convidar</b><div class="hint">O botão copia uma mensagem pronta com o link. Cole no WhatsApp da pessoa. Ela entra com Google ou e-mail e já cai na banda.</div>
+        <label class="brow bconvest" style="justify-content:flex-start"><span>Estante (opcional)</span>${Estante.select('', 'id="bInvEst" aria-label="Estante de quem vai entrar"')}</label>
+        <div class="hint">Numa orquestra, escolha a estante (ex.: Violino II) e mande o mesmo link para todo o naipe: cada um já entra na parte certa.</div>
         <div class="brow"><button class="btn" data-inv="musico" type="button">Link para músico</button><button class="btn" data-inv="editor" type="button">Link para editor</button></div>
         <input id="bInvLink" readonly placeholder="o link aparece aqui" style="width:100%"></div>` : ''}
       ${editor ? `<div class="bsec" id="bUso"><b>Robôs neste mês</b><div class="hint" id="bUsoTxt">carregando…</div></div>` : ''}
@@ -2000,7 +2004,8 @@ const Band = (() => {
     m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editShow(shows.find(s => s.id === b.dataset.edit)));
     const ns = m.querySelector('#bNewShow'); if (ns) ns.onclick = async () => { const n = prompt('Nome do show:'); if (!n) return; const id = await SALVE.createShow(n.trim()); editShow({ id, name: n.trim(), order: [] }); };
     m.querySelectorAll('[data-inv]').forEach(b => b.onclick = async () => {
-      try { const link = await SALVE.makeInvite(b.dataset.inv); const i = m.querySelector('#bInvLink'); i.value = link; i.select(); const t = msgConvite(c.bandName, quemConvida(), b.dataset.inv, link); try { await navigator.clipboard.writeText(t); toast('Convite copiado com a mensagem. Cole no WhatsApp da pessoa (vale 7 dias).'); } catch { prompt('Copie e mande:', t); } }
+      const est = m.querySelector('#bInvEst'), estNome = est && est.value ? est.selectedOptions[0].textContent : '';
+      try { const link = await SALVE.makeInvite(b.dataset.inv, est ? est.value : ''); const i = m.querySelector('#bInvLink'); i.value = link; i.select(); const t = msgConvite(c.bandName, quemConvida(), b.dataset.inv, link, estNome); try { await navigator.clipboard.writeText(t); toast('Convite copiado com a mensagem. Cole no WhatsApp da pessoa (vale 7 dias).'); } catch { prompt('Copie e mande:', t); } }
       catch { toast('Não consegui criar o convite.'); }
     });
     const ex = m.querySelector('#bExport'); if (ex) ex.onclick = async () => {
@@ -2899,6 +2904,12 @@ const Player = (() => {
     if (sel.length === av.length || !av.length) return 'tudo';
     if (sel.length === 1) return 'so-' + sel[0];
     if (av.length > 2 && sel.length === av.length - 1 && d.mixes['sem-' + av.find(k => !sel.includes(k))]) return 'sem-' + av.find(k => !sel.includes(k));
+    // an orchestra: one section alone, or everything but one section, has its own audio (made by the Malak)
+    for (const [n, ks] of Object.entries(d.naipes || {})) {
+      const grupo = ks.filter(k => av.includes(k)), resto = av.filter(k => !grupo.includes(k)), igual = (a, b) => a.length === b.length && a.every(k => b.includes(k));
+      if (igual(sel, grupo) && d.mixes['naipe-' + n]) return 'naipe-' + n;
+      if (igual(sel, resto) && d.mixes['sem-naipe-' + n]) return 'sem-naipe-' + n;
+    }
     const duo = 'duo-' + sel.join('+');
     return d.mixes[duo] ? duo : 'missing';
   }
@@ -3177,14 +3188,28 @@ const Player = (() => {
     const sig = list.map(x => x.key).join('|'); if (sig === mixFor) return; mixFor = sig;
     const box = $('#pMix'); box.querySelectorAll('.mixch, .mixgrp').forEach(b => b.remove());
     // many instruments (an orchestra): a small title over each section (Madeiras, Metais, Cordas…)
-    const naipe = x => (window.Partitura && Partitura.reconhecer(x.name)?.naipe) || 'outros';
+    // the section: as the Malak grouped the audio (player.naipes), else from the part's name
+    const doMalak = k => Object.entries(P.data?.naipes || {}).find(([, ks]) => ks.includes(k))?.[0];
+    const naipe = x => doMalak(x.key) || (window.Partitura && Partitura.reconhecer(x.name)?.naipe) || 'outros';
     const titulo = k => (window.Partitura?.NAIPES || []).find(n => n[0] === k)?.[1] || 'Outros';
     const items = [];
     list.forEach((x, i) => {
-      if (list.length > 6 && (i === 0 || naipe(list[i - 1]) !== naipe(x))) items.push(el('span', 'mixgrp', titulo(naipe(x))));
+      if (list.length > 6 && (i === 0 || naipe(list[i - 1]) !== naipe(x))) {
+        // the section's title turns the whole section on or off (the strings, the winds...)
+        const g = el('button', 'mixgrp', titulo(naipe(x))); g.type = 'button'; g.dataset.naipe = naipe(x);
+        g.title = 'Liga ou desliga o naipe todo'; g.onclick = () => naipeClick(list.filter(y => naipe(y) === g.dataset.naipe).map(y => y.key)); items.push(g);
+      }
       const b = el('button', 'mixch'); b.dataset.p = x.key; b.setAttribute('aria-pressed', 'true'); b.append(el('i'), document.createTextNode(x.name)); b.onclick = mixClick; items.push(b);
     });
     box.querySelector('.mixall').after(...items);
+  }
+  function naipeClick(ks) {
+    const av = avail(), meus = ks.filter(k => av.includes(k)); if (!meus.length) return;
+    const todosLigados = meus.every(k => P.mix.includes(k));
+    P.off = todosLigados ? [...new Set([...P.off, ...meus])] : P.off.filter(k => !meus.includes(k));
+    ls.set('pmixoff', P.off);
+    if (!av.some(k => P.mix.includes(k)) && P.data) toast('Nenhum instrumento ligado: só o metrônomo vai soar (se estiver ligado).');
+    applyMix();
   }
   function mixClick(e) {
     const b = e.currentTarget, av = avail();
