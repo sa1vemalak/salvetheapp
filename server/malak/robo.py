@@ -112,7 +112,7 @@ GM = [
     ('piano eletrico|electric piano|rhodes|wurli', 4), ('cravo|harpsichord', 6), ('celesta', 8), ('glockenspiel|glock', 9),
     ('vibrafone|vibraphone|vibes', 11), ('marimba', 12), ('xilofone|xylophone', 13), ('sinos|tubular|bells', 14),
     ('orgao|organ|hammond', 16), ('acordeon|acordeao|sanfona|accordion', 21), ('gaita|harmonica', 22), ('bandoneon', 23),
-    ('viola caipira|caipira|viola de 10|viola de dez', 25), ('violao de nylon|nylon|violao|classical guitar|acoustic guitar', 24), ('aco|steel', 25), ('guitarra limpa|clean', 27),
+    ('viola caipira|caipira|viola de 10|viola de dez|viola de cocho|cocho', 25), ('violao de nylon|nylon|violao|classical guitar|acoustic guitar', 24), ('aco|steel', 25), ('guitarra limpa|clean', 27),
     ('guitarra|electric guitar|guitar', 29), ('cavaquinho|cavaco|bandolim|mandolin|banjo|ukulele', 105),
     ('baixo acustico|acoustic bass|contrabaixo|double bass|upright', 32), ('fretless', 35), ('baixo|bass', 33),
     ('violino|violin', 40), ('viola', 41), ('violoncelo|cello', 42), ('cordas|strings', 48), ('harpa|harp', 46),
@@ -125,7 +125,7 @@ GM = [
     ('ocarina', 79), ('sintetizador|synth lead|lead', 80), ('pad', 88), ('sitar', 104), ('kalimba', 108), ('steel drum|steel pan', 114),
     ('base', 0), ('teclado|keyboard|keys|piano', 0),
 ]
-DRUMS = 'bateria|drum|percus|triangle|tambourine|tamburin|castanet|castanhola|gong\\b|pratos?\\b|piatti|cymbal|tam-?tam|gran cassa|grosse trommel|bombo|platillos|caja\\b|pandeiro|caixa|surdo|tamborim|agogo|agogô|cuica|cuíca|conga|bongo|cajon|cajón|ganza|ganzá|shaker|triangulo|triângulo|chocalho|timbal|repique|zabumba|kit'
+DRUMS = 'bateria|drum|percus|triangle|tambourine|tamburin|castanet|castanhola|gong\\b|pratos?\\b|piatti|cymbal|tam-?tam|gran cassa|grosse trommel|trommel|becken\\b|triangel|triangolo|tamburo|tambour|caisse|cymbales|bombo|platillos|caja\\b|pandeiro|caixa|surdo|tamborim|agogo|agogô|cuica|cuíca|conga|bongo|cajon|cajón|ganza|ganzá|shaker|triangulo|triângulo|chocalho|timbal|repique|zabumba|kit'
 
 
 BASE_NAME = r'base|cifra|chord|harmonia|teclado|piano|guitarra|viol'
@@ -177,7 +177,7 @@ def eh_orquestra(names):
 
 
 # in an orchestra the double bass: 'Contrabaixo', and the English part names 'Bass', 'Basses' (not 'Bass Clarinet', 'Bass Drum'...)
-ORQ_CB = r'contrabai|^\s*(bass|basses|basse|bajos?)\b(?!.*(guitar|guitarra|drum|clar|tromb|sax|tuba|voice|voz|fl|oboe|trumpet))'
+ORQ_CB = r'contrabai|^\s*(bass|basses|basse|bajos?)\b(?!.*(guitar|guitarra|drum|clar|\bcl\b|tromb|tbn|trb|bone|sax|tuba|voice|voz|fl|oboe|trumpet|tpt|horn|elec|synth|cell|vc\b|&|\band\b|\be\b))'
 
 
 def program_for(part, name, orq=False):
@@ -189,7 +189,7 @@ def program_for(part, name, orq=False):
     if re.search(DRUMS, n):
         return 0, True
     plain = __import__('unicodedata').normalize('NFD', n).encode('ascii', 'ignore').decode()
-    if orq and re.search(ORQ_CB, plain) and not re.search(r'el[eé]tric', plain):
+    if orq and re.search(ORQ_CB, plain) and not re.search(r'el[eé]c?tric', plain):
         return 43, False
     if orq and re.search(r'orgao|organ\b|organo|orgel', plain):
         return 19, False
@@ -805,7 +805,7 @@ def set_transposition(part, name, orq=False):
     if re.search(r'\b(em|in|en)\s*(d[oó]|c|ut)\b(?!\s*(basso|grave))', n):
         return None  # 'Trompete em Dó' etc.: concert pitch
     found = None
-    if orq and re.search(ORQ_CB, plain) and not re.search(r'el[eé]tric', plain):
+    if orq and re.search(ORQ_CB, plain) and not re.search(r'el[eé]c?tric', plain):
         found = '-P8'
     for pat, iv in ([] if found else TRANSP):
         if re.search(pat, n) or re.search(pat, plain):

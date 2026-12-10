@@ -739,7 +739,7 @@
     [/glock|campanelli|jeu de timbres|\bglk\b/, 'glockenspiel'], [/xilofon|xylophon|xilofono|\bxyl\b|\bxil\b/, 'xilofone'],
     [/vibrafon|vibraphon|\bvib\b/, 'vibrafone'], [/marimba|\bmar\b/, 'marimba'],
     [/sinos|tubular bells|campane|rohrenglocken|chimes|\bcampanas\b/, 'sinos'],
-    [/percus|bateria|drum|\bcaixa\b|pratos?\b|cymbal|platillos|\bcaja\b|\bbombo\b|triang|pandeiro|cassa|bass drum|grosse trommel|tam-?tam|tamburo|tambour|campana|\bperc\b|schlagzeug/, 'percussao'],
+    [/percus|bateria|drum|\bcaixa\b|pratos?\b|cymbal|platillos|\bcaja\b|\bbombo\b|triang|pandeiro|cassa|bass drum|grosse trommel|trommel|becken|piatti|caisse|tam-?tam|tamburo|tambour|campana|\bperc\b|schlagzeug/, 'percussao'],
     [/violoncel|violonchelo|\bchelos?\b|\bcellos?\b|\bvioloncell\w*|\bvc\b|\bvcl\b|\bvlc\b|\bvcs\b/, 'violoncelo'],
     [/contrabai|contrabaj|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b|\bkb\b|\bcbs\b/, 'contrabaixo'],
     [/viola\s*(caipira|de 10|de dez|dez cordas|brasileira|sertaneja|de cocho)|\bcaipira\b/, null, 'Viola caipira', 'base'],  // not the orchestra's viola
@@ -797,13 +797,15 @@
   const ARABIC = { i: '1', ii: '2', iii: '3', iv: '4' };
   Partitura.estante = function (nome) {
     const n = String(nome || '').trim(); if (!n) return '';
-    if (/^(grade|score|full score|partitura geral|partitur|conductor|regente)\b/i.test(n.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return 'grade';
+    if (/^(grade|score|full score|partitura geral|partitura completa|partitura generale|partitura\s*$|partitur|conductor|regente)\b/i.test(n.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return 'grade';
     const r = Partitura.reconhecer(n);
     const slug = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (!r) return slug(n);
     const num = r.numero.toLowerCase().replace(/iv|i{1,3}/g, x => ARABIC[x]).replace(/\s+/g, '').replace(/[e,&/]/g, '-');
     // the same desk whatever key the part is written in: 'Clarinet 1 in A' and 'Clarinete 1 em B♭' are the 1st clarinet
     const mesa = { 'clarinete-la': 'clarinete', 'trompete-do': 'trompete' }[r.key] || r.key;
+    // each unpitched percussion piece is its own desk ('Bombo', 'Snare Drum'): the bass drum player opens the bass drum
+    if (r.key === 'percussao' && !/^\s*(percuss|percus|perc\b)/i.test(n.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return slug(n.replace(/ß/g, 'ss')).slice(0, 60);
     return (mesa || slug(r.nome)) + (num ? ' ' + num : '');
   };
 
