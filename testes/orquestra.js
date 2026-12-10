@@ -121,6 +121,12 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   const basso = await p.evaluate(() => ['Horn 1 in Bb basso.pdf', 'Horn 2 in Bb basso.pdf', 'Corno II in C basso.pdf', 'Corni I e II in C basso.pdf', 'Horn 1 in Bb alto.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('trompa basso/alto mantém o número da estante (trompa 1 e 2 não viram a mesma parte)',
     basso.join() === 'Trompa 1 em Si♭ basso,Trompa 2 em Si♭ basso,Trompa II em Dó basso,Trompa I-II em Dó basso,Trompa 1 em Si♭', basso.join());
+  const sinfonica = await p.evaluate(() => {
+    const t = window.__t, orq = ['Snare Drum.pdf', 'Bass Drum.pdf', 'Tenor Drum.pdf', 'Basses.pdf', 'Bass 2.pdf', 'Bass Clarinet.pdf', 'Bass Trombone.pdf', 'Bass Guitar.pdf'];
+    return [...orq.map(f => t.guessPart(f, true)), ...['Drums.pdf', 'Bass.pdf', 'Viola de Cocho.pdf'].map(f => t.guessPart(f, false)), t.ehOrquestra(['Viola de Cocho.pdf', 'Trompete.pdf'])];
+  });
+  confere('orquestra: cada tambor é uma parte, "Basses"/"Bass 2" são o contrabaixo; na banda Drums e Bass como antes, viola de cocho não liga a orquestra',
+    sinfonica.join() === 'Snare Drum,Bass Drum,Tenor Drum,Contrabaixo,Contrabaixo 2,Clarone,Trombone Baixo,Baixo,Bateria,Baixo,Viola de Cocho,false', sinfonica.join());
   const tons = await p.evaluate(() => ['Horn in Eb 2.pdf', 'Trumpet in D.pdf', 'Clarinet in Eb.pdf', 'Bolero de Flauta - Violino II.pdf', 'Bass Guitar.pdf', 'Glockenspiel.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('envio de PDFs: o tom escrito fica no nome, e o instrumento é o do fim do nome', tons.join() === 'Trompa 2 em Mi♭,Trompete em Ré,Requinta em Mi♭,Violino II,Baixo,Glockenspiel', tons.join());
 

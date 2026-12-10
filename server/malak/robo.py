@@ -165,7 +165,7 @@ def repeats_instrument(nm, names):
 
 
 # ('Horns' is a band's horn section (see eh_orquestra), and 'Viola caipira' a Brazilian guitar: neither makes an orchestra)
-ORQ_NOMES = r'viola\b(?!\s*(caipira|de 10|dez|brasileira|sertaneja))|\bvla\b|violoncel|\bcello|\bvc\b|oboe|oboi|fagot|bassoon|\btrompas?\b|\bcorni\b|\bhorn\b|horns? in |timpan|pauken|harp|harpa|cravo|celesta|corne? ingl'
+ORQ_NOMES = r'viola\b(?!\s*(caipira|de 10|dez|brasileira|sertaneja|de cocho))|\bvla\b|violoncel|\bcello|\bvc\b|oboe|oboi|fagot|bassoon|\btrompas?\b|\bcorni\b|\bhorn\b|horns? in |timpan|pauken|harp|harpa|cravo|celesta|corne? ingl'
 
 
 def eh_orquestra(names):
@@ -174,6 +174,10 @@ def eh_orquestra(names):
     # a band's horns ('Horns 1', 'Horn Section', 'Alto/Tenor/Baritone Horn', 'Sax Horn') don't make an orchestra
     banda = lambda t: re.sub(r'\bhorns\b(?!.*\b(in|em|en)\s)|\bhorn\s*section|\b(alto|tenor|baritone|sax)\s*-?\s*horns?\b|\bsaxhorn\w*', ' ', t)  # noqa: E731
     return any(re.search(ORQ_NOMES, banda(plain(nm))) for nm in names)
+
+
+# in an orchestra the double bass: 'Contrabaixo', and the English part names 'Bass', 'Basses' (not 'Bass Clarinet', 'Bass Drum'...)
+ORQ_CB = r'contrabai|^\s*(bass|basses|basse|bajos?)\b(?!.*(guitar|guitarra|drum|clar|tromb|sax|tuba|voice|voz|fl|oboe|trumpet))'
 
 
 def program_for(part, name, orq=False):
@@ -185,7 +189,7 @@ def program_for(part, name, orq=False):
     if re.search(DRUMS, n):
         return 0, True
     plain = __import__('unicodedata').normalize('NFD', n).encode('ascii', 'ignore').decode()
-    if orq and re.search(r'contrabai', plain) and not re.search(r'el[eé]tric', plain):
+    if orq and re.search(ORQ_CB, plain) and not re.search(r'el[eé]tric', plain):
         return 43, False
     if orq and re.search(r'orgao|organ\b|organo|orgel', plain):
         return 19, False
@@ -801,7 +805,7 @@ def set_transposition(part, name, orq=False):
     if re.search(r'\b(em|in|en)\s*(d[oó]|c|ut)\b(?!\s*(basso|grave))', n):
         return None  # 'Trompete em Dó' etc.: concert pitch
     found = None
-    if orq and re.search(r'contrabai', plain) and not re.search(r'el[eé]tric', plain):
+    if orq and re.search(ORQ_CB, plain) and not re.search(r'el[eé]tric', plain):
         found = '-P8'
     for pat, iv in ([] if found else TRANSP):
         if re.search(pat, n) or re.search(pat, plain):

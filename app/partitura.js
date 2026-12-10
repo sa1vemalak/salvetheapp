@@ -742,7 +742,7 @@
     [/percus|bateria|drum|\bcaixa\b|pratos?\b|cymbal|platillos|\bcaja\b|\bbombo\b|triang|pandeiro|cassa|bass drum|grosse trommel|tam-?tam|tamburo|tambour|campana|\bperc\b|schlagzeug/, 'percussao'],
     [/violoncel|violonchelo|\bchelos?\b|\bcellos?\b|\bvioloncell\w*|\bvc\b|\bvcl\b|\bvlc\b|\bvcs\b/, 'violoncelo'],
     [/contrabai|contrabaj|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b|\bkb\b|\bcbs\b/, 'contrabaixo'],
-    [/viola\s*(caipira|de 10|de dez|dez cordas|brasileira|sertaneja)|\bcaipira\b/, null, 'Viola caipira', 'base'],  // not the orchestra's viola
+    [/viola\s*(caipira|de 10|de dez|dez cordas|brasileira|sertaneja|de cocho)|\bcaipira\b/, null, 'Viola caipira', 'base'],  // not the orchestra's viola
     [/\b(violas?|viole|bratsche|altos?\s*\(?viola|vla|vle|va)\b/, 'viola'],
     [/violin|violino|violini|violon\b|violons|geige|\bvl\b|\bvln\b|\bvn\b|\bvni?\b|\bvl\.?\s*[12i]/, 'violino'],
     [/\b(coro|choir|chorus|coral|chor)\b/, 'coro'],

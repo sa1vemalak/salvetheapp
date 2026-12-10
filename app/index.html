@@ -2809,14 +2809,17 @@ function guessPart(fn, orq) {
   const nome = fn.replace(/\.pdf$/i, '');
   if (/grade|score|full/i.test(nome)) return 'Grade';
   if (/base|keys|teclado|rhythm/i.test(nome) || !orq && /piano/i.test(nome) && !/pianoforte/i.test(nome)) return 'Base';
-  if (/drum|bateria/i.test(nome)) return 'Bateria';
+  if (!orq && /drum|bateria/i.test(nome)) return 'Bateria';  // in an orchestra 'Snare Drum', 'Bass Drum' are separate parts
   // "06 Música - Trompa 2 em Mib.pdf": the instrument is the last part of the name (the song's title may have
   // an instrument's word in it, like "Bolero de Flauta - Violino")
   const ultimo = nome.split(/\s+-\s+/).pop();
   // a band's horn section ('Horns 1', 'Horn Section') and the brass band's alto/tenor horn keep their names, as always
   if (HORN_BANDA.test(ultimo)) return ultimo.trim();
-  const r = window.Partitura && Partitura.reconhecer(ultimo);
+  // in an orchestra 'Bass', 'Basses' (English parts) are the double bass; in a band, the bass as always
+  const cb = orq && /^\s*(bass|basses|basse|bajos?)\b(?!.*(guitar|guitarra|drum|clar|tromb|sax|tuba|voice|voz|fl|oboe|trumpet))/i.test(ultimo);
+  const r = window.Partitura && Partitura.reconhecer(cb ? ultimo.replace(/^\s*\w+/, 'Contrabaixo') : ultimo);
   // a flugelhorn, a cornet or one drum of the percussion keeps its own name (as always): two parts never get one name
+  if (r && r.nome === 'Viola caipira') return ultimo.trim();  // a Brazilian guitar (caipira, de cocho...) keeps its own name
   if (r && r.key === 'contrabaixo' && !orq && /contrabaixo/i.test(ultimo)) return 'Baixo';  // a band's bass, as always
   if (r && (r.key === 'trompete' && /flugel|cornet|corneta/i.test(ultimo) || r.key === 'percussao' && !/^\s*(percuss|percus)/i.test(ultimo))) return ultimo.trim();
   // the band's old name only when the part is in the usual key: "Trumpet in D" stays "Trompete em Ré"
