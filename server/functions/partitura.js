@@ -714,7 +714,7 @@
     // order matters: the specific name before the general one (corne inglês before trompa, clarone before clarinete, cello before violino)
     [/clarinett?[eo]?\s+piccolo|piccolo\s+clarinet/, 'requinta'],  // before the piccolo (flute)
     [/trompete\s+piccolo|tromba\s+piccola|piccolo\s*-?\s*(trumpet|tromba|trompete)/, 'trompete-piccolo'],
-    [/\b(flautim|flautin|piccolo|ottavino|picc?)\b(?!\.?\s*(trumpet|clarinet|tromba|trompete|clarinete))|kleine flote|petite flute/, 'flautim'],
+    [/\b(flautim|flautin|piccolo|ottavino|picc?)\b(?!\.?\s*(trumpet|clarinet|tromba|trompete|clarinete))(?<!tamburo\s+piccolo)|kleine flote|petite flute/, 'flautim'],
     [/flaut|flute|flote|floete|traversa|\bfl\b|\bfls\b/, 'flauta'],
     [/corn[eo]? ingl|cor anglais|english horn|corno inglese|englisch ?horn|\bc\. ?ingl?\b/, 'corne-ingles'],
     [/\b(oboe|oboes|oboi|hautbois|ob)\b/, 'oboe'],
@@ -736,10 +736,10 @@
     [/trombon|posaune|\btbn\b|\btrb\b/, 'trombone'],
     [/\btubas?\b|\btba\b/, 'tuba'],
     [/timpan|tympan|pauken|\btimp\b/, 'timpanos'],  // not 'timbales': in a Brazilian band they are the Latin drums
-    [/sinos|tubular bells|campane|rohrenglocken|chimes|\bcampanas\b/, 'sinos'],
+    [/sinos|tubular bells|campane\b|rohrenglocken|chimes|\bcampanas\b/, 'sinos'],
     [/glock|campanelli|jeu de timbres|\bglk\b/, 'glockenspiel'], [/xilofon|xylophon|xilofono|\bxyl\b|\bxil\b/, 'xilofone'],
     [/vibrafon|vibraphon|\bvib\b/, 'vibrafone'], [/marimba|\bmar\b/, 'marimba'],
-    [/percus|bateria|drum|\bcaixa\b|pratos?\b|cymbal|platillos|\bcaja\b|\bbombo\b|triang|pandeiro|cassa|bass drum|grosse trommel|trommel|becken|piatti|caisse|tam-?tam|tamburo|tambour|campana|\bperc\b|schlagzeug/, 'percussao'],
+    [/percus|bateria|drum|\bcaixa\b|pratos?\b|cymbal|platillos|\bcaja\b|\bbombo\b|triang|pandeiro|cassa|bass drum|grosse trommel|trommel|becken|piatti|caisse|tam-?tam|tamburo|tambour|campana|\bperc\b|schlagzeug|schlagwerk|tamburin/, 'percussao'],
     [/violoncel|violonchelo|\bchelos?\b|\bcellos?\b|\bvioloncell\w*|\bvc\b|\bvcl\b|\bvlc\b|\bvcs\b/, 'violoncelo'],
     [/contrabai|contrabaj|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b|\bkb\b|\bcbs\b/, 'contrabaixo'],
     [/viola\s*(caipira|de 10|de dez|dez cordas|brasileira|sertaneja|de cocho)|\bcaipira\b/, null, 'Viola caipira', 'base'],  // not the orchestra's viola
@@ -797,7 +797,7 @@
   const ARABIC = { i: '1', ii: '2', iii: '3', iv: '4' };
   const PECAS = [
     [/bass drum|gran ?cassa|grosse trommel|grosse caisse|\bbombo\b|\bbumbo\b/, 'bombo'],
-    [/snare|tamburo militare|kleine trommel|caisse claire|\bcaja\b|\bcaixa\b|side drum/, 'caixa'],
+    [/snare|tamburo militare|tamburo piccolo|kleine trommel|caisse claire|\bcaja\b|\bcaixa\b|side drum/, 'caixa'],
     [/cymbal|piatti|becken|cymbales|platillos|pratos?\b/, 'pratos'],
     [/triang/, 'triangulo'],
     [/tambourine|tamburello|tamburin|tambourin|pandeiro|pandereta|pandeirola/, 'pandeiro'],

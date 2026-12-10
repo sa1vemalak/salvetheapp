@@ -2812,7 +2812,8 @@ function guessPart(fn, orq) {
   const pedacos = nome.split(/\s+-\s+/), PARTITURA = /^\s*(partitura(\s+(geral|completa|generale))?|partitur)\s*$/i;
   if (PARTITURA.test(pedacos[pedacos.length - 1])) {
     const antes = pedacos[pedacos.length - 2];
-    if (!antes || !(window.Partitura && Partitura.reconhecer(antes)) && !PARTS.some(([re]) => re.test(antes))) return 'Grade';
+    // 'Música - Partitura' is the score; 'Música - Surdo - Partitura' is the surdo's part (a name the app doesn't know is kept)
+    if (!antes || pedacos.length < 3 && !(window.Partitura && Partitura.reconhecer(antes)) && !PARTS.some(([re]) => re.test(antes))) return 'Grade';
     return guessPart(pedacos.slice(0, -1).join(' - ') + '.pdf', orq);
   }
   if (/base|keys|teclado|rhythm/i.test(nome) || !orq && /piano/i.test(nome) && !/pianoforte/i.test(nome)) return 'Base';
