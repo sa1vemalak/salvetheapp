@@ -736,9 +736,9 @@
     [/trombon|posaune|\btbn\b|\btrb\b/, 'trombone'],
     [/\btubas?\b|\btba\b/, 'tuba'],
     [/timpan|tympan|pauken|\btimp\b/, 'timpanos'],  // not 'timbales': in a Brazilian band they are the Latin drums
+    [/sinos|tubular bells|campane|rohrenglocken|chimes|\bcampanas\b/, 'sinos'],
     [/glock|campanelli|jeu de timbres|\bglk\b/, 'glockenspiel'], [/xilofon|xylophon|xilofono|\bxyl\b|\bxil\b/, 'xilofone'],
     [/vibrafon|vibraphon|\bvib\b/, 'vibrafone'], [/marimba|\bmar\b/, 'marimba'],
-    [/sinos|tubular bells|campane|rohrenglocken|chimes|\bcampanas\b/, 'sinos'],
     [/percus|bateria|drum|\bcaixa\b|pratos?\b|cymbal|platillos|\bcaja\b|\bbombo\b|triang|pandeiro|cassa|bass drum|grosse trommel|trommel|becken|piatti|caisse|tam-?tam|tamburo|tambour|campana|\bperc\b|schlagzeug/, 'percussao'],
     [/violoncel|violonchelo|\bchelos?\b|\bcellos?\b|\bvioloncell\w*|\bvc\b|\bvcl\b|\bvlc\b|\bvcs\b/, 'violoncelo'],
     [/contrabai|contrabaj|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b|\bkb\b|\bcbs\b/, 'contrabaixo'],
@@ -795,6 +795,14 @@
      are all 'violino 2'; 'Grade' / 'Score' is the conductor's 'grade'). Used to open each musician's own part in every song
      and to let a section leader write the section's notes. '' for an empty name. */
   const ARABIC = { i: '1', ii: '2', iii: '3', iv: '4' };
+  const PECAS = [
+    [/bass drum|gran ?cassa|grosse trommel|grosse caisse|\bbombo\b|\bbumbo\b/, 'bombo'],
+    [/snare|tamburo militare|kleine trommel|caisse claire|\bcaja\b|\bcaixa\b|side drum/, 'caixa'],
+    [/cymbal|piatti|becken|cymbales|platillos|pratos?\b/, 'pratos'],
+    [/triang/, 'triangulo'],
+    [/tambourine|tamburello|tamburin|tambourin|pandeiro|pandereta|pandeirola/, 'pandeiro'],
+    [/tam-?tam|\bgong\b/, 'tam-tam'],
+  ];
   Partitura.estante = function (nome) {
     const n = String(nome || '').trim(); if (!n) return '';
     if (/^(grade|score|full score|partitura geral|partitura completa|partitura generale|partitura\s*$|partitur|conductor|regente)\b/i.test(n.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return 'grade';
@@ -805,7 +813,12 @@
     // the same desk whatever key the part is written in: 'Clarinet 1 in A' and 'Clarinete 1 em B♭' are the 1st clarinet
     const mesa = { 'clarinete-la': 'clarinete', 'trompete-do': 'trompete' }[r.key] || r.key;
     // each unpitched percussion piece is its own desk ('Bombo', 'Snare Drum'): the bass drum player opens the bass drum
-    if (r.key === 'percussao' && !/^\s*(percuss|percus|perc\b)/i.test(n.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return slug(n.replace(/ß/g, 'ss')).slice(0, 60);
+    // the same piece in any language is the same desk ('Bass Drum', 'Gran cassa', 'Große Trommel' are all the 'bombo')
+    const pn = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ß/g, 'ss');
+    if (r.key === 'percussao' && !/^\s*(percuss|percus|perc\b)/.test(pn)) {
+      const peca = PECAS.find(([re]) => re.test(pn));
+      return peca ? peca[1] + (num ? ' ' + num : '') : slug(pn).slice(0, 60);
+    }
     return (mesa || slug(r.nome)) + (num ? ' ' + num : '');
   };
 

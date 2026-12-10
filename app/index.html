@@ -2807,7 +2807,14 @@ const comNumero = (nome, num) => num ? nome.replace(/^(.*?)((?: em | \().*)?$/, 
 // orq: the same upload has orchestra parts (strings, horns, woodwinds...): a "Piano.pdf" there is the piano, not the band's Base
 function guessPart(fn, orq) {
   const nome = fn.replace(/\.pdf$/i, '');
-  if (/grade|score|full/i.test(nome) || /^\s*(partitura(\s+(geral|completa|generale))?|partitur)\s*$/i.test(nome.split(/\s+-\s+/).pop())) return 'Grade';  // 'Partitura' alone (Italian) is the score
+  if (/grade|score|full/i.test(nome)) return 'Grade';
+  // 'Partitura' (Italian for the score) at the end: the score, unless the name says an instrument before it ('Música - Trompete - Partitura')
+  const pedacos = nome.split(/\s+-\s+/), PARTITURA = /^\s*(partitura(\s+(geral|completa|generale))?|partitur)\s*$/i;
+  if (PARTITURA.test(pedacos[pedacos.length - 1])) {
+    const antes = pedacos[pedacos.length - 2];
+    if (!antes || !(window.Partitura && Partitura.reconhecer(antes)) && !PARTS.some(([re]) => re.test(antes))) return 'Grade';
+    return guessPart(pedacos.slice(0, -1).join(' - ') + '.pdf', orq);
+  }
   if (/base|keys|teclado|rhythm/i.test(nome) || !orq && /piano/i.test(nome) && !/pianoforte/i.test(nome)) return 'Base';
   if (!orq && /drum|bateria/i.test(nome)) return 'Bateria';  // in an orchestra 'Snare Drum', 'Bass Drum' are separate parts
   // "06 Música - Trompa 2 em Mib.pdf": the instrument is the last part of the name (the song's title may have
@@ -2816,7 +2823,7 @@ function guessPart(fn, orq) {
   // a band's horn section ('Horns 1', 'Horn Section') and the brass band's alto/tenor horn keep their names, as always
   if (HORN_BANDA.test(ultimo)) return ultimo.trim();
   // in an orchestra 'Bass', 'Basses' (English parts) are the double bass; in a band, the bass as always
-  const cb = orq && /^\s*(bass|basses|basse|bajos?)\b(?!.*(guitar|guitarra|drum|clar|\bcl\b|tromb|tbn|trb|bone|sax|tuba|voice|voz|fl|oboe|trumpet|tpt|horn|elec|synth|cell|vc\b|&|\band\b|\be\b))/i.test(ultimo);
+  const cb = orq && /^\s*(bass|basses|basse|bajos?)\b(?!.*(guitar|guitarra|drum|clar|\bcl\b|tromb|tbn|trb|bone|sax|tuba|voice|voz|fl|oboe|trumpet|tpt|horn|elec|synth|cell|violonc|chel|vc\b|(&|\band\b|\be\b)(?!\s*(\d|[ivx]+\b))))/i.test(ultimo);
   const r = window.Partitura && Partitura.reconhecer(cb ? ultimo.replace(/^\s*\w+/, 'Contrabaixo') : ultimo);
   // a flugelhorn, a cornet or one drum of the percussion keeps its own name (as always): two parts never get one name
   if (r && r.nome === 'Viola caipira') return ultimo.trim();  // a Brazilian guitar (caipira, de cocho...) keeps its own name

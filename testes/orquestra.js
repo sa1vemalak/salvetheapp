@@ -127,9 +127,15 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   });
   confere('orquestra: cada tambor é uma parte, "Basses"/"Bass 2" são o contrabaixo; na banda Drums e Bass como antes, viola de cocho não liga a orquestra',
     sinfonica.join() === 'Snare Drum,Bass Drum,Tenor Drum,Contrabaixo,Contrabaixo 2,Clarone,Trombone Baixo,Baixo,Bateria,Baixo,Viola de Cocho,false', sinfonica.join());
-  const perc = await p.evaluate(() => [window.__t.guessPart('Partitura.pdf', true), ...['Partitura', 'Bombo', 'Snare Drum', 'Große Trommel', 'Percussão 2', 'Piatti', 'Becken'].map(n => Partitura.estante(n))]);
-  confere('"Partitura" sozinha é a grade; cada peça da percussão é uma estante (o bombo abre o bombo)',
-    perc.join() === 'Grade,grade,bombo,snare-drum,grosse-trommel,percussao 2,piatti,becken', perc.join());
+  const perc = await p.evaluate(() => [window.__t.guessPart('Partitura.pdf', true), window.__t.guessPart('Sinfonia - Partitura.pdf', true),
+    ...['Partitura', 'Bombo', 'Bass Drum', 'Gran cassa', 'Große Trommel', 'Snare Drum', 'Kleine Trommel', 'Piatti', 'Becken', 'Cymbals', 'Triangel', 'Tambourine', 'Percussão 2', 'Bombo 2', 'Röhrenglocken'].map(n => Partitura.estante(n))]);
+  confere('"Partitura" sozinha é a grade; cada peça da percussão é uma estante, a mesma em qualquer língua (o bombo abre o bombo)',
+    perc.join() === 'Grade,Grade,grade,bombo,bombo,bombo,bombo,caixa,caixa,pratos,pratos,pratos,triangulo,pandeiro,percussao 2,bombo 2,sinos', perc.join());
+  const bandaPartitura = await p.evaluate(() => ['Céu Azul - Trompete - Partitura.pdf', 'Céu Azul - Sax Tenor - Partitura.pdf', 'Céu Azul - Trombone - Partitura.pdf', 'Trompete - Partitura.pdf'].map(f => window.__t.guessPart(f)));
+  confere('banda: "Música - Trompete - Partitura.pdf" continua sendo a parte do trompete (não vira a grade)',
+    bandaPartitura.join() === 'Trompete (B♭),Tenor Sax,Trombone,Trompete (B♭)', bandaPartitura.join());
+  const cbs = await p.evaluate(() => ['Basses 1 & 2.pdf', 'Bass 1 e 2.pdf', 'Bass I & II.pdf', 'Basses & Cellos.pdf'].map(f => window.__t.guessPart(f, true)));
+  confere('orquestra: contrabaixos divididos ("Basses 1 & 2") continuam contrabaixo; "Basses & Cellos" não', cbs.join() === 'Contrabaixo 1-2,Contrabaixo 1-2,Contrabaixo I-II,Violoncelo', cbs.join());
   const tons = await p.evaluate(() => ['Horn in Eb 2.pdf', 'Trumpet in D.pdf', 'Clarinet in Eb.pdf', 'Bolero de Flauta - Violino II.pdf', 'Bass Guitar.pdf', 'Glockenspiel.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('envio de PDFs: o tom escrito fica no nome, e o instrumento é o do fim do nome', tons.join() === 'Trompa 2 em Mi♭,Trompete em Ré,Requinta em Mi♭,Violino II,Baixo,Glockenspiel', tons.join());
 
