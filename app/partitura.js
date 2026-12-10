@@ -821,8 +821,8 @@
     const n = String(nome || '').trim(); if (!n) return '';
     if (/^(grade|score|full score|partitura geral|partitura completa|partitura generale|partitura\s*$|partitur|conductor|regente)\b/i.test(n.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return 'grade';
     // a choir's voices are each its own desk ('Soprano 2', 'Contralto', 'Tenor I' = 'tenor 1'), not one 'voz' for all
-    const v = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/^(soprano|contralto|mezzo-soprano|mezzo|tenor|baritono)\s*((?:[1-9]|iv|i{1,3})(?:\s*-\s*(?:[1-9]|iv|i{1,3}))?)?$/);
-    if (v) return v[1] + (v[2] ? ' ' + v[2].replace(/\s+/g, '').replace(/iv|i{1,3}/g, x => ARABIC[x]) : '');
+    const v = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/^(soprano|contralto|mezzo-soprano|mezzo|tenor|baritono|baixo)( solo)?\s*((?:[1-9]|iv|i{1,3})(?:\s*-\s*(?:[1-9]|iv|i{1,3}))?)?$/);
+    if (v) return v[1] + (v[2] ? '-solo' : '') + (v[3] ? ' ' + v[3].replace(/\s+/g, '').replace(/iv|i{1,3}/g, x => ARABIC[x]) : '');
     const r = Partitura.reconhecer(n);
     const slug = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (!r) return slug(n);

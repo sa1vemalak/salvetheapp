@@ -93,6 +93,8 @@ confere('banda com "Coro" de backing vocal: o Baixo e os saxes tocam como antes;
         robo.program_for(None, 'Baixo', False, robo.eh_coro(['Baixo', 'Coro'])) == (33, False) and
         all(robo.program_for(None, n, False, True) == (52, False) for n in ['Chorus Soprano', 'Chorus Tenor', 'Soprano (Coro)', 'Bass Solo', 'Alto Solo']) and
         tr('Chorus Tenor', False, True) == '-P8' and robo.program_for(None, 'Contrabaixo', False, True)[0] != 52)
+confere('quarteto de saxes "Soprano, Alto, Tenor, Bari" continua saxes (não é coro); solista canta',
+        not robo.eh_coro(['Soprano', 'Alto', 'Tenor', 'Bari']) and robo.program_for(None, 'Soprano solo', False, True) == (52, False))
 confere('"B. Cl.", "Clarone em Lá", "Trompete baixo em Dó" e percussão brasileira (caxixi, reco-reco, afoxé, bongô)',
         tr('B. Cl.', True) == '-M9' and tr('Clarone em Lá', True) == '-m10' and tr('Trompete baixo em Dó') == '-P8' and
         all(som(n)[1] for n in ['Caxixi', 'Reco-reco', 'Afoxé', 'Bongô']))

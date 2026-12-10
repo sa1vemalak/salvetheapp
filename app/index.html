@@ -2852,18 +2852,21 @@ const ehOrquestra = nomes => !!window.Partitura && nomes.some(n => { const u = i
 // a choir in the upload: some part is a voice that a band never has (Soprano, Contralto, Mezzo), not a sax.
 // ('Coro' / 'Coral' alone is a band's backing vocal: it does not turn the band's 'Alto' and 'Tenor' saxes into voices)
 const ehCoro = nomes => nomes.some(n => { const u = instrumentoDoNome(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  return /\b(soprano|sopran|contralto|mezzo|satb)\b/i.test(u) && !/sax|flaut|flute|clar|tromp|trump/i.test(u); });
+  return /\b(soprano|sopran|contralto|mezzo|satb)\b/i.test(u) && !/sax|flaut|flute|clar|tromp|trump/i.test(u); }) &&
+  // a sax quartet named 'Soprano, Alto, Tenor, Bari' is not a choir ('Bari' is never a voice's name)
+  !nomes.some(n => /^\s*bari\b/i.test(instrumentoDoNome(n)));
 // in a choir, a voice's own name with its number ('Alto 2' = 'Contralto 2', 'Bass' = 'Baixo', 'T. I' = 'Tenor I'); null if not a voice
 const VOZES = [[/^(soprano|sopran|sopr|sop|s)$/, 'Soprano'], [/^(mezzo|mezzo-soprano)$/, 'Mezzo-soprano'], [/^(contralto|alto|alt|a)$/, 'Contralto'],
   [/^(tenor|tenore|ten|t)$/, 'Tenor'], [/^(baritono|baritone|bariton|bar)$/, 'Barítono'], [/^(baixo|bass|basso|bajo|b)$/, 'Baixo']];
 function vozDoCoro(u) {
   const m = String(u).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[()]/g, ' ')
-    .replace(/\b(coro|choir|chorus|coral|chor|solo|voz|voice)\b/g, ' ').replace(/\s+/g, ' ').trim()
-    .match(/^([a-z-]+)\.?\s*((?:[1-9]|iv|i{1,3})(?:\s*(?:[-&,/]|e|and)\s*(?:[1-9]|iv|i{1,3}))?)?$/);
+    .replace(/\b(coro|choir|chorus|coral|chor|voz|voice)\b/g, ' ').replace(/\s+/g, ' ').trim()
+    // a soloist is not the choir's voice: 'Soprano Solo' is 'Soprano solo' (its own part), 'Soprano' the choir's
+    .match(/^([a-z-]+)\.?\s*(solo\s*)?((?:[1-9]|iv|i{1,3})(?:\s*(?:[-&,/]|e|and)\s*(?:[1-9]|iv|i{1,3}))?)?\s*(solo)?$/);
   const v = m && VOZES.find(([re]) => re.test(m[1]));
   if (!v) return null;
-  const num = m[2] ? m[2].replace(/\s*(?:[-&,/]|\be\b|\band\b)\s*/g, '-').replace(/\s+/g, '').replace(/\b(iv|i{1,3})\b/g, x => x.toUpperCase()) : '';
-  return v[1] + (num ? ' ' + num : '');
+  const num = m[3] ? m[3].replace(/\s*(?:[-&,/]|\be\b|\band\b)\s*/g, '-').replace(/\s+/g, '').replace(/\b(iv|i{1,3})\b/g, x => x.toUpperCase()) : '';
+  return v[1] + (m[2] || m[4] ? ' solo' : '') + (num ? ' ' + num : '');
 }
 $('#addBtn').onclick = () => openAdd();
 function openAdd() {
@@ -2908,6 +2911,9 @@ function openAdd() {
     const guiaFile = ($('#newGuia', m).files || [])[0];
     const blank = $('#newBlank', m).checked;
     if (!files.length && !srcs.length && !guiaFile && !blank) { toast('Escolha pelo menos um PDF ou a gravação, ou marque “Criar a partitura aqui no app”.'); return; }
+    // two files of this upload with the same part name: the second would replace the first without a word
+    const chaves = files.map(({ inp }) => slug(inp.value.trim() || 'Parte')), dupla = chaves.findIndex((k, i) => chaves.indexOf(k) !== i);
+    if (dupla >= 0) { toast(`Duas partes ficaram com o mesmo nome (${files[dupla].inp.value.trim() || 'Parte'}). Mude um dos nomes para não perder uma delas.`); files[dupla].inp.focus(); return; }
     const btn = $('#doAdd', m); btn.disabled = true;
     const existing = S.songs.find(s => slug(s.title) === slug(title));
     const id = existing ? existing.id : slug(title);

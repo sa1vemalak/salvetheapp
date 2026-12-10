@@ -190,6 +190,8 @@ VOZ_CORO = r'^\s*(soprano|sopran|sopr|sop|s|contralto|alto|alt|a|mezzo(-soprano)
 def eh_coro(names):
     """a score with a choir: a voice that is only a choir's (not 'Sax Soprano')"""
     plain = lambda t: __import__('unicodedata').normalize('NFD', (t or '').lower()).encode('ascii', 'ignore').decode()  # noqa: E731
+    if any(re.match(r'\s*bari\b', plain(nm)) for nm in names):
+        return False  # a sax quartet 'Soprano, Alto, Tenor, Bari' ('Bari' is never a voice's name)
     return any(re.search(CORO_NOMES, plain(nm)) and not re.search(r'sax|flaut|flute|clar|tromp|trump', plain(nm)) for nm in names)
 
 

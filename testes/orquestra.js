@@ -157,10 +157,24 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
     return [t.ehCoro(banda), ...banda.map(f => t.guessPart(f, t.ehOrquestra(banda), t.ehCoro(banda))), c, ...ch.map(f => t.guessPart(f, t.ehOrquestra(ch), c))];
   });
   confere('banda com "Coral" de backing vocal: Alto e Tenor continuam saxes; coro com "Chorus Soprano", "Soprano (Coro)", "Tenor Solo" dá uma parte por voz',
-    coro2.join() === 'false,Trompete (B♭),Alto Sax,Tenor Sax,Coro,Baixo,true,Soprano,Contralto,Tenor,Baixo,Soprano,Tenor,Contrabaixo', coro2.join());
+    coro2.join() === 'false,Trompete (B♭),Alto Sax,Tenor Sax,Coro,Baixo,true,Soprano,Contralto,Tenor,Baixo,Soprano,Tenor solo,Contrabaixo', coro2.join());
+  const solistas = await p.evaluate(() => { const t = window.__t, nona = ['Soprano Solo.pdf', 'Soprano.pdf', 'Bass Solo.pdf', 'Coro Bass.pdf', 'Alto Solo 2.pdf'];
+    const quarteto = ['Soprano.pdf', 'Alto.pdf', 'Tenor.pdf', 'Bari.pdf'];
+    return [...nona.map(f => t.guessPart(f, false, t.ehCoro(nona))), ...['Soprano solo', 'Baixo solo'].map(n => Partitura.estante(n)), t.ehCoro(quarteto)]; });
+  confere('solista e coro ficam partes diferentes ("Soprano solo" e "Soprano"); quarteto de saxes com "Bari" não vira coro',
+    solistas.join() === 'Soprano solo,Soprano,Baixo solo,Baixo,Contralto solo 2,soprano-solo,baixo-solo,false', solistas.join());
   const tomBaixo = await p.evaluate(() => [...['Bass Clarinet in A.pdf', 'Bass Trumpet in C.pdf', 'Clarinetto contrabbasso.pdf'].map(f => window.__t.guessPart(f, true)),
     ...['Trompete baixo em Dó', 'Surdo 2', 'Alto Horn 2', 'Cavaquinho 2'].map(n => Partitura.estante(n))]);
   confere('clarone e trompete baixo mantêm o tom no nome; estante sem número repetido', tomBaixo.join() === 'Clarone em Lá,Trompete baixo em Dó,Clarinete contrabaixo,trompete-baixo,surdo 2,alto-horn 2,cavaquinho 2', tomBaixo.join());
+  // two files that get the same part name: a warning, nothing is sent (before, the second replaced the first without a word)
+  await p.evaluate(() => { const { S } = window.__t; window.__enviados = 0; S.canWrite = true; S.db = S.db || { collection: () => ({}) };
+    S.assets = { upload: async () => { window.__enviados++; return { url: '/x.pdf', id: 'x' }; } };
+    document.querySelectorAll('.gate, .novidade').forEach(g => g.remove()); document.querySelector('#addBtn').click(); });
+  await p.setInputFiles('#newFiles', [{ name: 'Baixo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }, { name: 'Bass.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }]);
+  await p.fill('#newTitle', 'Teste de nomes iguais'); await p.click('#doAdd');
+  const avisoDupla = await p.evaluate(() => [document.querySelector('.toast')?.textContent || '', window.__enviados, !!document.querySelector('#doAdd')]);
+  confere('envio com duas partes de mesmo nome avisa e não envia nada', /mesmo nome \(Baixo\)/.test(avisoDupla[0]) && avisoDupla[1] === 0 && avisoDupla[2], JSON.stringify(avisoDupla));
+  await p.evaluate(() => document.querySelector('#cancelAdd')?.click());
   const tons = await p.evaluate(() => ['Horn in Eb 2.pdf', 'Trumpet in D.pdf', 'Clarinet in Eb.pdf', 'Bolero de Flauta - Violino II.pdf', 'Bass Guitar.pdf', 'Glockenspiel.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('envio de PDFs: o tom escrito fica no nome, e o instrumento é o do fim do nome', tons.join() === 'Trompa 2 em Mi♭,Trompete em Ré,Requinta em Mi♭,Violino II,Baixo,Glockenspiel', tons.join());
 
