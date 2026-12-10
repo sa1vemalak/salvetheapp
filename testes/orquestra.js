@@ -26,7 +26,7 @@ const srv = http.createServer((req, res) => {
   const f = path.join(APP, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
   if (!f.startsWith(APP) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
   let b = fs.readFileSync(f);
-  if (f.endsWith('index.html')) b = String(b).replace('boot();\n})();', 'window.__t = { S, setSongs, panes, guessPart, Regente };\nboot();\n})();');
+  if (f.endsWith('index.html')) b = String(b).replace('boot();\n})();', 'window.__t = { S, setSongs, panes, guessPart, Regente, ehOrquestra };\nboot();\n})();');
   res.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream' }); res.end(b);
 });
 
@@ -105,6 +105,9 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
     arquivos['Trombone Tenor.pdf'] === 'Trombone' && arquivos['Trompete 2.pdf'] === 'Trompete 2 (B♭)' && arquivos['Violoncelo.pdf'] === 'Violoncelo', JSON.stringify(arquivos));
   const orqPdf = await p.evaluate(() => ['Piano.pdf', 'Harpa.pdf', 'Celesta.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('envio de PDFs de orquestra: Piano é o piano (na banda continua Base), Harpa, Celesta', orqPdf.join() === 'Piano,Harpa,Celesta', orqPdf.join());
+  const modo = await p.evaluate(() => [['Trompete.pdf', 'Bateria.pdf', 'Piano.pdf'], ['Drums.pdf', 'Tuba.pdf', 'Sax Barítono.pdf', 'Clarinete.pdf', 'Trombone Baixo.pdf', 'Pandeiro.pdf'],
+    ['Trompete.pdf', 'Trompa 1 em Fá.pdf', 'Piano.pdf'], ['Violoncelo.pdf'], ['Sinfonia - Viola.pdf']].map(l => window.__t.ehOrquestra(l)));
+  confere('modo orquestra só com instrumento que banda de metais não tem (bateria, tuba, clarinete não ligam)', modo.join() === 'false,false,true,true,true', modo.join());
   const tons = await p.evaluate(() => ['Horn in Eb 2.pdf', 'Trumpet in D.pdf', 'Clarinet in Eb.pdf', 'Bolero de Flauta - Violino II.pdf', 'Bass Guitar.pdf', 'Glockenspiel.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('envio de PDFs: o tom escrito fica no nome, e o instrumento é o do fim do nome', tons.join() === 'Trompa 2 em Mi♭,Trompete em Ré,Requinta em Mi♭,Violino II,Baixo,Glockenspiel', tons.join());
 
@@ -383,6 +386,14 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   const escondida = await p.evaluate(() => { const e = document.querySelector('.regpill:not(.ouvir)'); return !!e && getComputedStyle(e).display === 'none'; });
   confere('com uma janela aberta a barra Regendo não fica por cima dela', escondida);
   await p.evaluate(() => document.querySelectorAll('.scrim').forEach(x => x.click())); await p.waitForTimeout(200);
+  const some = cls => p.evaluate(cls => { document.body.classList.add(cls); const e = document.querySelector('.regpill:not(.ouvir)'); const v = getComputedStyle(e).display; document.body.classList.remove(cls); return v === 'none'; }, cls);
+  confere('a barra Regendo não fica por cima das gavetas nem da tela inicial', await some('abreL') && await some('abreR') && await some('at-home'));
+  const semCobrir = await p.evaluate(() => {
+    const pl = document.querySelector('#player'); pl.hidden = false;
+    const r = document.querySelector('.regpill:not(.ouvir)').getBoundingClientRect(), a = pl.getBoundingClientRect();
+    return r.width > 0 && (r.top >= a.bottom || r.bottom <= a.top) && r.bottom <= innerHeight;
+  });
+  confere('com o Ouvir aberto a barra Regendo vai para baixo e não cobre o player', semCobrir);
   await ctx.close();
 
   await b.close(); srv.close();

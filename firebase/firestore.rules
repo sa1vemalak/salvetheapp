@@ -47,6 +47,9 @@ service cloud.firestore {
     function isValidInvite(d) {
       return d.keys().hasAll(['role', 'createdAt', 'by']) && d.keys().hasOnly(['role', 'bandName', 'createdAt', 'by', 'estante']) &&
         (!('estante' in d) || (d.estante is string && d.estante.size() <= 60)) &&
+        // never the conductor's desk: a member can read another member's invite code, so a 'grade' link would let
+        // anyone come back in as conductor (the owner marks the conductor in the band screen)
+        d.get('estante', '') != 'grade' &&
         d.role in ['editor', 'musico'] && d.by == request.auth.uid && d.createdAt is int &&
         // the date is the real one (up to 10 min of clock difference), so nobody makes a link that never expires
         d.createdAt > request.time.toMillis() - 600000 && d.createdAt < request.time.toMillis() + 600000 &&
@@ -94,6 +97,7 @@ service cloud.firestore {
            request.resource.data.role == get(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)).data.role &&
            // the desk comes only from the link (an orchestra invite "Violino II"), never chosen at the door
            // (an app still on an older version joins without it, and the person picks the desk later)
+           request.resource.data.get('estante', '') != 'grade' &&
            (!('estante' in request.resource.data) ||
             request.resource.data.estante == get(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)).data.get('estante', null)) &&
            inviteValid(get(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)).data)));

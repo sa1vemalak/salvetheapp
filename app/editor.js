@@ -360,6 +360,13 @@ const Editor = (() => {
       await loadVerovio();
       const xml = await (await fetch(song.partitura.xml)).text();
       st.P = new Partitura(xml);
+      // a big score (an orchestra) opens on one part: the whole grade redraws slowly on every edit (it is one tap away)
+      const ps = st.P.parts();
+      if (ps.length > 8) {
+        const est = (window.SALVE && window.SALVE.ctx && window.SALVE.ctx() || {}).estante;
+        const mine = est && est !== 'grade' && ps.find(p => Partitura.estante(p.name) === est);
+        st.view = (mine || ps[0]).i;
+      }
       const chips = scrim.querySelector('.ed-parts');
       const mk = (label, view) => { const c = el('button', 'chip', label); c.type = 'button'; c.setAttribute('aria-pressed', String(view === st.view)); c.onclick = () => { st.view = view; st.sel = null; chips.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === c))); paintBar(); render(false); }; return c; };
       chips.replaceChildren(mk('Grade', -1), ...st.P.parts().map(p => mk(p.name, p.i)));

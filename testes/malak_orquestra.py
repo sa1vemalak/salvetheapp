@@ -39,13 +39,14 @@ confere('banda: mesmo som e mesma transposição de antes', all(som(n)[0] == p a
         {n: (som(n)[0], transp(n)) for n in BANDA})
 
 # 2. orquestra: o som certo pelo nome ou pela abreviação (o 2º sistema da grade só mostra 'Vc.', 'Cb.', 'Fl.'...)
-ORQ = {'Violino I': 40, 'Vln. II': 40, 'Viola': 41, 'Vla.': 41, 'Violoncello': 42, 'Vc.': 42, 'Contrabbasso': 32, 'Cb.': 32,
+ORQ = {'Violino I': 40, 'Vln. II': 40, 'Viola': 41, 'Vla.': 41, 'Violoncello': 42, 'Vc.': 42, 'Contrabbasso': 43, 'Cb.': 43, 'Contrabaixo': 43, 'Baritone Horn': 58, 'Órgão': 19,
        'Flauto 1': 73, 'Fl.': 73, 'Piccolo': 72, 'Oboi': 68, 'Ob.': 68, 'Corno inglese': 69, 'Clarinetto in A': 71, 'Cl.': 71,
        'Fagotti': 70, 'Contrafagotto': 70, 'Corni in F': 60, 'Hn. 3': 60, 'Trombe in C': 56, 'Posaune': 57, 'Tuba': 58, 'Timpani': 47, 'Pauken': 47}
 errados = {n: som(n)[0] for n, p in ORQ.items() if som(n)[0] != p}
 confere('orquestra: cada instrumento com o seu som', not errados, errados)
 confere('"Corno inglese" não toca como trompa', som('Corno inglese')[0] == 69)
-confere('"Contrabbasso" não toca como baixo elétrico', som('Contrabbasso')[0] == 32)
+confere('"Contrabbasso" toca como contrabaixo de arco (não baixo elétrico)', som('Contrabbasso')[0] == 43 and som('Baixo')[0] == 33)
+confere('pratos, tam-tam e gran cassa com o nome cru da grade tocam como percussão', all(som(n)[1] for n in ['Pratos', 'Piatti', 'Cymbals', 'Tam-tam', 'Gran Cassa', 'Platillos']))
 
 # 3. transposições (o PDF é lido como está escrito; o som tem que sair no tom)
 TR = {'Clarinetto in A': '-m3', 'Clarinete em Lá': '-m3', 'Cl. in B': '-M2', 'Corni in F': '-P5', 'Trompa em Mi♭': '-M6', 'Horn in Es': '-M6',
@@ -57,6 +58,9 @@ confere('orquestra: transposições certas', not errados, errados)
 TR2 = {'Trompa em Mi': '-m6', 'Horn in E': '-m6', 'Trompa em Mi♭': '-M6', 'Horn in D': '-m7', 'Horn in G': '-P4', 'Horn in C basso': '-P8',
        'Trompa em Fá': '-P5', 'Trompete em Ré': 'M2', 'Trumpet in E': 'M3', 'Trumpet in F': 'P4', 'Trompete em Mi♭': 'm3', 'Trompete em Dó': None,
        'Requinta em Mi♭': 'm3', 'Requinta': 'm3', 'Clarinet in Eb': 'm3', 'Clarinetto in Es': 'm3', 'Clarinete em B♭': '-M2', 'Trompete em B♭': '-M2'}
+TR2.update({'Trompa 1-2 em Ré': '-m7', 'Trompa I em Mi♭': '-M6', 'Clarinete I em Lá': '-m3', 'Clarinete 1-2 em Lá': '-m3', 'Trompete I em Ré': 'M2',
+            'Trompete 1-2 em Mi♭': 'm3', 'Tpt. in D': 'M2', 'Horn in B': '-M2', 'Corno in Sib': '-M2', 'Trompa em Si♭': '-M2', 'Horn in B basso': '-M9',
+            'Corni I-II in F': '-P5', 'Hn. 3 in E': '-m6', 'Baritone Horn': None, 'Bombardino': None, 'Piccolo Trumpet': '-M2', 'Piccolo': 'P8'})
 errados = {n: transp(n) for n, t in TR2.items() if transp(n) != t}
 confere('trompas e trompetes em outros tons e a requinta', not errados, errados)
 
@@ -114,6 +118,26 @@ with tempfile.TemporaryDirectory() as tmp:
         for j in (1, 2):
             ps = m21.stream.PartStaff(); ps.id = f'F{fi}-P1-Staff{j}'; ps.append(m21.note.Note('C4', quarterLength=4)); dois.insert(0, ps)
     confere('dois pianos de dois PDFs continuam dois instrumentos', robo.staff_groups(dois) == [[0, 1], [2, 3]], robo.staff_groups(dois))
+    # a band's Base read from a PDF with two staves stays two tracks, as before; an orchestra's Piano is one track, and the
+    # saved score read again ('partitura lida', after corrections) gives the same tracks with the same names
+    lido_sc = m21.stream.Score(); nomes_pdf = []
+    for fi, (nm, n) in enumerate([('Trompete', 1), ('Base', 2), ('Piano', 2), ('Violino', 1)]):
+        for j in range(n):
+            ps = m21.stream.PartStaff() if n > 1 else m21.stream.Part(); ps.id = f'F{fi}-P1-Staff{j + 1}' if n > 1 else f'F{fi}-P1'
+            ps.partName = nm; ps.append(m21.clef.TrebleClef() if j == 0 else m21.clef.BassClef()); ps.append(m21.note.Note('C5' if j == 0 else 'C3', quarterLength=4))
+            lido_sc.insert(0, ps); nomes_pdf.append(nm if j == 0 else 'Pauta 2' if nm == 'Base' else nm)
+    g1 = robo.audio_groups(lido_sc, nomes_pdf)
+    confere('Base de duas pautas continua em duas faixas; Piano vira uma faixa', g1 == [[0], [1], [2], [3, 4], [5]], g1)
+    faixas = [nomes_pdf[g[0]] for g in g1]
+    parts_ = list(lido_sc.parts)
+    for g in g1:
+        if len(g) > 1:
+            lido_sc.insert(0, m21.layout.StaffGroup([parts_[j] for j in g], symbol='brace'))
+    xl = os.path.join(tmp, 'lido.musicxml'); lido_sc.write('musicxml', fp=xl)
+    de_novo = m21.converter.parse(xl)
+    nomes2 = robo.names_from_old(de_novo, faixas)
+    g2 = robo.audio_groups(de_novo, nomes2)
+    confere('partitura lida de novo: mesmas faixas, cada uma com o seu nome (nada desloca)', [nomes2[g[0]] for g in g2] == faixas, ([nomes2[g[0]] for g in g2], faixas))
     escritos = {}
 
     def mscore2(cmd, **kw):

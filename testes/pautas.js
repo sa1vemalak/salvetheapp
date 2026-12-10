@@ -145,7 +145,9 @@ const NOMES = {
   'Clarinetto in B': 'clarinete|Clarinete em B♭|', 'Trompeta en Si b': 'trompete|Trompete em B♭|', 'Contrabajo': 'contrabaixo|Contrabaixo|',
   'Violonchelo': 'violoncelo|Violoncelo|', 'Bass Guitar': 'baixo|Baixo|', 'Glockenspiel': 'glockenspiel|Glockenspiel|',
   'Xylophone': 'xilofone|Xilofone|', 'Marimba': 'marimba|Marimba|', 'Tubular bells': 'sinos|Sinos|', 'Bombo': 'percussao|Percussão|',
-  'Bombardino': 'bombardino|Bombardino|', 'Trombone Baixo': 'trombone-baixo|Trombone Baixo|', 'Guitarra': 'guitarra|Guitarra|',
+  'Bombardino': 'bombardino|Bombardino|', 'Baritone Horn': 'bombardino|Bombardino|', 'Corno inglés': 'corne-ingles|Corne Inglês|',
+  'Percusión': 'percussao|Percussão|', 'Platillos': 'percussao|Percussão|', 'Flautín': 'flautim|Flautim|', 'Requinto': 'requinta|Requinta em Mi♭|',
+  'Piccolo Trumpet': 'trompete|Trompete em B♭|', 'Picc.': 'flautim|Flautim|', 'Trombone Baixo': 'trombone-baixo|Trombone Baixo|', 'Guitarra': 'guitarra|Guitarra|',
 };
 const errNomes = Object.entries(NOMES).filter(([n, e]) => rec(n) !== e).map(([n]) => `${n}: ${rec(n)}`);
 confere('nomes de partes de orquestra: instrumento, tom escrito e número', !errNomes.length, errNomes.join('; '));

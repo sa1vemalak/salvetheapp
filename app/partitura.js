@@ -53,8 +53,20 @@
       return { i, id: p.getAttribute('id'), name: sp ? txt(sp, 'part-name', `Parte ${i + 1}`) : `Parte ${i + 1}`, el: p };
     });
   };
-  P.measures = function (pi) { return kids(this.parts()[pi].el, 'measure'); };
-  P.measure = function (pi, num) { return this.measures(pi).find(m => m.getAttribute('number') === String(num)) || null; };
+  P.measures = function (pi) {
+    if (this._ctx) { let ms = this._ctx.get('k' + pi); if (!ms) { const p = this.doc.getElementsByTagName('part')[pi]; ms = p ? kids(p, 'measure') : []; this._ctx.set('k' + pi, ms); } return ms; }
+    const p = this.doc.getElementsByTagName('part')[pi]; return p ? kids(p, 'measure') : [];
+  };
+  // the bar before this one in its part
+  const prevBar = m => { let x = m.previousElementSibling; while (x && x.tagName !== 'measure') x = x.previousElementSibling; return x || undefined; };
+  P.measure = function (pi, num) {
+    if (this._ctx) {   // a whole-score job: each part's bars looked up once (bars are edited in place, never replaced)
+      let el = this._ctx.get('m' + pi);
+      if (!el) { el = new Map(); for (const m of this.measures(pi)) { const k = m.getAttribute('number'); if (!el.has(k)) el.set(k, m); } this._ctx.set('m' + pi, el); }
+      return el.get(String(num)) || null;
+    }
+    return this.measures(pi).find(m => m.getAttribute('number') === String(num)) || null;
+  };
 
   // one unit for all durations (24 per quarter)
   P.normalize = function () {
@@ -78,6 +90,25 @@
 
   // bar length (quarters) and key (fifths) in force at a bar of a part
   P.context = function (pi, num) {
+    // inside a whole-score job (checkBars, transpose) each part is read once: bar -> context (notes change, signatures don't)
+    if (this._ctx) {
+      let t = this._ctx.get(pi);
+      if (!t) {
+        t = new Map(); this._ctx.set(pi, t);
+        let beats = 4, type = 4, fifths = 0, staves = 1;
+        for (const m of this.measures(pi)) {
+          for (const at of kids(m, 'attributes')) {
+            const tm = kid(at, 'time'); if (tm && txt(tm, 'beats')) { beats = parseInt(txt(tm, 'beats')) || beats; type = parseInt(txt(tm, 'beat-type')) || type; }
+            const k = kid(at, 'key'); if (k && txt(k, 'fifths') !== '') fifths = parseInt(txt(k, 'fifths')) || 0;
+            const sv = kid(at, 'staves'); if (sv) staves = Math.max(1, parseInt(sv.textContent) || 1);
+          }
+          const nm = m.getAttribute('number');
+          if (!t.has(nm)) t.set(nm, { len: beats * 4 / type, beats, type, fifths, staves });
+          t.last = { len: beats * 4 / type, beats, type, fifths, staves };
+        }
+      }
+      const c = t.get(String(num)) || t.last; if (c) return { ...c };
+    }
     let beats = 4, type = 4, fifths = 0, staves = 1;
     for (const m of this.measures(pi)) {
       for (const at of kids(m, 'attributes')) {
@@ -268,7 +299,7 @@
       plan.push(vs);
     }
     // percussion: instrument names ('caixa') on the percussion part only; pitches elsewhere
-    const perc = this.isPerc(pi), partId = this.parts()[pi].id;
+    const perc = this.isPerc(pi), partId = m.parentNode.getAttribute('id');
     for (const vs of plan) for (const ev of vs) for (const e of ev) for (const nm of e.pitches) {
       if (/^[a-z]/.test(nm) && !perc) throw new Error(`"${nm}" é instrumento de percussão; nesta parte escreva a nota (ex.: C5)`);
       if (/^[a-z]/.test(nm) && !percOf(nm)) throw new Error(`não conheço "${nm}" na percussão; use ${PERC.map(x => x.escrito).join(', ')}`);
@@ -288,7 +319,7 @@
     const old = kids(m, 'note').concat(kids(m, 'backup'), kids(m, 'forward'),
       kids(m, 'direction').filter(x => dynDir(x) && (many ? true : isDynOf(x, '1', null, null))));
     const anchor = kids(m, 'note')[0] || null;
-    const prev = this.measures(pi)[this.measures(pi).indexOf(m) - 1];
+    const prev = prevBar(m);
     const prevLayers = prev ? this.layers(pi, prev.getAttribute('number')) : null;
     const notes = [], tails = [];
     // voice numbers as MuseScore writes them: 1-4 on the upper staff, 5-8 on the lower
@@ -402,7 +433,7 @@
     if (toks.length > ns.length && !opts.cortar) throw new Error(`o compasso ${num} tem ${ns.length} nota${ns.length === 1 ? '' : 's'} para cantar e a letra tem ${toks.length} sílabas`);
     for (const n of kids(m, 'note')) for (const l of kids(n, 'lyric')) l.remove();
     // does the syllable before this bar continue into it?
-    const ms = this.measures(pi), prevM = ms[ms.indexOf(m) - 1];
+    const prevM = prevBar(m);
     let before = false;
     if (prevM) { const pl = lyricNotes(prevM).map(n => kid(n, 'lyric')).filter(Boolean).pop(); before = !!pl && ['begin', 'middle'].includes(txt(pl, 'syllabic')); }
     toks.slice(0, ns.length).forEach((t, i) => {
@@ -440,6 +471,10 @@
   // bars whose notes don't fill the time signature (voice 1), for every part. A bar that is short in every part
   // (a pickup) is fine. Returns [{pi, num, tem, deveria}] in quarters, plus the bars the app can't rewrite (5+ voices, 3+ staves).
   P.checkBars = function () {
+    this._ctx = new Map();
+    try { return this._checkBars(); } finally { this._ctx = null; }
+  };
+  P._checkBars = function () {
     const parts = this.parts(), byNum = {}, voices = [];
     for (const p of parts) for (const m of this.measures(p.i)) {
       const num = m.getAttribute('number');
@@ -465,6 +500,10 @@
 
   // transpose a stretch (bars a..b, one part or all) by semitones, re-spelled in the key
   P.transpose = function (semis, a, b, pi) {
+    this._ctx = new Map();   // setTokens only rewrites notes: the signatures read once stay right
+    try { return this._transpose(semis, a, b, pi); } finally { this._ctx = null; }
+  };
+  P._transpose = function (semis, a, b, pi) {
     // the Base's slashes and the percussion (each line is an instrument, not a pitch) don't move
     const parts = (pi == null ? this.parts().map(p => p.i) : [pi]).filter(p => !this.isChart(p) && !this.isPerc(p));
     for (const p of parts) for (const m of this.measures(p)) {
@@ -672,12 +711,12 @@
   const ROMAN = { i: 1, ii: 2, iii: 3, iv: 4 };
   const RECONHECER = [
     // order matters: the specific name before the general one (corne inglês before trompa, clarone before clarinete, cello before violino)
-    [/\b(flautim|piccolo|ottavino|picc?)\b|kleine flote|petite flute/, 'flautim'],
+    [/\b(flautim|flautin|piccolo|ottavino|picc?)\b(?!\.?\s*(trumpet|clarinet|tromba|trompete|clarinete))|kleine flote|petite flute/, 'flautim'],
     [/flaut|flute|flote|floete|traversa|\bfl\b|\bfls\b/, 'flauta'],
-    [/corne? ingl|cor anglais|english horn|corno inglese|englisch ?horn|\bc\. ?ingl?\b/, 'corne-ingles'],
+    [/corn[eo]? ingl|cor anglais|english horn|corno inglese|englisch ?horn|\bc\. ?ingl?\b/, 'corne-ingles'],
     [/\b(oboe|oboes|oboi|hautbois|ob)\b/, 'oboe'],
     [/clarone|bass ?clarinet|clarinett?o basso|clarinete baixo|bassklarinette|clarinette basse|\bb\. ?cl\b|\bbcl\b/, 'clarone'],
-    [/requinta|(clarinet\w*|klarinett\w*|\bcl)\.?\s*(\d(\s*[-e,&]\s*\d)?\s*)?(em|in|en)\s*(mi ?b|mib|eb|es|e ?flat|mi bemol|mi bemolle)\b|piccolo clarinet/, 'requinta'],
+    [/requint[ao]|(clarinet\w*|klarinett\w*|\bcl)\.?\s*(\d(\s*[-e,&]\s*\d)?\s*)?(em|in|en)\s*(mi ?b|mib|eb|es|e ?flat|mi bemol|mi bemolle)\b|piccolo clarinet/, 'requinta'],
     [/(clarinet\w*|klarinett\w*|\bcl)\.?\s*(\d(\s*[-e,&]\s*\d)?\s*)?(em|in|en)\s*(la|a)\b/, 'clarinete-la'],
     [/clarinet|klarinett|\bcl\b/, 'clarinete'],
     [/contra ?fag|contrabassoon|controfagott|kontrafagott|contrebasson|\bcfg\b|\bcbsn\b/, 'contrafagote'],
@@ -686,18 +725,18 @@
     [/sax\w*\.?\s*alt|alto\s*sax|\ba\. ?sax\b/, 'sax-alto'],
     [/sax\w*\.?\s*ten|tenor\s*sax|\bt\. ?sax\b/, 'sax-tenor'],
     [/sax\w*\.?\s*bar|bari(tone)?\s*sax|\bbar\. ?sax\b/, 'sax-baritono'],
+    [/bombardino|euphonium|eufonio|baritone horn|\bbomb\b/, 'bombardino'],  // before the horn: 'Baritone Horn' is not a horn
     [/\b(trompas?|horns?|corni|corno|cors?|horner|horn|hn|hns|tpa)\b/, 'trompa'],
     [/(trompete|trompeta|trumpet|trombe|tromba|trompette|trompeten?|\btpt|\btr)\.?\s*(\d(\s*[-e,&]\s*\d)?\s*)?(em|in|en)\s*(do|c|ut)\b/, 'trompete-do'],
     [/trompete|trompeta|trumpet|\btromb[ae]\b|trompette|trompeten?\b|\btpt\b|flugel|cornet/, 'trompete'],
     [/trombone baixo|bass ?trombone|trombone basso|bassposaune|trombone basse|\bb\. ?tbn\b/, 'trombone-baixo'],
     [/trombon|posaune|\btbn\b|\btrb\b/, 'trombone'],
-    [/bombardino|euphonium|eufonio|baritone horn|\bbomb\b/, 'bombardino'],
     [/\btubas?\b|\btba\b/, 'tuba'],
     [/timpan|tympan|pauken|timbales|\btimp\b/, 'timpanos'],
     [/glock|campanelli|jeu de timbres|\bglk\b/, 'glockenspiel'], [/xilofon|xylophon|xilofono|\bxyl\b|\bxil\b/, 'xilofone'],
     [/vibrafon|vibraphon|\bvib\b/, 'vibrafone'], [/marimba|\bmar\b/, 'marimba'],
     [/sinos|tubular bells|campane|rohrenglocken|chimes|\bcampanas\b/, 'sinos'],
-    [/percuss|bateria|drum|\bcaixa\b|pratos?\b|cymbal|\bbombo\b|triang|pandeiro|cassa|bass drum|grosse trommel|tam-?tam|tamburo|tambour|campana|\bperc\b|schlagzeug/, 'percussao'],
+    [/percus|bateria|drum|\bcaixa\b|pratos?\b|cymbal|platillos|\bcaja\b|\bbombo\b|triang|pandeiro|cassa|bass drum|grosse trommel|tam-?tam|tamburo|tambour|campana|\bperc\b|schlagzeug/, 'percussao'],
     [/violoncel|violonchelo|\bchelos?\b|\bcellos?\b|\bvioloncell\w*|\bvc\b|\bvcl\b|\bvlc\b|\bvcs\b/, 'violoncelo'],
     [/contrabai|contrabaj|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b|\bkb\b|\bcbs\b/, 'contrabaixo'],
     [/\b(violas?|viole|bratsche|altos?\s*\(?viola|vla|vle|va)\b/, 'viola'],
@@ -820,7 +859,11 @@
     return 0;
   };
   // a percussion part (percussion clef: each line or space is an instrument)
-  P.isPerc = function (pi) { return this.measures(pi).some(m => kids(m, 'attributes').some(at => kids(at, 'clef').some(c => txt(c, 'sign') === 'percussion'))); };
+  P.isPerc = function (pi) {
+    if (this._ctx) { const k = 'p' + pi; if (!this._ctx.has(k)) this._ctx.set(k, this._isPerc(pi)); return this._ctx.get(k); }
+    return this._isPerc(pi);
+  };
+  P._isPerc = function (pi) { return this.measures(pi).some(m => kids(m, 'attributes').some(at => kids(at, 'clef').some(c => txt(c, 'sign') === 'percussion'))); };
   // the percussion instrument in the part's list (name and General MIDI drum sound), so MuseScore and the Malak play it
   P._percInstr = function (pi, pc) {
     const part = this.parts()[pi], id = `${part.id}-I${pc.midi}`;

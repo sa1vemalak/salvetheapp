@@ -66,6 +66,11 @@ await t('quem entra pelo link fica na estante do link', assertSucceeds(setDoc(do
 await t('quem entra NÃO escolhe outra estante na porta', assertFails(setDoc(doc(db('n2'), 'bands/O/members/n2'), { role: 'musico', invite: 'V2', estante: 'violino 1', joinedAt: agora })));
 await t('app antigo entra pelo link sem a estante (escolhe depois)', assertSucceeds(setDoc(doc(db('n3'), 'bands/O/members/n3'), { role: 'musico', invite: 'V2', joinedAt: agora })));
 await t('entrar com link NÃO traz chefe de naipe', assertFails(setDoc(doc(db('n4'), 'bands/O/members/n4'), { role: 'musico', invite: 'V2', estante: 'violino 2', lider: true })));
+// the conductor's desk never comes by link: a member can read another member's invite code and come back with it
+await t('nem editor nem dono criam link com a estante Grade', assertFails(setDoc(doc(db('ed'), 'bands/O/invites/G1'), { role: 'musico', createdAt: agora, by: 'ed', estante: 'grade' })));
+await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), 'bands/O/invites/GV'), { role: 'musico', createdAt: agora, by: 'ed', estante: 'grade' }); });
+await t('um link antigo com Grade não faz ninguém entrar como regente', assertFails(setDoc(doc(db('n5'), 'bands/O/members/n5'), { role: 'musico', invite: 'GV', estante: 'grade', joinedAt: agora })));
+await t('…mas a pessoa entra sem estante pelo mesmo link', assertSucceeds(setDoc(doc(db('n6'), 'bands/O/members/n6'), { role: 'musico', invite: 'GV', joinedAt: agora })));
 // the conductor sends the bar to everyone's stand (regente/agora of the show)
 await env.withSecurityRulesDisabled(async c => { const d = c.firestore();
   await setDoc(doc(d, 'bands/O/shows/S'), { name: 'Concerto', order: [] });
