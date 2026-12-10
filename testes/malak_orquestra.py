@@ -68,7 +68,7 @@ confere('na orquestra "Bass"/"Basses" são o contrabaixo (arco, oitava abaixo); 
         som('Bass') == (33, False) and transp('Bass') is None and robo.program_for(None, 'Bass Clarinet', True)[0] == 71 and robo.program_for(None, 'Bass Drum', True)[1] and
         robo.program_for(None, 'Bass Guitar', True)[0] == 33 and not robo.eh_orquestra(['Viola de Cocho', 'Trompete']))
 confere('percussão em alemão e italiano toca na bateria; viola de cocho soa como viola caipira',
-        all(som(n)[1] for n in ['Kleine Trommel', 'Große Trommel', 'Becken', 'Triangel', 'Tamburo militare', 'Triangolo', 'Schlagzeug']) and som('Viola de Cocho')[0] == 25)
+        all(som(n)[1] for n in ['Kleine Trommel', 'Große Trommel', 'Becken', 'Triangel', 'Tamburo militare', 'Triangolo', 'Schlagzeug', 'Schlagwerk', 'Tamburin']) and som('Viola de Cocho')[0] == 25)
 confere('contrabaixos divididos ("Basses 1 & 2", "Bass I & II") tocam como contrabaixo na orquestra; "Basses & Cellos" é violoncelo',
         all(robo.program_for(None, n, True) == (43, False) and robo.set_transposition(m21.stream.Part(), n, True) == '-P8' for n in ['Basses 1 & 2', 'Bass 1 e 2', 'Bass 1 and 2', 'Bass I & II']) and
         robo.program_for(None, 'Basses & Cellos', True)[0] == 42)
