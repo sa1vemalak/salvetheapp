@@ -43,5 +43,11 @@ confere('o FLAC ocupa bem menos que o WAV numa parte com pausas', os.path.getsiz
 confere('o FLAC é lido igual ao WAV (load_wav, com o tamanho da música)', np.array_equal(robo.load_wav(f, len(a) + 100)[:len(a)], depois.astype(np.float32) / 32768)
         and len(robo.load_wav(f, len(a) + 100)) == len(a) + 100)
 confere('a memória usada é lida', robo.memoria_usada() > 10e6)
+# a conta de parada: 30 partes; FLACs de ~120 MB (15 min) cabem; de ~200 MB (25 min) não; antes da 3ª parte nunca para
+confere('a conta de parada: 30 partes de 15 min cabem', robo.cabe_na_memoria(1.0e9, 3 * 120e6, 3, 27, 900))
+confere('a conta de parada: 30 partes de 25 min não cabem (para com aviso)', not robo.cabe_na_memoria(1.5e9, 3 * 200e6, 3, 27, 1500))
+confere('a conta de parada: só decide depois de 3 partes', robo.cabe_na_memoria(5e9, 2 * 900e6, 2, 28, 1500))
+confere('a conta de parada conta o espaço de uma mixagem longa (3 cópias em float32)', not robo.cabe_na_memoria(1e9, 3 * 50e6, 3, 3, 3 * 3600))
+
 print('\ntudo certo' if not falhas else f'\n{falhas} falha(s)')
 sys.exit(1 if falhas else 0)

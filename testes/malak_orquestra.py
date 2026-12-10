@@ -88,6 +88,14 @@ confere('nomes raros: clarone abreviado e em Lá, clarinete contrabaixo, sax bai
         robo.program_for(None, 'Bass Saxophone')[0] == 67 and tr('Sax baixo') == '-M16' and robo.program_for(None, 'Bass Trumpet')[0] == 57 and
         tr('Bass Trumpet') == '-M9' and tr('Bass Trumpet in C') == '-P8' and tr('Alto Horn') == '-M6' and tr('Tenor Horn') == '-M6' and
         tr('Trompete em Dó') is None and tr('Contrabaixo', True) == '-P8')
+confere('banda com "Coro" de backing vocal: o Baixo e os saxes tocam como antes; coro com "Chorus Tenor", "Soprano (Coro)", "Bass Solo" canta',
+        not robo.eh_coro(['Trompete (B♭)', 'Tenor Sax', 'Trombone', 'Baixo', 'Bateria', 'Coro']) and not robo.eh_coro(['Coral', 'Alto', 'Tenor']) and
+        robo.program_for(None, 'Baixo', False, robo.eh_coro(['Baixo', 'Coro'])) == (33, False) and
+        all(robo.program_for(None, n, False, True) == (52, False) for n in ['Chorus Soprano', 'Chorus Tenor', 'Soprano (Coro)', 'Bass Solo', 'Alto Solo']) and
+        tr('Chorus Tenor', False, True) == '-P8' and robo.program_for(None, 'Contrabaixo', False, True)[0] != 52)
+confere('"B. Cl.", "Clarone em Lá", "Trompete baixo em Dó" e percussão brasileira (caxixi, reco-reco, afoxé, bongô)',
+        tr('B. Cl.', True) == '-M9' and tr('Clarone em Lá', True) == '-m10' and tr('Trompete baixo em Dó') == '-P8' and
+        all(som(n)[1] for n in ['Caxixi', 'Reco-reco', 'Afoxé', 'Bongô']))
 confere('pratos, tam-tam e gran cassa com o nome cru da grade tocam como percussão', all(som(n)[1] for n in ['Pratos', 'Piatti', 'Cymbals', 'Tam-tam', 'Gran Cassa', 'Platillos']))
 
 # 3. transposições (o PDF é lido como está escrito; o som tem que sair no tom)

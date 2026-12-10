@@ -718,7 +718,7 @@
     [/flaut|flute|flote|floete|traversa|\bfl\b|\bfls\b/, 'flauta'],
     [/corn[eo]? ingl|cor anglais|english horn|corno inglese|englisch ?horn|\bc\. ?ingl?\b/, 'corne-ingles'],
     [/\b(oboe|oboes|oboi|hautbois|ob)\b/, 'oboe'],
-    [/contra ?bass ?clarinet|contrabbass\w* clarinet|kontrabassklarinette|clarinete contrabaixo|clarone contrabaixo|clarinette contrebasse/, null, 'Clarinete contrabaixo', 'madeiras', 16.5],
+    [/contra ?bass ?clarinet|contrabbass\w* clarinet|clarinett\w* contrabbass\w*|kontrabassklarinette|clarinete contrabaixo|clarone contrabaixo|clarinette contrebasse/, null, 'Clarinete contrabaixo', 'madeiras', 16.5],
     [/clarone|bass ?clarinet|bass\.? ?cl\b|clarinett?o basso|clarinete baixo|bassklarinette|clarinette basse|\bb\. ?cl\b|\bbcl\b/, 'clarone'],
     [/requint[ao]|(clarinet\w*|klarinett\w*|\bcl)\.?\s*((\d|iv|i{1,3})(\s*[-e,&]\s*(\d|iv|i{1,3}))?\s*)?(em|in|en)\s*(mi ?b|mib|eb|es|e ?flat|mi bemol|mi bemolle)\b|piccolo clarinet/, 'requinta'],
     [/(clarinet\w*|klarinett\w*|\bcl)\.?\s*((\d|iv|i{1,3})(\s*[-e,&]\s*(\d|iv|i{1,3}))?\s*)?(em|in|en)\s*(la|a)\b/, 'clarinete-la'],
@@ -766,7 +766,11 @@
   const TOM = { c: 'Dó', d: 'Ré', e: 'Mi', f: 'Fá', g: 'Sol', a: 'Lá', b: 'Si', h: 'Si', do: 'Dó', ut: 'Dó', re: 'Ré', mi: 'Mi', fa: 'Fá', sol: 'Sol', la: 'Lá', si: 'Si' };
   Partitura.tomEscrito = function (nome) {
     const plain = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/♭/g, 'b').replace(/♯/g, '#');
-    const m = plain.match(/\b(?:em|in|en)\s+(do|ut|re|mi|fa|sol|la|si|[a-h])(\s*(?:b|bemol|bemolle|flat|-flat)\b|\s*(?:#|sustenido|sharp)|es\b|s\b|is\b)?/);
+    // 'in B♭', 'em Mi♭', or the key alone in parentheses: 'Corno 1 (Sib basso)'
+    const MOD = '(\\s*(?:b|bemol|bemolle|flat|-flat)\\b|\\s*(?:#|sustenido|sharp)|es\\b|s\\b|is\\b)?';
+    const m = plain.match(new RegExp('\\b(?:em|in|en)\\s+(do|ut|re|mi|fa|sol|la|si|[a-h])' + MOD)) ||
+      // only a key, closed in the parentheses ('(Sib basso)', '(Mib)'); never '(a 2)' or '(solo)'
+      plain.match(new RegExp('\\(\\s*(do|ut|re|mi|fa|sol|la|si|[a-h])' + MOD + '(?:\\s+(?:basso|alto|grave))?\\s*\\)'));
     if (!m) return '';
     let [, n, mod = ''] = m; mod = mod.trim();
     if (n === 'b' && !mod) mod = 'b';                   // 'in B' = B♭
@@ -786,12 +790,17 @@
       // a horn, a trumpet or a clarinet in another key keeps the key written on the part ('Trompa em Mi♭', 'Trumpet in D'):
       // the Malak plays it from the name, and the musician sees the right part
       // a horn 'basso' (Haydn, Mozart: in B♭ or C basso) sounds an octave lower than the 'alto' one: the name keeps it
-      const tom0 = ins && /^(trompa|trompete|trompete-piccolo|clarinete)$/.test(key) && Partitura.tomEscrito(plain);
+      const tom0 = (ins && /^(trompa|trompete|trompete-piccolo|clarinete|clarone)$/.test(key) || extra === 'Trompete baixo') && Partitura.tomEscrito(plain);
       const tom = tom0 && key === 'trompa' && /\b(basso|grave)\b/.test(plain) ? tom0 + ' basso' : tom0;
       const igual = tom && ins && (ins.nome.endsWith(' em ' + tom) || tom === 'Si♭' && ins.nome.endsWith(' em B♭'));
       const nomeIns = ins && tom && !igual && / em /.test(ins.nome) ? ins.nome.replace(/ em .*$/, ' em ' + tom) : ins && ins.nome;
-      return ins ? { key, nome: nomeIns, naipe: ins.naipe, ordem: ins.ordem, numero }
-        : { key: null, nome: extra || String(nome || '').trim(), naipe: naipeExtra || 'teclados', ordem: ordemExtra || (naipeExtra === 'base' ? 70 : 45), numero };
+      // the bass clarinet and the bass trumpet are in B♭: any other key goes in the name ('Clarone em Lá', 'Trompete baixo em Dó')
+      const comTom = n => tom && tom !== 'Si♭' && !/ em /.test(n) ? n + ' em ' + tom : n;
+      // an instrument with no name of its own keeps the file's name, without the desk number (that goes in numero)
+      const cru = String(nome || '').trim().replace(/\.(pdf|mxl|musicxml|xml|mscz|mscx)$/i, '');
+      const proprio = numero && m ? cru.slice(0, cru.length - (plain.length - plain.lastIndexOf(m[0]))).replace(/[\s.(-]+$/, '') || cru : cru;
+      return ins ? { key, nome: key === 'clarone' ? comTom(nomeIns) : nomeIns, naipe: ins.naipe, ordem: ins.ordem, numero }
+        : { key: null, nome: extra ? comTom(extra) : proprio, naipe: naipeExtra || 'teclados', ordem: ordemExtra || (naipeExtra === 'base' ? 70 : 45), numero };
     }
     return null;
   };
@@ -812,7 +821,7 @@
     const n = String(nome || '').trim(); if (!n) return '';
     if (/^(grade|score|full score|partitura geral|partitura completa|partitura generale|partitura\s*$|partitur|conductor|regente)\b/i.test(n.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return 'grade';
     // a choir's voices are each its own desk ('Soprano 2', 'Contralto', 'Tenor I' = 'tenor 1'), not one 'voz' for all
-    const v = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/^(soprano|contralto|mezzo|tenor|baritono)\s*((?:[1-9]|iv|i{1,3})(?:\s*-\s*(?:[1-9]|iv|i{1,3}))?)?$/);
+    const v = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/^(soprano|contralto|mezzo-soprano|mezzo|tenor|baritono)\s*((?:[1-9]|iv|i{1,3})(?:\s*-\s*(?:[1-9]|iv|i{1,3}))?)?$/);
     if (v) return v[1] + (v[2] ? ' ' + v[2].replace(/\s+/g, '').replace(/iv|i{1,3}/g, x => ARABIC[x]) : '');
     const r = Partitura.reconhecer(n);
     const slug = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -825,9 +834,10 @@
     const pn = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ß/g, 'ss');
     if (r.key === 'percussao' && !/^\s*(percuss|percus|perc\b)/.test(pn)) {
       const peca = PECAS.find(([re]) => re.test(pn));
-      return peca ? peca[1] + (num ? ' ' + num : '') : slug(pn).slice(0, 60);
+      const sem = num ? pn.replace(/[\s.(-]*(?:[1-9]|iv|i{1,3})(?:\s*(?:[-e,&/]|e)\s*(?:[1-9]|iv|i{1,3}))?\s*\)?\s*$/, '') || pn : pn;
+      return peca ? peca[1] + (num ? ' ' + num : '') : (slug(sem).slice(0, 50) + (num ? ' ' + num : ''));
     }
-    return (mesa || slug(r.nome)) + (num ? ' ' + num : '');
+    return (mesa || slug(r.nome.replace(/ em .*$/, '')).slice(0, 50)) + (num ? ' ' + num : '');  // 'Trompete baixo em Dó' is the bass trumpet's desk
   };
 
   /* one more staff of an instrument the score may already have: the first keeps the instrument's key ('trompa'), the

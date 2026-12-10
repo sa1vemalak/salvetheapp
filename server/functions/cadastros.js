@@ -21,8 +21,14 @@ async function entrada(db, bandaId, uid, m) {
   const b = await db.collection('bands').doc(bandaId).get().catch(() => null);
   const band = b && b.exists ? b.data() : {};
   let como = '';
-  if (m.invite) {
-    const inv = await db.collection('bands').doc(bandaId).collection('invites').doc(String(m.invite)).get().catch(() => null);
+  // the app keeps the invite code apart (bands/{b}/joins/{uid}, written in the same batch); older apps wrote it in the entry
+  let code = m.invite;
+  if (!code && m.role !== 'dono') {
+    const j = await db.collection('bands').doc(bandaId).collection('joins').doc(uid).get().catch(() => null);
+    code = j && j.exists ? j.data().invite : '';
+  }
+  if (code) {
+    const inv = await db.collection('bands').doc(bandaId).collection('invites').doc(String(code)).get().catch(() => null);
     const by = inv && inv.exists ? inv.data().by : '';
     const quem = by ? await db.collection('bands').doc(bandaId).collection('members').doc(by).get().catch(() => null) : null;
     como = 'link de convite' + (quem && quem.exists && quem.data().name ? ` de ${quem.data().name}` : '');

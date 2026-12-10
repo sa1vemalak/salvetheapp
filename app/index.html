@@ -2831,7 +2831,7 @@ function guessPart(fn, orq, coro) {
   const r = window.Partitura && Partitura.reconhecer(cb ? ultimo.replace(/^\s*\w+/, 'Contrabaixo') : ultimo);
   // a flugelhorn, a cornet or one drum of the percussion keeps its own name (as always): two parts never get one name
   if (r && !r.key && r.naipe === 'base') return ultimo.trim();  // a viola caipira, a cavaquinho... keep their own names
-  if (r && r.key === 'contrabaixo' && !orq && /contrabaixo/i.test(ultimo)) return 'Baixo';  // a band's bass, as always
+  if (r && r.key === 'contrabaixo' && !orq && !coro && /contrabaixo/i.test(ultimo)) return 'Baixo';  // a band's bass, as always
   if (r && (r.key === 'trompete' && /flugel|cornet|corneta/i.test(ultimo) || r.key === 'percussao' && !/^\s*(percuss|percus)/i.test(ultimo))) return ultimo.trim();
   // the band's old name only when the part is in the usual key: "Trumpet in D" stays "Trompete em Ré"
   const padrao = r && r.key && (Partitura.INSTRUMENTOS.find(x => x.key === r.key) || {}).nome === r.nome;
@@ -2849,14 +2849,16 @@ const HORN_BANDA = /\bhorns\b(?!.*\b(in|em|en)\s)|\bhorn\s*section|\b(alto|tenor
 const instrumentoDoNome = n => { const p = String(n).replace(/\.(pdf|mxl|musicxml|xml)$/i, '').split(/\s+-\s+/);
   return p.length > 1 && /^\s*(partitura(\s+(geral|completa|generale))?|partitur)\s*$/i.test(p[p.length - 1]) ? p[p.length - 2] : p[p.length - 1]; };
 const ehOrquestra = nomes => !!window.Partitura && nomes.some(n => { const u = instrumentoDoNome(n); const r = Partitura.reconhecer(u); return !!r && ORQ_SO.includes(r.key) && !HORN_BANDA.test(u); });
-// a choir in the upload: some part is a choir voice that a band never has (Soprano, Contralto, Coro), not a sax
+// a choir in the upload: some part is a voice that a band never has (Soprano, Contralto, Mezzo), not a sax.
+// ('Coro' / 'Coral' alone is a band's backing vocal: it does not turn the band's 'Alto' and 'Tenor' saxes into voices)
 const ehCoro = nomes => nomes.some(n => { const u = instrumentoDoNome(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  return /\b(soprano|sopran|contralto|mezzo|coro|choir|chorus|coral|chor|satb)\b/i.test(u) && !/sax|flaut|flute|clar|tromp|trump/i.test(u); });
+  return /\b(soprano|sopran|contralto|mezzo|satb)\b/i.test(u) && !/sax|flaut|flute|clar|tromp|trump/i.test(u); });
 // in a choir, a voice's own name with its number ('Alto 2' = 'Contralto 2', 'Bass' = 'Baixo', 'T. I' = 'Tenor I'); null if not a voice
-const VOZES = [[/^(soprano|sopran|sopr|sop|s)$/, 'Soprano'], [/^(contralto|alto|alt|a|mezzo|mezzo-soprano)$/, 'Contralto'],
+const VOZES = [[/^(soprano|sopran|sopr|sop|s)$/, 'Soprano'], [/^(mezzo|mezzo-soprano)$/, 'Mezzo-soprano'], [/^(contralto|alto|alt|a)$/, 'Contralto'],
   [/^(tenor|tenore|ten|t)$/, 'Tenor'], [/^(baritono|baritone|bariton|bar)$/, 'Barítono'], [/^(baixo|bass|basso|bajo|b)$/, 'Baixo']];
 function vozDoCoro(u) {
-  const m = String(u).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+  const m = String(u).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[()]/g, ' ')
+    .replace(/\b(coro|choir|chorus|coral|chor|solo|voz|voice)\b/g, ' ').replace(/\s+/g, ' ').trim()
     .match(/^([a-z-]+)\.?\s*((?:[1-9]|iv|i{1,3})(?:\s*(?:[-&,/]|e|and)\s*(?:[1-9]|iv|i{1,3}))?)?$/);
   const v = m && VOZES.find(([re]) => re.test(m[1]));
   if (!v) return null;

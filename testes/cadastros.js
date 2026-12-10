@@ -34,6 +34,10 @@ const admin = { firestore: { FieldValue: { arrayUnion: (...v) => ({ uniao: v }) 
     'bands/C': { name: 'Banda Nova', owner: 'u3', codigo: 'TESTE1' }, 'codigos/TESTE1': { nota: 'para o Zé testar' } });
   let b = await cad.entrada(db, 'B', 'u1', { role: 'musico', invite: 'K1', name: 'Ana Souza', email: 'ana@x.com', joinedAt: 5 });
   confere('entrou com link: banda, papel e de quem era o link', b.banda === 'Os Metais' && b.papel === 'musico' && b.como === 'link de convite de Malak', JSON.stringify(b));
+  const novo = fakeDb({ 'bands/B': { name: 'Os Metais', owner: 'd1' }, 'bands/B/invites/K2': { role: 'editor', by: 'd1' }, 'bands/B/members/d1': { role: 'dono', name: 'Malak' },
+    'bands/B/joins/u9': { invite: 'K2', t: 7 } });
+  b = await cad.entrada(novo.db, 'B', 'u9', { role: 'editor', name: 'Bia', email: 'bia@x.com', joinedAt: 7 });
+  confere('entrou com link pelo app novo (código guardado à parte): também mostra de quem era o link', b.como === 'link de convite de Malak' && b.papel === 'editor', JSON.stringify(b));
   b = await cad.entrada(db, 'C', 'u3', { role: 'dono', name: 'Zé', email: 'ze@x.com', joinedAt: 6 });
   confere('criou banda com código: mostra o código e a nota dele', b.como === 'criou a banda com o código TESTE1 (para o Zé testar)', b.como);
 

@@ -47,6 +47,13 @@ robo() {  # $1 = nome do job no Cloud Run, $2 = pasta com o Dockerfile
         gcloud run jobs update robo --region="$R" --memory=8Gi --cpu="$c" --quiet
         echo "OK: memória do Malak agora é 8 GB (antes: ${mem:-padrão}). Só gasta enquanto trabalha." ;;
     esac
+    # uma orquestra longa leva de 35 a 45 minutos: o tempo máximo de cada trabalho vai para 1 hora (só aumenta)
+    local tmax
+    tmax=$(gcloud run jobs describe robo --region="$R" --format='value(spec.template.spec.template.spec.timeoutSeconds)')
+    if [[ -z $tmax || ! $tmax =~ ^[0-9]+$ ]] || (( tmax < 3600 )); then
+      gcloud run jobs update robo --region="$R" --task-timeout=3600s --quiet
+      echo "OK: o Malak agora pode trabalhar até 1 hora por música (antes: ${tmax:-padrão} s)."
+    fi
   fi
 }
 

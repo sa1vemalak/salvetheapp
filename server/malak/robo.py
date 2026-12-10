@@ -101,7 +101,7 @@ GM = [
     # the orchestra's double bass is bowed: GM 43 (contrabass), not 32 (a plucked bass whose long notes die away)
     # ('Contrabaixo' in Portuguese is the band's bass too: it is the bowed one only in an orchestra, see program_for)
     (r'contrafag|contrabassoon|controfagott|kontrafagott|contrebasson', 70),  # before the double bass: 'Contrabassoon'
-    (r'clarone|clarinete? (baixo|contrabaixo)|(contra)?bass ?clarinet|bass\.? ?cl\b|clarinetto (contra)?basso|(kontra)?bassklarinette|clarinette (contre)?basse', 71),
+    (r'clarone|clarinete? (baixo|contrabaixo)|(contra)?bass ?clarinet|bass\.? ?cl\b|\bb\. ?cl\b|clarinetto (contra)?basso|(kontra)?bassklarinette|clarinette (contre)?basse', 71),
     (r'sax\w*\.?\s*(baixo|bass)|bass\s*sax|basssaxophon', 67), (r'bass\s*trumpet|trompete\s*baixo|tromba\s*bassa|basstrompete|trompette basse', 57),
     (r'(?<!trompete )(?<!tromba )(?<!trumpet )piccolo\s*(trumpet|tromba)|trompete piccolo|tromba piccola|piccolo-trompete', 56),
     (r'\btrompas?\b|\bcorni\b|\bcorno\b|horner|\bhn\b|\bhorns?\b(?! in f)', 60),  # before 'baixo|bass': 'Trompa em Si♭ basso'
@@ -126,7 +126,7 @@ GM = [
     ('ocarina', 79), ('sintetizador|synth lead|lead', 80), ('pad', 88), ('sitar', 104), ('kalimba', 108), ('steel drum|steel pan', 114),
     ('base', 0), ('teclado|keyboard|keys|piano', 0),
 ]
-DRUMS = 'bateria|drum|percus|triangle|tambourine|tamburin|castanet|castanhola|gong\\b|pratos?\\b|piatti|cymbal|tam-?tam|gran cassa|grosse trommel|trommel|schlagzeug|schlagwerk|becken\\b|triangel|triangolo|tamburo|tambour|caisse|cymbales|bombo|platillos|caja\\b|pandeiro|caixa|surdo|tamborim|agogo|agogô|cuica|cuíca|conga|bongo|cajon|cajón|ganza|ganzá|shaker|triangulo|triângulo|chocalho|timbal|repique|zabumba|kit'
+DRUMS = 'bateria|drum|percus|triangle|tambourine|tamburin|castanet|castanhola|gong\\b|pratos?\\b|piatti|cymbal|tam-?tam|gran cassa|grosse trommel|trommel|schlagzeug|schlagwerk|becken\\b|triangel|triangolo|tamburo|tambour|caisse|cymbales|bombo|platillos|caja\\b|pandeiro|caixa|surdo|tamborim|agogo|agogô|cuica|cuíca|conga|bongo|cajon|cajón|ganza|ganzá|shaker|triangulo|triângulo|chocalho|timbal|repique|zabumba|caxixi|reco-?reco|afox[eé]|bong|kit'
 
 
 BASE_NAME = r'base|cifra|chord|harmonia|teclado|piano|guitarra|viol'
@@ -181,8 +181,8 @@ def eh_orquestra(names):
 ORQ_CB = r'^(?!.*(clarinet|clarone|tuba|trombone|fagot|sax)).*contrabai|^\s*(bass|basses|basse|bajos?)\b(?!.*(guitar|guitarra|drum|clar|\bcl\b|tromb|tbn|trb|bone|sax|tuba|voice|voz|fl|oboe|trumpet|tpt|horn|elec|synth|cell|violonc|chel|vc\b|(&|\band\b|\be\b)(?!\s*(\d|[ivx]+\b))))'
 
 
-# a choir: some part is a voice a band never has (Soprano, Contralto, Coro): there 'Alto', 'Tenor', 'Bass' are voices
-CORO_NOMES = r'\b(soprano|sopran|contralto|mezzo|coro|choir|chorus|coral|chor|satb)\b'
+# a choir: some part is a voice a band never has (Soprano, Contralto, Mezzo): there 'Alto', 'Tenor', 'Bass' are voices
+CORO_NOMES = r'\b(soprano|sopran|contralto|mezzo|satb)\b'  # ('Coro' alone is a band's backing vocal)
 # a voice's own name, with its number ('Alto 2', 'Bass', 'T. I', 'Baixo'), and nothing else ('Tenor Sax' is not a voice)
 VOZ_CORO = r'^\s*(soprano|sopran|sopr|sop|s|contralto|alto|alt|a|mezzo(-soprano)?|tenor|tenore|ten|t|bar[ií]tono|baritone|bariton|bar|baixo|bass|basso|bajo|b)\.?\s*(([1-9]|iv|i{1,3})(\s*([-&,/]|e|and)\s*([1-9]|iv|i{1,3}))?)?\s*$'
 
@@ -193,9 +193,14 @@ def eh_coro(names):
     return any(re.search(CORO_NOMES, plain(nm)) and not re.search(r'sax|flaut|flute|clar|tromp|trump', plain(nm)) for nm in names)
 
 
-def voz_do_coro(name, coro):
+def so_a_voz(name):
+    """the voice's name without the choir's word, 'solo' and parentheses ('Chorus Soprano', 'Alto Solo', 'Soprano (Coro)')"""
     plain = __import__('unicodedata').normalize('NFD', (name or '').lower()).encode('ascii', 'ignore').decode()
-    return bool(coro and re.search(VOZ_CORO, plain))
+    return re.sub(r'\s+', ' ', re.sub(r'\b(coro|choir|chorus|coral|chor|solo|voz|voice)\b|[()]', ' ', plain)).strip()
+
+
+def voz_do_coro(name, coro):
+    return bool(coro and re.search(VOZ_CORO, so_a_voz(name)))
 
 
 def program_for(part, name, orq=False, coro=False):
@@ -784,7 +789,7 @@ _FLAT = r'(?:\s*b\b|♭|\s*bemol|\s*-?\s*flat|s\b)'  # 'mi b', 'mi♭', 'mi bemo
 TRANSP = [
     # orchestra: the instrument's key written in its name comes first (clarinete em Lá, trompa em Mi♭, trompete em Ré...)
     (r'(corn[eo]?\s*ingl|cor anglais|english horn|corno inglese|englisch\s*horn)', '-P5'),
-    (r'(clarone|clarinete?\s*baixo|bass\s*\.?\s*cl\w*|clarinetto basso|bassklarinette)\b.*\b(em|in|en)\s*(l[aá]|a)\b', '-m10'),
+    (r'(clarone|clarinete?\s*baixo|bass\s*\.?\s*cl\w*|\bb\.\s*cl\w*|clarinetto basso|bassklarinette)\b.*\b(em|in|en)\s*(l[aá]|a)\b', '-m10'),
     (r'\b(alto|tenor)\s*-?\s*horns?\b|saxhorn', '-M6'),  # the brass band's alto/tenor horn is in E♭
     (_CL + r'(l[aá]|a)\b', '-m3'),
     (_CL + r'(mi|e)' + _FLAT, 'm3'), (r'requint[ao]|piccolo clarinet|clarinett?[eo]? piccolo', 'm3'),
@@ -816,7 +821,7 @@ TRANSP = [
     (r'(\bcb\b|contrabaj|contrabass|contrabbass|double\s*bass|kontrabass|contrebasse|contrafag|contrabassoon|controfagott)', '-P8'),
     (r'sax\w*\s*(tenor)|tenor\s*sax|sax\.?\s*t\b', '-M9'), (r'sax\w*\s*(bar[ií]tono|baritone)|bari\s*sax', '-M13'),
     (r'sax\w*\s*alto|alto\s*sax|sax\.?\s*a\b', '-M6'), (r'sax\w*\s*soprano|soprano\s*sax', '-M2'),
-    (r'clarone|clarinete?\s*baixo|bass\s*clarinet|bass\.?\s*cl\b|clarinetto basso|bassklarinette', '-M9'),
+    (r'clarone|clarinete?\s*baixo|bass\s*clarinet|bass\.?\s*cl\b|\bb\.\s*cl\b|clarinetto basso|bassklarinette', '-M9'),
     (r'bombardino|euphonium|baritone horn|eufonio', None),
     (r'(trompete|trompeta|trumpet|tromb[ae]\b|cornet|flugel|clarinete|clarineta|clarinet|klarinett|\bcl\b|\bclar\b|tpt)', '-M2'),
     (r'(trompa|french horn|horn|tpa|corn[oi]\b|\bhn\b)', '-P5'),
@@ -834,7 +839,7 @@ def set_transposition(part, name, orq=False, coro=False):
     if voz_do_coro(name, coro):
         # voices sound as written, but the tenor (and an 'Alto' that is a voice, not a sax) is read in a plain treble clef:
         # the tenor sounds an octave below it
-        if re.search(r'^\s*(tenor|tenore|ten|t)\b', plain) and treble_simples(part):
+        if re.search(r'^\s*(tenor|tenore|ten|t)\b', so_a_voz(name)) and treble_simples(part):
             found = '-P8'
         else:
             return None
@@ -1148,6 +1153,15 @@ def memoria_usada():
     except OSError:
         pass
     return 0
+
+
+def cabe_na_memoria(usada, no_disco, feitas, faltam, dur):
+    """True while the orchestra still fits: memory in use + the FLACs of the parts made and of those still to make (by the
+    average so far) + room to render one part or to make a mix (3 full-length float32 arrays) stay under LIMITE_MEMORIA.
+    Decided only after 3 parts, when the average size of a part is known."""
+    if feitas < 3:
+        return True
+    return usada + no_disco / feitas * (feitas + faltam) + max(1.5e9, 3 * dur * RATE * 8) <= LIMITE_MEMORIA
 
 
 def wav_para_flac(w):
@@ -1750,7 +1764,7 @@ def run(job):
         # --- audio per instrument ---
         keys, wavs, labels = [], [], []
         # an orchestra (7+ staves): Cloud Run's disk is memory, so each part waits as a FLAC on disk and the mixes read
-        # one part at a time (30 parts of 30 minutes fit in the 8 GB); a band's few parts stay in memory as before
+        # one part at a time (30 parts of about 20 minutes fit in the 8 GB); a band's few parts stay in memory as before
         grande = len(score.parts) >= NAIPE_MIN
         no_disco, feitas = 0, 0
         naipe_of = {}  # each instrument's section, for the orchestra's section mixes (naipe_de)
@@ -1795,10 +1809,9 @@ def run(job):
                 # a score too long for the robot's memory stops here with a clear message (not a crash half-way)
                 # (memory in use + the FLACs of all parts on disk + room to render one part or to make a mix)
                 dur = seconds_at(float(score.highestTime), tmap)
-                if feitas >= 3 and memoria_usada() + no_disco / feitas * (feitas + len(score.parts) - i - 1) + max(1.5e9, 3 * dur * RATE * 8) > LIMITE_MEMORIA:
-                    minutos = round(dur / 60)
-                    raise RuntimeError(f'Esta grade é longa demais para gerar o áudio de uma vez ({len(score.parts)} pautas, '
-                                       f'{minutos} minutos). Envie em partes menores (um movimento por música, por exemplo).')
+                if not cabe_na_memoria(memoria_usada(), no_disco, feitas, len(score.parts) - i - 1, dur):
+                    raise RuntimeError(f'Grade longa demais para o áudio ({len(score.parts)} pautas, {round(dur / 60)} min). '
+                                       'Envie em partes menores, um movimento por música.')
             if k in keys:  # the second staff of a piano or a harp: joins the first one's track
                 wavs[keys.index(k)].append(w)
             else:

@@ -150,6 +150,17 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
     Partitura.estante('Alto Horn'), Partitura.estante('Tenor Horn')]);
   confere('nomes raros: clarone abreviado, clarinete contrabaixo, sax e trompete baixo, alto horn, cavaquinho, surdo; " - Partitura.pdf" em todos os arquivos',
     raros.join() === 'Clarone,Clarinete contrabaixo,Sax baixo,Trompete baixo,Alto Horn,Cavaquinho,Surdo,Cavaquinho,Grade,true,false,alto-horn,tenor-horn', raros.join());
+  const coro2 = await p.evaluate(() => {
+    const t = window.__t, banda = ['Trompete.pdf', 'Alto.pdf', 'Tenor.pdf', 'Backing Vocal - Coral.pdf', 'Contrabaixo.pdf'];
+    const ch = ['Chorus Soprano.pdf', 'Chorus Alto.pdf', 'Chorus Tenor.pdf', 'Chorus Bass.pdf', 'Soprano (Coro).pdf', 'Tenor Solo.pdf', 'Contrabaixo.pdf'];
+    const c = t.ehCoro(ch);
+    return [t.ehCoro(banda), ...banda.map(f => t.guessPart(f, t.ehOrquestra(banda), t.ehCoro(banda))), c, ...ch.map(f => t.guessPart(f, t.ehOrquestra(ch), c))];
+  });
+  confere('banda com "Coral" de backing vocal: Alto e Tenor continuam saxes; coro com "Chorus Soprano", "Soprano (Coro)", "Tenor Solo" dá uma parte por voz',
+    coro2.join() === 'false,Trompete (B♭),Alto Sax,Tenor Sax,Coro,Baixo,true,Soprano,Contralto,Tenor,Baixo,Soprano,Tenor,Contrabaixo', coro2.join());
+  const tomBaixo = await p.evaluate(() => [...['Bass Clarinet in A.pdf', 'Bass Trumpet in C.pdf', 'Clarinetto contrabbasso.pdf'].map(f => window.__t.guessPart(f, true)),
+    ...['Trompete baixo em Dó', 'Surdo 2', 'Alto Horn 2', 'Cavaquinho 2'].map(n => Partitura.estante(n))]);
+  confere('clarone e trompete baixo mantêm o tom no nome; estante sem número repetido', tomBaixo.join() === 'Clarone em Lá,Trompete baixo em Dó,Clarinete contrabaixo,trompete-baixo,surdo 2,alto-horn 2,cavaquinho 2', tomBaixo.join());
   const tons = await p.evaluate(() => ['Horn in Eb 2.pdf', 'Trumpet in D.pdf', 'Clarinet in Eb.pdf', 'Bolero de Flauta - Violino II.pdf', 'Bass Guitar.pdf', 'Glockenspiel.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('envio de PDFs: o tom escrito fica no nome, e o instrumento é o do fim do nome', tons.join() === 'Trompa 2 em Mi♭,Trompete em Ré,Requinta em Mi♭,Violino II,Baixo,Glockenspiel', tons.join());
 
