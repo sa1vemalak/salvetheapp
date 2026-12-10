@@ -3,6 +3,14 @@
 **Rápido (o de todo dia, segundos):** roda sempre, antes de cada pedido no GitHub e de cada publicação.
 - `node testes/rapido.js`: abre o app daqui num navegador e confere botões, "Editar com o Caio" (com o servidor
   simulado), "Refazer o áudio" e erros de JavaScript. Não precisa de conta nem internet do Firebase.
+- `node testes/orquestra.js`: o app para orquestra sem mudar nada para o naipe de metais: nomes das partes (Violino II, Vc.,
+  Corni in F), partitura nova com 25 pautas (claves, transposições), "Criar partitura" por naipe, Ouvir por naipe, estante de cada
+  músico e chefe de naipe, regente manda o compasso, piano em duas pautas, várias vozes e percussão no editor. `FOTOS=pasta` salva os prints.
+- `node testes/pautas.js` (depois de `cd server/functions && npm ci`): a partitura editável (Partitura) com piano e harpa em duas
+  pautas ("cima // baixo"), até quatro vozes ("||") e percussão pelo nome (bombo, caixa, prato); confere que a banda sai igual à da main.
+- `python3 testes/malak_orquestra.py`: o Malak com orquestra (som e transposição de cada instrumento, áudios por naipe, partes
+  desenhadas da grade, piano em um PDF só, percussão no som de bateria). Grade de teste de domínio público (Bach, corpus do music21).
+- Regras da orquestra (estante, chefe de naipe, regente) no emulador: `regras_orquestra.mjs`, como o `regras_firestore.mjs`.
 - `node testes/daw.js`: Ferramentas › Seguir a DAW › os guias da DAW (cada DAW, Mac e Windows, o .txt) e da rede local (o .zip
   do modo local com programa, atalhos e dados). `FOTOS=pasta` salva os prints e os .txt.
 - `node testes/laterais.js`: o menu à esquerda, as ferramentas à direita e a partitura no meio, no iPad e no celular

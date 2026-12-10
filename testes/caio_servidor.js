@@ -76,6 +76,44 @@ const srv = require(path.join(FN, 'index.js'));
     { tipo: 'nova_parte', musica: 'm1', instrumento: 'sax-alto', copiar_de: 'sax-tenor', oitava: 0, descricao: 'x' },
     { tipo: 'corrigir_notas', musica: 'm1', parte: 'sax-alto', compasso: 2, notas: 'mf A4:4', descricao: 'x' }] });
   confere('parte nova e as notas dela na mesma proposta', nova.ok === true, JSON.stringify(nova));
+  console.log('Orquestra');
+  ctx.proposta = null;
+  const orq = await run('propor_mudancas', { resumo: 'x', mudancas: [
+    { tipo: 'nova_parte', musica: 'm1', instrumento: 'trompa', copiar_de: '', oitava: 0, descricao: 'x' },
+    { tipo: 'nova_parte', musica: 'm1', instrumento: 'trompa', copiar_de: '', oitava: 0, descricao: 'x' },
+    { tipo: 'nova_parte', musica: 'm1', instrumento: 'viola', copiar_de: '', oitava: 0, descricao: 'x' },
+    { tipo: 'corrigir_notas', musica: 'm1', parte: 'trompa', compasso: 1, notas: 'mf G4:4', descricao: 'x' },
+    { tipo: 'corrigir_notas', musica: 'm1', parte: 'trompa-2', compasso: 1, notas: 'mf E4:4', descricao: 'x' },
+    { tipo: 'corrigir_notas', musica: 'm1', parte: 'viola', compasso: 1, notas: 'p C4:2 D4:2', descricao: 'x' },
+    { tipo: 'estrutura', musica: 'm1', acao: 'texto', compasso: 1, ate: 1, quantos: 0, valor: 'pizz.', parte: 'viola', descricao: 'x' }] });
+  confere('orquestra: duas trompas (trompa e trompa-2), viola, notas e "pizz." só na viola', orq.ok === true, JSON.stringify(orq));
+  confere('o Caio conhece os instrumentos da orquestra', ['viola', 'violoncelo', 'contrabaixo', 'clarinete', 'trompa', 'tuba', 'timpanos', 'oboe', 'fagote'].every(k =>
+    JSON.stringify(require(path.join(FN, 'partitura.js')).INSTRUMENTOS.map(x => x.key)).includes(k)));
+  ctx.proposta = null;
+  const pno = await run('propor_mudancas', { resumo: 'x', mudancas: [
+    { tipo: 'nova_parte', musica: 'm1', instrumento: 'piano', copiar_de: '', oitava: 0, descricao: 'x' },
+    { tipo: 'corrigir_notas', musica: 'm1', parte: 'piano', compasso: 1, notas: 'mf C5:1 E5:1 G5:2 // p C3:4', descricao: 'x' },
+    { tipo: 'corrigir_notas', musica: 'm1', parte: 'piano', compasso: 2, notas: 'D5:4 || B4:4 // G2:4', descricao: 'x' },
+    { tipo: 'corrigir_notas', musica: 'm1', parte: 'trompete', compasso: 2, notas: 'G5:4 || E5:4 || C5:2 D5:2', descricao: 'x' }] });
+  confere('piano com duas pautas ("cima // baixo") e três vozes no trompete', pno.ok === true, JSON.stringify(pno));
+  ctx.proposta = null;
+  const pno2 = await run('propor_mudancas', { resumo: 'x', mudancas: [
+    { tipo: 'corrigir_notas', musica: 'm1', parte: 'trompete', compasso: 1, notas: 'C5:4 // C4:4', descricao: 'x' }] });
+  ctx.proposta = null;
+  const prc = await run('propor_mudancas', { resumo: 'x', mudancas: [
+    { tipo: 'nova_parte', musica: 'm1', instrumento: 'percussao', copiar_de: '', oitava: 0, descricao: 'x' },
+    { tipo: 'corrigir_notas', musica: 'm1', parte: 'percussao', compasso: 1, notas: 'f bombo:1 caixa:1 bombo+prato:2', descricao: 'x' }] });
+  confere('percussão pelo nome (bombo, caixa, prato)', prc.ok === true, JSON.stringify(prc));
+  ctx.proposta = null;
+  const prc2 = await run('propor_mudancas', { resumo: 'x', mudancas: [
+    { tipo: 'corrigir_notas', musica: 'm1', parte: 'trompete', compasso: 1, notas: 'caixa:4', descricao: 'x' }] });
+  confere('caixa no trompete volta para o Caio', !!prc2.erro && /percussão/.test(prc2.erro), JSON.stringify(prc2));
+  confere('o Caio sabe os nomes da percussão, o "//" do piano e as quatro vozes', /bombo, caixa, aro/.test(srv.__SYSTEM) && /pauta de cima \/\/ pauta de baixo/.test(srv.__SYSTEM) && /até quatro vozes/.test(srv.__SYSTEM));
+  ctx.proposta = null;
+  confere('"//" numa parte de uma pauta só volta para o Caio com o motivo', !!pno2.erro && /uma pauta só/.test(pno2.erro), JSON.stringify(pno2));
+  ctx.proposta = null;
+  const n2 = Partitura.novaPauta(['violino', 'viola'], 'violino'), n3 = Partitura.novaPauta(['trompa', 'trompa-2'], 'trompa');
+  confere('estante nova do mesmo instrumento: Violino II e Trompa 3 em Fá', n2.key === 'violino-2' && n2.nome === 'Violino II' && n3.key === 'trompa-3' && n3.nome === 'Trompa 3 em Fá', JSON.stringify([n2, n3]));
   console.log('Estrutura');
   const est = await run('propor_mudancas', { resumo: 'x', mudancas: [
     { tipo: 'estrutura', musica: 'm1', acao: 'por_compassos', compasso: 2, ate: 2, quantos: 2, valor: '', parte: 'todas', descricao: 'x' },

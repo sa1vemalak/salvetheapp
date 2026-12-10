@@ -12,6 +12,7 @@ service cloud.firestore {
     function member(b) { return signed() && exists(memberDoc(b)); }
     function role(b) { return get(memberDoc(b)).data.role; }
     function editor(b) { return member(b) && role(b) in ['dono', 'editor']; }
+    function conductor(b) { return member(b) && get(memberDoc(b)).data.get('estante', '') == 'grade'; }
     function owner(b) { return member(b) && role(b) == 'dono'; }
     function isAdmin() { return signed() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
     function codePath(c) { return /databases/$(database)/documents/codigos/$(c); }
@@ -33,7 +34,7 @@ service cloud.firestore {
     }
     // a member entry, as the app writes it (shim.js: createBand / acceptInvite)
     function isValidMember(d) {
-      return d.keys().hasAll(['role']) && d.keys().hasOnly(['role', 'invite', 'name', 'email', 'joinedAt']) &&
+      return d.keys().hasAll(['role']) && d.keys().hasOnly(['role', 'invite', 'name', 'email', 'joinedAt', 'estante']) &&
         (!('name' in d) || (d.name is string && d.name.size() <= 120)) &&
         (!('email' in d) || (d.email is string && d.email.size() <= 254)) &&
         (!('joinedAt' in d) || d.joinedAt is int);
@@ -44,11 +45,33 @@ service cloud.firestore {
     }
     // fields of a new invite
     function isValidInvite(d) {
-      return d.keys().hasAll(['role', 'createdAt', 'by']) && d.keys().hasOnly(['role', 'bandName', 'createdAt', 'by']) &&
+      return d.keys().hasAll(['role', 'createdAt', 'by']) && d.keys().hasOnly(['role', 'bandName', 'createdAt', 'by', 'estante']) &&
+        (!('estante' in d) || (d.estante is string && d.estante.size() <= 60)) &&
+        // never the conductor's desk: a member can read another member's invite code, so a 'grade' link would let
+        // anyone come back in as conductor (the owner marks the conductor in the band screen)
+        d.get('estante', '') != 'grade' &&
         d.role in ['editor', 'musico'] && d.by == request.auth.uid && d.createdAt is int &&
         // the date is the real one (up to 10 min of clock difference), so nobody makes a link that never expires
         d.createdAt > request.time.toMillis() - 600000 && d.createdAt < request.time.toMillis() + 600000 &&
         (!('bandName' in d) || (d.bandName is string && d.bandName.size() <= 80));
+    }
+    function deskOk(d) {
+      return (!('estante' in d) || (d.estante is string && d.estante.size() <= 60)) && (!('lider' in d) || d.lider is bool);
+    }
+    // a section leader (spalla, chefe de naipe) writes the shared notes ("Banda toda") of their own desk's part only:
+    // the song says which desk each of its parts is (songs/{id}.naipes, written by the owner/editors' app)
+    function leads(b, k, d) {
+      let me = get(memberDoc(b)).data;
+      return member(b) && me.get('lider', false) == true && me.get('estante', '') is string && me.get('estante', '') != '' &&
+        d.song is string && d.part is string && d.page is int && k == d.song + '__' + d.part + '__' + string(d.page) &&
+        get(/databases/$(database)/documents/bands/$(b)/songs/$(d.song)).data.get('naipes', {}).get(d.part, '') == me.get('estante', '');
+    }
+    // the invite code of someone joining: in the member entry (older apps, musician links only) or in joins/{uid},
+    // written in the same batch (the app now; the only way for an editor link)
+    function joinCode(b, uid) {
+      let j = /databases/$(database)/documents/bands/$(b)/joins/$(uid);
+      return 'invite' in request.resource.data ? request.resource.data.invite :
+        (existsAfter(j) ? getAfter(j).data.get('invite', '') : '');
     }
     function isValidCode(d) {
       return d.keys().hasAll(['ativo', 'limite', 'usados']) && d.keys().hasOnly(['ativo', 'limite', 'usados', 'nota', 'criadoEm', 'ultimaBanda']) &&
@@ -75,14 +98,38 @@ service cloud.firestore {
         // (an invite never makes an owner: before, an editor could make a 'dono' link, leave and come back as owner)
         allow create: if signed() && uid == request.auth.uid && isValidMember(request.resource.data) && (
           (request.resource.data.role == 'dono' && get(/databases/$(database)/documents/bands/$(b)).data.owner == request.auth.uid) ||
-          (request.resource.data.invite is string &&
+          (joinCode(b, uid) is string && joinCode(b, uid).size() > 0 && joinCode(b, uid).size() <= 64 &&
            request.resource.data.role in ['editor', 'musico'] &&
-           exists(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)) &&
-           request.resource.data.role == get(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)).data.role &&
-           inviteValid(get(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)).data)));
-        // the owner changes only the role, never the name/e-mail the person wrote
-        allow update: if owner(b) && request.resource.data.role in ['editor', 'musico'] &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']);
+           // an editor joins only with the code kept apart (joins/{uid}), never written in the member entry that the
+           // whole band reads: before, a musician could copy an editor's code from it, leave and come back as editor
+           (request.resource.data.role == 'musico' || !('invite' in request.resource.data)) &&
+           exists(/databases/$(database)/documents/bands/$(b)/invites/$(joinCode(b, uid))) &&
+           request.resource.data.role == get(/databases/$(database)/documents/bands/$(b)/invites/$(joinCode(b, uid))).data.role &&
+           // the desk comes only from the link (an orchestra invite "Violino II"), never chosen at the door
+           // (an app still on an older version joins without it, and the person picks the desk later)
+           request.resource.data.get('estante', '') != 'grade' &&
+           (!('estante' in request.resource.data) ||
+            request.resource.data.estante == get(/databases/$(database)/documents/bands/$(b)/invites/$(joinCode(b, uid))).data.get('estante', null)) &&
+           inviteValid(get(/databases/$(database)/documents/bands/$(b)/invites/$(joinCode(b, uid))).data)));
+        // the owner changes the role, the desk ('estante': the part the person plays, 'grade' = conductor) and who leads
+        // a section ('lider'), never the name/e-mail the person wrote
+        allow update: if owner(b) &&
+          (request.resource.data.role == resource.data.role || request.resource.data.role in ['editor', 'musico']) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'estante', 'lider']) && deskOk(request.resource.data);
+        // each person chooses their own desk; a section leader does not (the desk is what they lead: only the owner moves it).
+        // The full score ('grade') is the conductor's desk and lets them send the bar to everyone: only the owner gives it.
+        allow update: if signed() && uid == request.auth.uid && resource.data.get('lider', false) != true &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estante']) && deskOk(request.resource.data) &&
+          request.resource.data.get('estante', '') != 'grade';
+        allow delete: if owner(b) || (signed() && uid == request.auth.uid);
+      }
+      // the invite code someone used to join, kept apart from the member entry: only that person and the editors read it
+      match /joins/{uid} {
+        allow get: if signed() && (uid == request.auth.uid || editor(b));
+        allow list: if editor(b);
+        allow create, update: if signed() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['invite', 't']) &&
+          request.resource.data.invite is string && request.resource.data.invite.size() > 0 && request.resource.data.invite.size() <= 64 &&
+          request.resource.data.get('t', 0) is int;
         allow delete: if owner(b) || (signed() && uid == request.auth.uid);
       }
       match /invites/{code} {
@@ -97,11 +144,33 @@ service cloud.firestore {
           allow read: if member(b);
           allow write: if editor(b);
         }
+        // the conductor sends the bar to everyone's stand: one doc ('agora'), written by an editor or by whoever
+        // plays from the full score (estante 'grade'), always signed with their own uid
+        match /regente/{d} {
+          allow read: if member(b);
+          allow create, update: if d == 'agora' && (editor(b) || conductor(b)) &&
+            request.resource.data.keys().hasOnly(['song', 'bar', 'by', 'nome', 't']) &&
+            request.resource.data.keys().hasAll(['song', 'by', 't']) &&
+            request.resource.data.song is string && request.resource.data.song.size() > 0 && request.resource.data.song.size() <= 120 &&
+            (!('bar' in request.resource.data) || request.resource.data.bar == null ||
+             (request.resource.data.bar is int && request.resource.data.bar >= 0 && request.resource.data.bar <= 100000)) &&
+            request.resource.data.by == request.auth.uid && request.resource.data.t is int &&
+            request.resource.data.t > request.time.toMillis() - 600000 && request.resource.data.t < request.time.toMillis() + 600000 &&
+            (!('nome' in request.resource.data) || (request.resource.data.nome is string && request.resource.data.nome.size() <= 80));
+          allow delete: if editor(b) || conductor(b);
+        }
       }
       // songs, layout, ann (the shared "Em comum" layer), versions; uso = the robots' monthly spend, written only by the server
+      // (invite codes and the codes people joined with are not for every member: only the editors list them)
       match /{col}/{doc} {
-        allow read: if member(b);
-        allow write: if editor(b) && !(col in ['members', 'invites', 'shows', 'jobs', 'propostas', 'uso']);
+        allow read: if member(b) && !(col in ['invites', 'joins']);
+        allow write: if editor(b) && !(col in ['members', 'invites', 'joins', 'shows', 'jobs', 'propostas', 'uso']);
+      }
+      match /ann/{k} {
+        allow create, update: if leads(b, k, request.resource.data) &&
+          request.resource.data.keys().hasOnly(['song', 'part', 'page', 'strokes', 'notes', 'H', 'updated']) &&
+          request.resource.data.strokes is list && request.resource.data.notes is list;
+        allow delete: if leads(b, k, resource.data);
       }
       // a musician's "Minha versão" sent to the band: any member sends their own; only the owner approves or
       // refuses it (approving applies the changes with the owner's own permissions, in the app)

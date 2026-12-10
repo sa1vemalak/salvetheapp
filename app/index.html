@@ -211,6 +211,8 @@ body.reading .page .num { display: none; }
 .mixer { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
 .mixer button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
   background: transparent; font-weight: 500; font-size: 14px; white-space: nowrap; color: var(--muted); }
+.mixer .mixgrp { flex: 1 1 100%; grid-column: 1 / -1; justify-content: flex-start; font-size: 13px; color: var(--muted); border: 0 !important; background: transparent; padding: 0 2px; }
+.mixer .mixgrp::after { content: " · liga/desliga"; font-size: 12px; color: var(--muted); }
 .mixer .mixch i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
 .mixer .mixch[aria-pressed="true"] { color: var(--fg); border-color: var(--fg); }
 .mixer .mixch[aria-pressed="true"] i { background: var(--accent); border-color: var(--accent); }
@@ -384,6 +386,27 @@ body.at-home .palette { display: none; }
 .mkanc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; margin: 6px 0; }
 .mkrow details summary { cursor: pointer; font-size: 13.5px; color: var(--accent); font-weight: 600; }
 .mknow, .mkdel, .mkadd { padding: 4px 10px; font-size: 13px; }
+#regBtn.live { box-shadow: 0 0 0 2px color-mix(in srgb, #2fb36b 55%, transparent); }
+#regBtn.live .lbl::before { content: "● "; color: #2fb36b; }
+.regpill { position: fixed; z-index: 70; left: 50%; transform: translateX(-50%); top: calc(112px + env(safe-area-inset-top, 0px)); white-space: nowrap; display: flex; align-items: center; gap: 6px;
+  background: var(--raise, var(--bg)); color: var(--fg); border: 1px solid var(--line2, var(--line)); border-radius: 999px; padding: 4px 6px 4px 16px; box-shadow: var(--shadow); font-size: 15px; max-width: calc(100vw - 24px); box-sizing: border-box; }
+.regpill b { font-variant-numeric: tabular-nums; }
+.regpill button { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: inherit; font-size: 20px; border-radius: 999px; cursor: pointer; }
+.regpill button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.regpill .ok { padding: 0 14px; margin-left: 2px; }
+.regpill .x { margin-left: 4px; }
+.regpill input { width: 80px; height: 36px; font-size: 16px; text-align: center; border-radius: 8px; border: 1px solid var(--line2, var(--line)); background: transparent; color: inherit; }
+.regpill.ouvir { display: block; padding: 10px 18px; pointer-events: none; }
+.regpill.ouvir.some { opacity: 0; transition: opacity .4s; }
+/* narrow phones: the pill keeps only the bar number and its buttons, never wider than the screen */
+@media (max-width: 430px) { .regpill > span { display: none; } .regpill { padding: 4px; gap: 2px; } .regpill input { width: 60px; } .regpill button { flex: none; } .regpill .ok { padding: 0 10px; margin: 0; } .regpill .x { margin: 0; } }
+/* the conductor's pills never cover the score editor or a window that is open */
+body.editing-score .regpill, body:has(.scrim) .regpill, body.abreL .regpill, body.abreR .regpill, body.at-home .regpill { display: none; }
+/* with the player open above the score, the pills go to the bottom (they would cover its bar counter and buttons) */
+body:has(.center > #player:not([hidden])) .regpill { top: auto; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+/* …and while the Anotar palette is open there too (it fills the bottom of a phone), the pill waits until it closes */
+body:has(.center > #player:not([hidden])):has(.palette:not(.closed)) .regpill { display: none; }
+.bandmodal select { min-height: 44px; font-size: 16px; }
 .syncmark { position: absolute; z-index: 3; pointer-events: none; background: color-mix(in srgb, var(--accent) 14%, transparent); outline: 3px solid var(--accent); border-radius: 4px; }
 .syncsheet { position: fixed; z-index: 45; left: 16px; right: 16px; margin: 0 auto; width: fit-content; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: center; background: var(--chrome); color: var(--fg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 14px 18px; box-sizing: border-box; }
 .syncsheet .ssq { font-size: 12.5px; color: var(--muted); margin-bottom: 2px; }
@@ -494,6 +517,7 @@ body.editing-score .palette, body.editing-score .moremenu { display: none; }
 .ed-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px max(12px, env(safe-area-inset-left, 0px)); background: var(--chrome); border-bottom: 1px solid var(--line); }
 .ed-title { font: 700 16px var(--f-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
 .ed-parts { flex: 1 1 200px; }
+@media (pointer: fine) { .ed-parts { flex-wrap: wrap; } }  /* a mouse can't swipe: an orchestra's 27 parts all in view */
 .ed-acts { display: flex; gap: 6px; align-items: center; }
 .ed-acts .iconbtn { min-width: 40px; padding: 0 10px; font-size: 18px; }
 .ed-acts .iconbtn:disabled, .ed-tools .btn:disabled { opacity: .4; }
@@ -502,8 +526,16 @@ body.editing-score .palette, body.editing-score .moremenu { display: none; }
 .addblank input { margin-top: 3px; }
 .ed-new fieldset { border: 1px solid var(--line); border-radius: 12px; margin: 0; padding: 10px 12px; }
 .ed-new legend { font-weight: 500; font-size: 14px; padding: 0 4px; }
-.ed-ins { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 12px; }
-.ed-ins label { display: flex; gap: 8px; align-items: center; font-size: 15px; min-height: 32px; }
+.ed-ins { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 2px 12px; }
+.ed-insl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ed-ins label { display: flex; gap: 8px; align-items: center; font-size: 15px; min-height: 44px; flex: 1; min-width: 0; }
+.ed-new .ed-insl select { padding: 4px 6px; min-height: 44px; font-size: 16px; }
+.ed-naipe { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-weight: 500; }
+.ed-naipe:first-of-type { margin-top: 0; }
+.bconvest { gap: 8px; font-size: 14px; }
+.bitem .blider { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; white-space: nowrap; }
+.ed-grupos { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-grupos .chip { min-height: 44px; }
 .ed-new .ed-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .ed-new .ed-row label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .ed-new select, .ed-new input[type=number] { padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: #1d1e22; font-size: 16px; }
@@ -872,6 +904,8 @@ body.reading .center { grid-column: 1 !important; grid-row: 1; }
 .sideR .player .prow { gap: 8px; }
 #player .mixer { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1 1 100%; width: 100%; }
 #player .mixer > button { justify-content: flex-start; min-width: 0; min-height: 40px; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; }
+/* an orchestra's long names ('Clarinete em B♭ 1') break into two lines inside the button instead of spilling out */
+#player .mixer > button.mixch { white-space: normal; line-height: 1.15; text-align: left; padding-top: 4px; padding-bottom: 4px; overflow-wrap: anywhere; }
 #player .mixer .mixall { grid-column: 1 / -1; justify-content: center; }
 #player .mixer .mixdrum, #player .mixer .drumopts { grid-column: 1 / -1; }
 #player .mixer .drumopts select { flex: 1; }
@@ -1220,6 +1254,8 @@ body.pode-instalar.at-home:not(.inst-adiado) .eqbtn { bottom: calc(68px + env(sa
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span class="lbl">Tela cheia</span></button>
         <button class="iconbtn" id="logicBtn" aria-pressed="false" hidden title="A partitura segue a DAW">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15V9M11 15v-4M15 15V8M19 15v-2"/></svg><span class="lbl">Seguir a DAW</span></button>
+        <button class="iconbtn" id="regBtn" aria-pressed="false" hidden title="O regente manda o compasso para a estante de todos">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20 15 9"/><circle cx="17.5" cy="6.5" r="2.5"/><path d="M4 4h5M4 8h3"/></svg><span class="lbl">Regente</span></button>
         <button class="iconbtn" id="notesBtn" title="Notas do ensaio">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg><span class="lbl">Notas do ensaio</span></button>
         <button class="iconbtn" id="versBtn" title="Versões desta música (histórico)">
@@ -1321,6 +1357,9 @@ const S = {
   tool: 'read', color: '#d92b2b', finger: ls.get('finger', false),
   split: ls.get('split', false),
   paneParts: ls.get('paneParts', ['grade', 'trumpet']),
+  // the desk of the part each pane shows ('violino 2', 'grade'...): keeps the same desk from song to song even when the
+  // part keys differ (an orchestra's songs come from different editors)
+  paneEst: ls.get('paneEst', [null, null]),
   zoom: ls.get('zoom', [1, 1]),
   ann: new Map(),        // key -> {strokes:[], notes:[]}
   pessoal: new Map(),    // "Minha versão": song__part -> { mudancas, ... } (this person's own changes, private)
@@ -1359,8 +1398,53 @@ function getPdf(src) {
 const keyOf = (song, part, page) => `${song}__${part}__${page}`;
 const EMPTY = () => ({ strokes: [], notes: [] });
 const layers = { mine: S.ann, common: new Map() };
-const canEditLayer = (layer = S.layer) => layer === 'mine' || !!S.canWrite;
+// a section leader (spalla, chefe de naipe) also writes the "Banda toda" notes of their own desk's part
+const lidera = partKey => { const c = window.SALVE ? SALVE.ctx() : {}, song = currentSong(), p = song && song.parts.find(x => x.key === partKey);
+  return !!(c.lider && c.estante && p && Partitura.estante(p.name) === c.estante); };
+const canEditLayer = (layer = S.layer, partKey = panes[0]?.part) => layer === 'mine' || !!S.canWrite || (layer === 'common' && lidera(partKey));
 function mineInDb() { return !!(S.db && S.uid); }
+/* ---------- each person's desk (estante) in the band: the part they play ('violino 2', 'trompete', 'grade' = conductor).
+   The app opens that part in every song; the owner sets anyone's, each person may set their own (bands/{b}/members). ---------- */
+const Estante = (() => {
+  const ctx = () => (window.SALVE ? SALVE.ctx() : {}) || {};
+  const nomes = new Map([['grade', 'Grade (regente)']]);
+  // the desks the band's songs have, with a readable name ('Violino II', 'Trompete (B♭)')
+  // (the band's desks are worked out once per song list: the band screen asks for them once per person)
+  let feito = null;
+  function opcoes(atual) {
+    if (!feito || feito.songs !== S.songs || feito.n !== S.songs.reduce((t, s) => t + (s.parts || []).length, 0)) {
+      const base = new Map(nomes);
+      S.songs.forEach(song => (song.parts || []).forEach(p => { const e = Partitura.estante(p.name); if (e && !base.has(e)) base.set(e, p.name); }));
+      feito = { songs: S.songs, n: S.songs.reduce((t, s) => t + (s.parts || []).length, 0), base };
+    }
+    const m = new Map(feito.base);
+    if (atual && !m.has(atual)) m.set(atual, atual);
+    return [...m].sort((a, b) => a[0] === 'grade' ? -1 : b[0] === 'grade' ? 1 : (Partitura.reconhecer(a[1])?.ordem ?? 99) - (Partitura.reconhecer(b[1])?.ordem ?? 99) || a[1].localeCompare(b[1], 'pt'));
+  }
+  const esc = t => String(t ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  // semGrade: a musician choosing their own desk does not get the conductor's (only the owner gives it)
+  const select = (atual, attrs, semGrade) => `<select ${attrs}><option value="">Sem estante</option>${opcoes(atual).filter(([v]) => !semGrade || v !== 'grade' || atual === 'grade').map(([v, n]) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  // a desk set (or changed) by the owner or by the person: the first pane opens it once; a part picked by hand wins after that
+  function aplicar() {
+    const c = ctx(); if (!c.band || !c.estante) return;
+    const k = 'estanteVista:' + c.band;
+    if (ls.get(k, '') === c.estante) return;
+    ls.set(k, c.estante); S.paneEst[0] = c.estante; ls.set('paneEst', S.paneEst);
+  }
+  // the song says which desk each of its parts is, so the database lets a section leader write only on their own part
+  const feitos = new Set();
+  function naipes(song) {
+    if (!S.canWrite || !S.db || !song || !song.id || !(song.parts || []).length) return;
+    const n = Object.fromEntries(song.parts.map(p => [p.key, Partitura.estante(p.name)]));
+    const sig = song.id + JSON.stringify(n); if (feitos.has(sig)) return; feitos.add(sig);
+    if (JSON.stringify(song.naipes || {}) === JSON.stringify(n)) return;
+    song.naipes = n;
+    S.db.collection('songs').doc(song.id).update({ naipes: n }).catch(() => feitos.delete(sig));
+  }
+  // the lock on "Banda toda" follows the part on screen (a section leader writes there on their own part)
+  const trava = () => document.body.classList.toggle('readonly-common', !canEditLayer('common'));
+  return { opcoes, select, aplicar, naipes, trava };
+})();
 function getAnn(key, layer = S.layer) {
   const m = layers[layer];
   if (!m.has(key)) m.set(key, layer === 'mine' && !mineInDb() ? ls.get('ann:' + key, EMPTY()) : EMPTY());
@@ -1466,7 +1550,7 @@ function repaint(key) {
   const views = S.pageViews.get(key); if (!views) return;
   const com = getAnn(key, 'common');
   const mine = S.layer === 'mine' ? getAnn(key, 'mine') : EMPTY();
-  const comEditable = S.layer === 'common' && canEditLayer('common');
+  const comEditable = S.layer === 'common' && canEditLayer('common', key.split('__')[1]);
   views.forEach(v => {
     const faded = S.layer === 'mine';
     const g = document.createElementNS(SVGNS, 'g');
@@ -1552,6 +1636,7 @@ function wireDrawing(v) {
   }, { passive: false });
   v.ink.addEventListener('pointerdown', e => {
     if (S.tool === 'read' || active) return;
+    if (!canEditLayer(S.layer, v.key.split('__')[1])) return;   // side by side: the leader's own part only
     if (S.tool !== 'text' && !allowed(e)) return;
     if (S.tool === 'text') return; // handled on click so the keyboard can open on iPad
     e.preventDefault();
@@ -1583,7 +1668,7 @@ function wireDrawing(v) {
     getAnn(v.key).strokes.push(a.s);
     repaint(v.key); saveAnn(v.key);
   };
-  v.ink.addEventListener('click', e => { if (S.tool === 'text') openNoteEditor(v, null, localPt(v, e)); });
+  v.ink.addEventListener('click', e => { if (S.tool === 'text' && canEditLayer(S.layer, v.key.split('__')[1])) openNoteEditor(v, null, localPt(v, e)); });
   v.ink.addEventListener('pointerup', end);
   v.ink.addEventListener('pointercancel', end);
 }
@@ -1661,7 +1746,7 @@ function renderChips(pane) {
   song.parts.forEach(p => {
     const b = el('button', 'chip', p.name);
     b.setAttribute('aria-pressed', String(p.key === pane.part));
-    b.onclick = () => { if (p.key !== pane.part) { S.paneParts[pane.i] = p.key; ls.set('paneParts', S.paneParts); loadPart(Object.getPrototypeOf(pane)); } Laterais.escolheu(); };
+    b.onclick = () => { if (p.key !== pane.part) { S.paneParts[pane.i] = p.key; ls.set('paneParts', S.paneParts); S.paneEst[pane.i] = Partitura.estante(p.name); ls.set('paneEst', S.paneEst); loadPart(Object.getPrototypeOf(pane)); } Laterais.escolheu(); };
     pane.chips.append(b);
   });
   if (pane.part && S.pessoal.has(song.id + '__' + pane.part)) {
@@ -1756,8 +1841,13 @@ async function loadPart(pane) {
     } else box.append(el('p', '', song.guia ? 'Esta música só tem a gravação. Use “Escrever o arranjo de metais” no aviso do player.' : 'Esta música ainda não tem partitura.'));
     pane.pagesWrap.append(box); if (pane.i === 0) Player.sync(); return;
   }
-  let part = song.parts.find(p => p.key === S.paneParts[pane.i]) || song.parts[pane.i === 1 && song.parts.length > 1 ? song.parts.length - 1 : 0];
+  Estante.aplicar();
+  const est = S.paneEst[pane.i];
+  let part = (est && song.parts.find(p => Partitura.estante(p.name) === est)) || song.parts.find(p => p.key === S.paneParts[pane.i]) ||
+    song.parts[pane.i === 1 && song.parts.length > 1 ? song.parts.length - 1 : 0];
+  Estante.naipes(song);
   pane.part = part.key;
+  if (pane.i === 0) Estante.trava();
   if (S.minha[pane.i] && !S.pessoal.has(song.id + '__' + part.key)) S.minha[pane.i] = false;
   renderChips(pane);
   if (pane.i === 0) Player.sync();
@@ -1814,7 +1904,7 @@ function showSong() {
 }
 function emptyState() {
   const d = el('div', 'empty');
-  d.append(el('h2', '', 'Nenhuma música no app ainda'), el('p', '', 'Toque em Adicionar e escolha os PDFs de uma música (grade, base, sax, trombone, trompete).'));
+  d.append(el('h2', '', 'Nenhuma música no app ainda'), el('p', '', 'Toque em Adicionar e escolha os PDFs de uma música (a grade e uma parte para cada instrumento).'));
   const w = el('div', 'pane'); w.style.overflow = 'auto'; w.append(d); return w;
 }
 function renderSongSelect() {
@@ -1833,18 +1923,21 @@ function setSongs(list) {
   const now = currentSong();
   const partsChanged = !before || !now || JSON.stringify(before.parts) !== JSON.stringify(now.parts) || before.id !== now.id;
   if (partsChanged) showSong();
+  // every song says which desk each part is (not only the ones the owner opened), so a section leader can write on
+  // their part of any song; only a song whose list changed is written again
+  if (S.canWrite && window.Partitura) S.songs.forEach(s => Estante.naipes(s));
   Player.sync();
   if (Home.isOpen()) Home.render();
   syncNotesDrawer();
   if (S.db) Logic.refresh();
   Avisos.refresh();
 }
-$('#song').addEventListener('change', e => { S.songId = e.target.value; ls.set('song', S.songId); showSong(); syncNotesDrawer(); if (S.db) Logic.resolve(); });
+$('#song').addEventListener('change', e => { S.songId = e.target.value; ls.set('song', S.songId); showSong(); syncNotesDrawer(); if (S.db) Logic.resolve(); if (S.regendo) Regente.mandar(null); });
 
 /* ---------- toolbar ---------- */
 function setTool(t) {
   if (t !== 'read' && !canEditLayer()) {
-    toast('A aba Em comum só pode ser editada pelo administrador. Para anotar, use a aba Minhas.');
+    toast('A aba Banda toda só pode ser editada pelo dono, pelos editores e pelo chefe do naipe desta parte. Para anotar, use a aba Só eu.');
     t = 'read';
   }
   S.tool = t;
@@ -1880,7 +1973,7 @@ function setLayer(l, quiet) {
   if (S.tool !== 'read' && !canEditLayer()) setTool('read');
   document.querySelectorAll('.noteedit').forEach(n => n.remove());
   repaintAll();
-  if (!quiet && l === 'common' && !canEditLayer('common')) toast('Banda toda: anotações que todos veem. Só o dono e os editores mexem aqui.');
+  if (!quiet && l === 'common' && !canEditLayer('common')) toast('Banda toda: anotações que todos veem. Só o dono e os editores mexem aqui (e o chefe do naipe, na parte dele).');
 }
 document.querySelectorAll('.layers button').forEach(b => b.onclick = () => { if (b.dataset.layer !== S.layer) setLayer(b.dataset.layer); });
 document.querySelectorAll('.swatch').forEach(b => b.onclick = () => {
@@ -1912,7 +2005,7 @@ const Band = (() => {
   const close = () => { scrim?.remove(); m?.remove(); m = scrim = null; };
   /* mensagens prontas que vão junto com o link ou o código quando o dono copia o convite */
   const quemConvida = () => { const u = SALVE.ctx().user || {}; return String(u.displayName || (u.email || '').split('@')[0] || '').trim(); };
-  const msgConvite = (banda, quem, tipo, link) => `Olá! Você foi convidado para a banda ${banda || 'no salvetheapp'}${quem ? ` por ${quem}` : ''}${tipo === 'editor' ? ', como editor' : ''}.\nEntre por este link (vale 7 dias): ${link}`;
+  const msgConvite = (banda, quem, tipo, link, estante) => `Olá! Você foi convidado para a banda ${banda || 'no salvetheapp'}${quem ? ` por ${quem}` : ''}${tipo === 'editor' ? ', como editor' : ''}${estante ? `, na estante ${estante}` : ''}.\nEntre por este link (vale 7 dias): ${link}`;
   const msgCodigo = (quem, codigo, site) => `Olá! Você foi convidado${quem ? ` por ${quem}` : ''} para testar o salvetheapp, o app que salva músicos.\nSeu código de acesso: ${codigo}\nEntre em ${site}, crie sua conta e use o código para criar a sua banda.`;
   async function open() {
     if (!window.SALVE) return;
@@ -1926,12 +2019,16 @@ const Band = (() => {
         <div class="blist">${shows.map(s => `<div class="bitem${s.id === c.show ? ' cur' : ''}"><button class="linkish" data-open="${s.id}" type="button"><b>${escH(s.name)}</b> <small>${(s.order || []).length} músicas</small></button>${editor ? `<button class="btn" data-edit="${s.id}" type="button">Editar</button>` : ''}</div>`).join('') || '<div class="hint">Nenhum show ainda.</div>'}</div>
         ${editor ? '<button class="btn" id="bNewShow" type="button">+ Novo show</button>' : ''}</div>
       ${editor ? `<div class="bsec"><b>Convidar</b><div class="hint">O botão copia uma mensagem pronta com o link. Cole no WhatsApp da pessoa. Ela entra com Google ou e-mail e já cai na banda.</div>
+        <label class="brow bconvest" style="justify-content:flex-start"><span>Estante (opcional)</span>${Estante.select('', 'id="bInvEst" aria-label="Estante de quem vai entrar"', true)}</label>
+        <div class="hint">Numa orquestra, escolha a estante (ex.: Violino II) e mande o mesmo link para todo o naipe: cada um já entra na parte certa. O regente entra com um link comum; depois, em Pessoas da banda, marque a estante Grade para ele.</div>
         <div class="brow"><button class="btn" data-inv="musico" type="button">Link para músico</button><button class="btn" data-inv="editor" type="button">Link para editor</button></div>
         <input id="bInvLink" readonly placeholder="o link aparece aqui" style="width:100%"></div>` : ''}
       ${editor ? `<div class="bsec" id="bUso"><b>Robôs neste mês</b><div class="hint" id="bUsoTxt">carregando…</div></div>` : ''}
       ${owner ? `<div class="bsec" id="bAvisos"><b>Avisos no celular</b></div>` : ''}
       ${editor ? `<div class="bsec"><b>Modo local (sem internet)</b><div class="hint">Baixa os dados deste show para o programa do modo local. Coloque o arquivo <b>dados.json</b> na pasta do modo local, no lugar do antigo, e abra o “Atualizar salvetheapp”.</div><div class="brow" style="justify-content:flex-start"><button class="btn" id="bExport" type="button">Baixar dados deste show</button><button class="btn" id="bGuiaRede" type="button">Como tocar sem internet</button></div></div>` : ''}
-      <div class="bsec"><b>Pessoas da banda</b><div class="blist" id="bMembers"><div class="hint">carregando…</div></div></div>
+      ${c.user && !owner ? `<div class="bsec"><b>Sua estante</b><div class="hint">A parte que você toca. O app abre essa parte em todas as músicas (o regente escolhe a Grade).${c.lider ? ' Você é chefe de naipe: só o dono muda a sua estante.' : ''}</div>
+        <div class="brow" style="justify-content:flex-start">${Estante.select(c.estante || '', `id="bEstante" aria-label="Sua estante"${c.lider && !owner ? ' disabled' : ''}`, !owner)}</div></div>` : ''}
+      <div class="bsec"><b>Pessoas da banda</b>${owner ? '<div class="hint">Numa orquestra, marque a estante de cada um e quem é chefe de naipe (spalla): o chefe escreve as anotações da Banda toda na parte dele, como as arcadas, e todo o naipe vê.</div>' : ''}<div class="blist" id="bMembers"><div class="hint">carregando…</div></div></div>
       <div class="bsec" id="bAdmin" hidden><b>Administração do salvetheapp</b><div class="hint">Só você vê isto. Enquanto o cadastro estiver fechado, criar banda nova exige um código de acesso. Entrar numa banda por convite continua livre. Para alguém testar o app com a própria banda (fora da sua), crie um código e toque em “Copiar convite”.</div>
         <label class="brow" style="justify-content:flex-start"><input type="checkbox" id="bOpen"> Cadastro aberto para todos (qualquer pessoa cria banda, sem código)</label>
         <div class="brow" style="justify-content:flex-start"><input id="bCodeLim" type="number" min="1" max="10000" value="1" style="width:80px" aria-label="Quantas bandas o código pode criar"><input id="bCodeNote" placeholder="Para quem é (ex.: Banda do Zé)" style="flex:1;min-width:140px"><button class="btn" id="bCodeNew" type="button">Criar código</button></div>
@@ -1943,7 +2040,8 @@ const Band = (() => {
     m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editShow(shows.find(s => s.id === b.dataset.edit)));
     const ns = m.querySelector('#bNewShow'); if (ns) ns.onclick = async () => { const n = prompt('Nome do show:'); if (!n) return; const id = await SALVE.createShow(n.trim()); editShow({ id, name: n.trim(), order: [] }); };
     m.querySelectorAll('[data-inv]').forEach(b => b.onclick = async () => {
-      try { const link = await SALVE.makeInvite(b.dataset.inv); const i = m.querySelector('#bInvLink'); i.value = link; i.select(); const t = msgConvite(c.bandName, quemConvida(), b.dataset.inv, link); try { await navigator.clipboard.writeText(t); toast('Convite copiado com a mensagem. Cole no WhatsApp da pessoa (vale 7 dias).'); } catch { prompt('Copie e mande:', t); } }
+      const est = m.querySelector('#bInvEst'), estNome = est && est.value ? est.selectedOptions[0].textContent : '';
+      try { const link = await SALVE.makeInvite(b.dataset.inv, est ? est.value : ''); const i = m.querySelector('#bInvLink'); i.value = link; i.select(); const t = msgConvite(c.bandName, quemConvida(), b.dataset.inv, link, estNome); try { await navigator.clipboard.writeText(t); toast('Convite copiado com a mensagem. Cole no WhatsApp da pessoa (vale 7 dias).'); } catch { prompt('Copie e mande:', t); } }
       catch { toast('Não consegui criar o convite.'); }
     });
     const ex = m.querySelector('#bExport'); if (ex) ex.onclick = async () => {
@@ -1997,12 +2095,22 @@ const Band = (() => {
     }
     // phone alerts for the band's owner (aviso-conta.js): e.g. when the app owner frees the band from the monthly limit
     const bAv = m.querySelector('#bAvisos'); if (bAv && window.AvisoConta) AvisoConta.card(bAv);
+    // the person's own desk (the owner's goes through the list below too)
+    const bEst = m.querySelector('#bEstante');
+    if (bEst) bEst.onchange = () => SALVE.setEstante(c.user.uid, bEst.value).then(() => { toast(bEst.value ? 'Pronto: o app abre a sua parte em todas as músicas.' : 'Estante tirada.'); if (bEst.value) loadPart(panes[0]); },
+      () => toast('Não consegui trocar a estante.'));
     // members
     SALVE.members().then(list => {
       const box = m?.querySelector('#bMembers'); if (!box) return;
       const roleName = r => ({ dono: 'dono', editor: 'editor', musico: 'músico' }[r] || r);
-      box.innerHTML = list.sort((a, b) => (a.role === 'dono' ? -1 : 0) - (b.role === 'dono' ? -1 : 0)).map(p => `<div class="bitem"><span><b>${escH(p.name || p.email || 'sem nome')}</b> <small>${escH(p.email || '')} · ${roleName(p.role)}</small></span>
-        ${owner && p.uid !== c.user?.uid && p.role !== 'dono' ? `<span class="brow"><select data-role="${p.uid}"><option value="musico"${p.role === 'musico' ? ' selected' : ''}>músico</option><option value="editor"${p.role === 'editor' ? ' selected' : ''}>editor</option></select><button class="btn" data-rm="${p.uid}" type="button">Tirar</button></span>` : ''}</div>`).join('');
+      const estNome = e => (Estante.opcoes(e).find(x => x[0] === e) || [e, e])[1];
+      box.innerHTML = list.sort((a, b) => (a.role === 'dono' ? -1 : 0) - (b.role === 'dono' ? -1 : 0)).map(p => `<div class="bitem"><span><b>${escH(p.name || p.email || 'sem nome')}</b> <small>${escH(p.email || '')} · ${roleName(p.role)}${p.estante && !owner ? ' · ' + escH(estNome(p.estante)) : ''}${p.lider ? ' · chefe de naipe' : ''}</small></span>
+        ${owner ? `<span class="brow">${Estante.select(p.estante || '', `data-est="${p.uid}" aria-label="Estante de ${escH(p.name || p.email || 'sem nome')}"`)}<label class="blider"><input type="checkbox" data-lider="${p.uid}"${p.lider ? ' checked' : ''}> chefe de naipe</label>${p.uid !== c.user?.uid && p.role !== 'dono' ? `<select data-role="${p.uid}"><option value="musico"${p.role === 'musico' ? ' selected' : ''}>músico</option><option value="editor"${p.role === 'editor' ? ' selected' : ''}>editor</option></select><button class="btn" data-rm="${p.uid}" type="button">Tirar</button>` : ''}</span>` : ''}</div>`).join('');
+      box.querySelectorAll('[data-est]').forEach(sel => sel.onchange = () => SALVE.setEstante(sel.dataset.est, sel.value).then(() => { toast('Estante trocada.'); if (sel.dataset.est === c.user?.uid) loadPart(panes[0]); }, () => toast('Não consegui trocar.')));
+      box.querySelectorAll('[data-lider]').forEach(cb => cb.onchange = () => {
+        if (cb.checked && !box.querySelector(`[data-est="${cb.dataset.lider}"]`).value) { cb.checked = false; toast('Escolha primeiro a estante da pessoa: o chefe de naipe anota na parte dele.'); return; }
+        SALVE.setLider(cb.dataset.lider, cb.checked).then(() => toast(cb.checked ? 'Agora é chefe de naipe.' : 'Não é mais chefe de naipe.'), () => { cb.checked = !cb.checked; toast('Não consegui mudar.'); });
+      });
       box.querySelectorAll('[data-role]').forEach(sel => sel.onchange = () => SALVE.setRole(sel.dataset.role, sel.value).then(() => toast('Papel trocado.'), () => toast('Não consegui trocar.')));
       box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { if (confirm('Tirar esta pessoa da banda?')) SALVE.removeMember(b.dataset.rm).then(() => { b.closest('.bitem').remove(); toast('Pessoa removida.'); }, () => toast('Não consegui remover.')); });
     }, () => { const box = m?.querySelector('#bMembers'); if (box) box.textContent = 'Não consegui carregar.'; });
@@ -2693,7 +2801,73 @@ const PARTS = [
   [/drum|bateria/i, 'bateria', 'Bateria'], [/voz|vocal/i, 'voz', 'Voz'],
 ];
 const slug = s => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'parte';
-function guessPart(fn) { for (const [re, k, n] of PARTS) if (re.test(fn)) return n; return fn.replace(/\.pdf$/i, '').split(/\s*-\s*/).pop(); }
+// the band's parts keep the names they always had; orchestra parts get their name and desk ('Violino II', 'Trompa 3 em Fá')
+const LEGADO = { trompete: 'Trompete (B♭)', 'sax-alto': 'Alto Sax', 'sax-tenor': 'Tenor Sax', trombone: 'Trombone', baixo: 'Baixo', guitarra: 'Guitarra', voz: 'Voz', base: 'Base' };
+const comNumero = (nome, num) => num ? nome.replace(/^(.*?)((?: em | \().*)?$/, (_, a, b) => `${a} ${num}${b ? ' ' + b.trim() : ''}`) : nome;
+// orq: the same upload has orchestra parts (strings, horns, woodwinds...): a "Piano.pdf" there is the piano, not the band's Base
+// coro: the same upload has a choir (Soprano, Contralto...): "Alto", "Tenor" and "Bass" there are voices, not the band's saxes and bass
+function guessPart(fn, orq, coro) {
+  const nome = fn.replace(/\.pdf$/i, '');
+  if (/grade|score|full/i.test(nome)) return 'Grade';
+  const voz = coro && vozDoCoro(nome.split(/\s+-\s+/).pop());
+  if (voz) return voz;
+  // 'Partitura' (Italian for the score) at the end: the score, unless the name says an instrument before it ('Música - Trompete - Partitura')
+  const pedacos = nome.split(/\s+-\s+/), PARTITURA = /^\s*(partitura(\s+(geral|completa|generale))?|partitur)\s*$/i;
+  if (PARTITURA.test(pedacos[pedacos.length - 1])) {
+    const antes = pedacos[pedacos.length - 2];
+    // only a known instrument before it makes it a part: 'Compositor - Sinfonia 5 - Partitura' is the score (the Malak skips it)
+    if (!antes || !(window.Partitura && Partitura.reconhecer(antes)) && !PARTS.some(([re]) => re.test(antes))) return 'Grade';
+    return guessPart(pedacos.slice(0, -1).join(' - ') + '.pdf', orq, coro);
+  }
+  if (/base|keys|teclado|rhythm/i.test(nome) || !orq && /piano/i.test(nome) && !/pianoforte/i.test(nome)) return 'Base';
+  if (!orq && /drum|bateria/i.test(nome)) return 'Bateria';  // in an orchestra 'Snare Drum', 'Bass Drum' are separate parts
+  // "06 Música - Trompa 2 em Mib.pdf": the instrument is the last part of the name (the song's title may have
+  // an instrument's word in it, like "Bolero de Flauta - Violino")
+  const ultimo = nome.split(/\s+-\s+/).pop();
+  // a band's horn section ('Horns 1', 'Horn Section') and the brass band's alto/tenor horn keep their names, as always
+  if (HORN_BANDA.test(ultimo)) return ultimo.trim();
+  // in an orchestra 'Bass', 'Basses' (English parts) are the double bass; in a band, the bass as always
+  const cb = orq && /^\s*(bass|basses|basse|bajos?)\b(?!.*(guitar|guitarra|drum|clar|\bcl\b|tromb|tbn|trb|bone|sax|tuba|voice|voz|fl|oboe|trumpet|tpt|horn|elec|synth|cell|violonc|chel|vc\b|(&|\band\b|\be\b)(?!\s*(\d|[ivx]+\b))))/i.test(ultimo);
+  const r = window.Partitura && Partitura.reconhecer(cb ? ultimo.replace(/^\s*\w+/, 'Contrabaixo') : ultimo);
+  // a flugelhorn, a cornet or one drum of the percussion keeps its own name (as always): two parts never get one name
+  if (r && !r.key && r.naipe === 'base') return ultimo.trim();  // a viola caipira, a cavaquinho... keep their own names
+  if (r && r.key === 'contrabaixo' && !orq && !coro && /contrabaixo/i.test(ultimo)) return 'Baixo';  // a band's bass, as always
+  if (r && (r.key === 'trompete' && /flugel|cornet|corneta/i.test(ultimo) || r.key === 'percussao' && !/^\s*(percuss|percus)/i.test(ultimo))) return ultimo.trim();
+  // the band's old name only when the part is in the usual key: "Trumpet in D" stays "Trompete em Ré"
+  const padrao = r && r.key && (Partitura.INSTRUMENTOS.find(x => x.key === r.key) || {}).nome === r.nome;
+  if (r) return comNumero(padrao && LEGADO[r.key] || r.nome, r.numero);
+  for (const [re, k, n] of PARTS) if (re.test(nome)) return n;
+  return nome.split(/\s*-\s*/).pop();
+}
+// an orchestra upload: some file is an instrument a horn band never has (a band's drums, tuba, clarinet or baritone sax don't count)
+// ('Contrabaixo' is not here: in a Brazilian band it is often the electric bass)
+const ORQ_SO = ['trompa', 'oboe', 'corne-ingles', 'fagote', 'contrafagote', 'flautim', 'clarinete-la', 'requinta', 'trompete-do', 'viola', 'violoncelo',
+  'timpanos', 'harpa', 'celesta', 'cravo', 'orgao', 'glockenspiel', 'xilofone', 'vibrafone', 'marimba', 'sinos'];
+// ('Horns', 'Horns 1', 'Horn Section', 'Alto Horn', 'Tenor Horn' are a band's horns; 'Horn 1', 'Horns in F', 'Trompa', 'Corno' are the orchestra's)
+const HORN_BANDA = /\bhorns\b(?!.*\b(in|em|en)\s)|\bhorn\s*section|\b(alto|tenor|baritone|sax)\s*-?\s*horns?\b|\bsaxhorn/i;
+// the instrument in a file's name: its last piece ('06 Música - Violino II'), or the one before ' - Partitura'
+const instrumentoDoNome = n => { const p = String(n).replace(/\.(pdf|mxl|musicxml|xml)$/i, '').split(/\s+-\s+/);
+  return p.length > 1 && /^\s*(partitura(\s+(geral|completa|generale))?|partitur)\s*$/i.test(p[p.length - 1]) ? p[p.length - 2] : p[p.length - 1]; };
+const ehOrquestra = nomes => !!window.Partitura && nomes.some(n => { const u = instrumentoDoNome(n); const r = Partitura.reconhecer(u); return !!r && ORQ_SO.includes(r.key) && !HORN_BANDA.test(u); });
+// a choir in the upload: some part is a voice that a band never has (Soprano, Contralto, Mezzo), not a sax.
+// ('Coro' / 'Coral' alone is a band's backing vocal: it does not turn the band's 'Alto' and 'Tenor' saxes into voices)
+const ehCoro = nomes => nomes.some(n => { const u = instrumentoDoNome(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return /\b(soprano|sopran|contralto|mezzo|satb)\b/i.test(u) && !/sax|flaut|flute|clar|tromp|trump/i.test(u); }) &&
+  // a sax quartet named 'Soprano, Alto, Tenor, Bari' is not a choir ('Bari' is never a voice's name)
+  !nomes.some(n => /^\s*bari\b/i.test(instrumentoDoNome(n)));
+// in a choir, a voice's own name with its number ('Alto 2' = 'Contralto 2', 'Bass' = 'Baixo', 'T. I' = 'Tenor I'); null if not a voice
+const VOZES = [[/^(soprano|sopran|sopr|sop|s)$/, 'Soprano'], [/^(mezzo|mezzo-soprano)$/, 'Mezzo-soprano'], [/^(contralto|alto|alt|a)$/, 'Contralto'],
+  [/^(tenor|tenore|ten|t)$/, 'Tenor'], [/^(baritono|baritone|bariton|bar)$/, 'Barítono'], [/^(baixo|bass|basso|bajo|b)$/, 'Baixo']];
+function vozDoCoro(u) {
+  const m = String(u).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[()]/g, ' ')
+    .replace(/\b(coro|choir|chorus|coral|chor|voz|voice)\b/g, ' ').replace(/\s+/g, ' ').trim()
+    // a soloist is not the choir's voice: 'Soprano Solo' is 'Soprano solo' (its own part), 'Soprano' the choir's
+    .match(/^([a-z-]+)\.?\s*(solo\s*)?((?:[1-9]|iv|i{1,3})(?:\s*(?:[-&,/]|e|and)\s*(?:[1-9]|iv|i{1,3}))?)?\s*(solo)?$/);
+  const v = m && VOZES.find(([re]) => re.test(m[1]));
+  if (!v) return null;
+  const num = m[3] ? m[3].replace(/\s*(?:[-&,/]|\be\b|\band\b)\s*/g, '-').replace(/\s+/g, '').replace(/\b(iv|i{1,3})\b/g, x => x.toUpperCase()) : '';
+  return v[1] + (m[2] || m[4] ? ' solo' : '') + (num ? ' ' + num : '');
+}
 $('#addBtn').onclick = () => openAdd();
 function openAdd() {
   if (!S.db || !S.assets) { toast('Para adicionar músicas, entre no app conectado à internet.'); return; }
@@ -2705,9 +2879,9 @@ function openAdd() {
     <datalist id="songList"></datalist>
     <label class="addblank"><input type="checkbox" id="newBlank"> <span><b>Criar a partitura aqui no app</b><br><span class="hint">Começa em branco: você escolhe os instrumentos e escreve tocando nas notas ou pedindo ao Caio.</span></span></label>
     <div class="field"><label for="newFiles">PDFs das partes</label><input type="file" id="newFiles" accept="application/pdf,.pdf" multiple></div>
-    <div class="hint">Um PDF por parte (grade, base, trompete…). Dê o nome de cada parte ao lado do arquivo. Se o nome da música já existir, as partes entram nela.</div>
+    <div class="hint">Um PDF por parte (grade, base, trompete, violino…). Dê o nome de cada parte ao lado do arquivo. Se o nome da música já existir, as partes entram nela.</div>
     <div class="field"><label for="newSrc">Arquivo original <span class="hint" style="display:inline">(opcional)</span></label><input type="file" id="newSrc" accept=".musicxml,.mxl,.xml,.mscz,.mscx,.mid,.midi,.gp,.gpx,.gp5,.sib,.musx,.dorico" multiple></div>
-    <div class="hint">MusicXML, MuseScore, MIDI ou Guitar Pro. Fica guardado na música para o Malak e para o Caio.</div>
+    <div class="hint">MusicXML, MuseScore, MIDI ou Guitar Pro. Fica guardado na música para o Malak e para o Caio. Para orquestra, mande a grade em MusicXML (no MuseScore, Sibelius ou Finale: Exportar › MusicXML): o Malak desenha a parte de cada músico e o som sai mais certo do que lendo o PDF.</div>
     <div class="field"><label for="newGuia">Só tenho a gravação <span class="hint" style="display:inline">(sem partitura)</span></label><input type="file" id="newGuia" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg"></div>
     <div class="hint">Mande o áudio da música (ensaio, demo ou disco): o Mestrinho escuta, a IA arranjadora escreve trompete, sax tenor e trombone, e o Malak gera a partitura de cada um com o áudio de estudo. Leva uns 20 minutos.</div>
     <div class="filelist" id="fileList"></div>
@@ -2717,8 +2891,9 @@ function openAdd() {
   const files = [];
   $('#newFiles', m).onchange = e => {
     files.length = 0; const list = $('#fileList', m); list.replaceChildren();
+    const nomes = [...e.target.files].map(f => f.name), orq = ehOrquestra(nomes), coro = ehCoro(nomes);
     [...e.target.files].forEach(f => {
-      const row = el('div', 'f'); const inp = el('input'); inp.type = 'text'; inp.value = guessPart(f.name);
+      const row = el('div', 'f'); const inp = el('input'); inp.type = 'text'; inp.value = guessPart(f.name, orq, coro);
       inp.setAttribute('aria-label', 'Nome da parte'); row.append(el('span', '', f.name), inp); list.append(row);
       files.push({ f, inp });
     });
@@ -2736,6 +2911,9 @@ function openAdd() {
     const guiaFile = ($('#newGuia', m).files || [])[0];
     const blank = $('#newBlank', m).checked;
     if (!files.length && !srcs.length && !guiaFile && !blank) { toast('Escolha pelo menos um PDF ou a gravação, ou marque “Criar a partitura aqui no app”.'); return; }
+    // two files of this upload with the same part name: the second would replace the first without a word
+    const chaves = files.map(({ inp }) => slug(inp.value.trim() || 'Parte')), dupla = chaves.findIndex((k, i) => chaves.indexOf(k) !== i);
+    if (dupla >= 0) { toast(`Duas partes ficaram com o mesmo nome (${files[dupla].inp.value.trim() || 'Parte'}). Mude um dos nomes para não perder uma delas.`); files[dupla].inp.focus(); return; }
     const btn = $('#doAdd', m); btn.disabled = true;
     const existing = S.songs.find(s => slug(s.title) === slug(title));
     const id = existing ? existing.id : slug(title);
@@ -2820,6 +2998,12 @@ const Player = (() => {
     if (sel.length === av.length || !av.length) return 'tudo';
     if (sel.length === 1) return 'so-' + sel[0];
     if (av.length > 2 && sel.length === av.length - 1 && d.mixes['sem-' + av.find(k => !sel.includes(k))]) return 'sem-' + av.find(k => !sel.includes(k));
+    // an orchestra: one section alone, or everything but one section, has its own audio (made by the Malak)
+    for (const [n, ks] of Object.entries(d.naipes || {})) {
+      const grupo = ks.filter(k => av.includes(k)), resto = av.filter(k => !grupo.includes(k)), igual = (a, b) => a.length === b.length && a.every(k => b.includes(k));
+      if (igual(sel, grupo) && d.mixes['naipe-' + n]) return 'naipe-' + n;
+      if (igual(sel, resto) && d.mixes['sem-naipe-' + n]) return 'sem-naipe-' + n;
+    }
     const duo = 'duo-' + sel.join('+');
     return d.mixes[duo] ? duo : 'missing';
   }
@@ -2932,7 +3116,7 @@ const Player = (() => {
     node.style.width = ((b[5] - b[3]) * 100) + '%'; node.style.height = ((b[6] - b[4]) * 100) + '%';
   }
   function followBar(n, force, ext) {
-    if ((!P.follow && !ext) || n == null || !P.data) { clearFollow(); return; }
+    if ((!P.follow && !ext) || n == null || (!P.data && ext !== 'regente')) { clearFollow(); return; }
     panes.slice(0, S.split ? 2 : 1).forEach(pane => {
       (pane.countT || []).forEach(clearTimeout); pane.countT = [];
       if (pane.entryEl) { pane.entryEl.remove(); pane.entryEl = null; }
@@ -3020,7 +3204,10 @@ const Player = (() => {
     const b = barAt(pane, v, e); return b ? b[0] : null;
   }
   document.addEventListener('click', e => {
-    if (S.tool !== 'read' || !P.data) return;
+    if (S.tool !== 'read') return;
+    // the conductor is leading: a tap on a bar sends it to everyone's stand
+    if (S.regendo && !e.target.closest?.('.regpill')) { const n = barFromEvent(e); if (n != null) { Regente.mandar(n); return; } }
+    if (!P.data) return;
     if (S.logic?.active || S.logic?.canMark) { const n = barFromEvent(e); if (n != null) S.logic.tapBar(n, barElFromEvent(e)); return; }
     if (!P.open) return;
     const n = barFromEvent(e); if (n == null) return;
@@ -3096,9 +3283,30 @@ const Player = (() => {
   function buildMixer() {
     const list = P.data?.instrumentos || [{ key: 'trumpet', name: 'Trompete' }, { key: 'tenor-sax', name: 'Sax' }, { key: 'trombone', name: 'Trombone' }, { key: 'base', name: 'Base' }];
     const sig = list.map(x => x.key).join('|'); if (sig === mixFor) return; mixFor = sig;
-    const box = $('#pMix'); box.querySelectorAll('.mixch').forEach(b => b.remove());
-    const after = box.querySelector('.mixall');
-    [...list].reverse().forEach(x => { const b = el('button', 'mixch'); b.dataset.p = x.key; b.setAttribute('aria-pressed', 'true'); b.append(el('i'), document.createTextNode(x.name)); b.onclick = mixClick; after.after(b); });
+    const box = $('#pMix'); box.querySelectorAll('.mixch, .mixgrp').forEach(b => b.remove());
+    // many instruments (an orchestra): a small title over each section (Madeiras, Metais, Cordas…)
+    // the section: as the Malak grouped the audio (player.naipes), else from the part's name
+    const doMalak = k => Object.entries(P.data?.naipes || {}).find(([, ks]) => ks.includes(k))?.[0];
+    const naipe = x => doMalak(x.key) || (window.Partitura && Partitura.reconhecer(x.name)?.naipe) || 'outros';
+    const titulo = k => (window.Partitura?.NAIPES || []).find(n => n[0] === k)?.[1] || 'Outros';
+    const items = [];
+    list.forEach((x, i) => {
+      if (list.length > 6 && (i === 0 || naipe(list[i - 1]) !== naipe(x))) {
+        // the section's title turns the whole section on or off (the strings, the winds...)
+        const g = el('button', 'mixgrp', titulo(naipe(x))); g.type = 'button'; g.dataset.naipe = naipe(x);
+        g.title = 'Liga ou desliga o naipe todo'; g.onclick = () => naipeClick(list.filter(y => naipe(y) === g.dataset.naipe).map(y => y.key)); items.push(g);
+      }
+      const b = el('button', 'mixch'); b.dataset.p = x.key; b.setAttribute('aria-pressed', 'true'); b.append(el('i'), document.createTextNode(x.name)); b.onclick = mixClick; items.push(b);
+    });
+    box.querySelector('.mixall').after(...items);
+  }
+  function naipeClick(ks) {
+    const av = avail(), meus = ks.filter(k => av.includes(k)); if (!meus.length) return;
+    const todosLigados = meus.every(k => P.mix.includes(k));
+    P.off = todosLigados ? [...new Set([...P.off, ...meus])] : P.off.filter(k => !meus.includes(k));
+    ls.set('pmixoff', P.off);
+    if (!av.some(k => P.mix.includes(k)) && P.data) toast('Nenhum instrumento ligado: só o metrônomo vai soar (se estiver ligado).');
+    applyMix();
   }
   function mixClick(e) {
     const b = e.currentTarget, av = avail();
@@ -3503,7 +3711,9 @@ const Player = (() => {
     const done = () => { unlocking = false; audio.muted = !!(P.data && mixKey() === null); soundOn(); };
     audio.play().then(() => { audio.pause(); done(); }, done);
   }
-  return { sync, renderMode, showBar, pause, drive, unlock, lockCount, tocando: () => !audio.paused || !!(typeof M !== 'undefined' && M.counting) || !!P.want, open: () => { if (!P.open) setOpen(true); }, refollow: () => { if (S.logic?.active || S.logic?.following) followBar(P.lastBar, true, true); else if (pane0Ready()) followBar(P.lastBar, true); } };
+  // the conductor's bar: mark it and bring it into view, even without the audio of this song
+  function regente(n) { P.lastBar = n; P.holdUntil = 0; bar.textContent = n ?? '–'; followBar(n, true, 'regente'); }
+  return { sync, renderMode, showBar, regente, pause, drive, unlock, lockCount, tocando: () => !audio.paused || !!(typeof M !== 'undefined' && M.counting) || !!P.want, open: () => { if (!P.open) setOpen(true); }, refollow: () => { if (S.logic?.active || S.logic?.following) followBar(P.lastBar, true, true); else if (pane0Ready()) followBar(P.lastBar, true); } };
 })();
 
 
@@ -3540,7 +3750,7 @@ const Home = (() => {
       const li = el('li', 'setempty setfirst');
       if (!S.db) li.textContent = 'Sem conexão.';
       else if (S.canWrite) {
-        li.append(el('b', '', 'Este show ainda não tem músicas'), el('span', '', 'Envie os PDFs das partes (grade, base, sopros…). Se tiver o arquivo do MuseScore, Finale, Sibelius ou Dorico (MusicXML), envie junto: ele fica guardado para a diagramação automática.'));
+        li.append(el('b', '', 'Este show ainda não tem músicas'), el('span', '', 'Envie os PDFs das partes (grade e uma parte para cada instrumento). Se tiver o arquivo do MuseScore, Finale, Sibelius ou Dorico (MusicXML), envie junto: ele fica guardado para a diagramação automática.'));
         const b = el('button', 'btn primary', '+ Adicionar a primeira música'); b.type = 'button'; b.onclick = () => openAdd(); li.append(b);
       } else li.textContent = 'Este show ainda não tem músicas. Quem é dono ou editor da banda pode adicionar.';
       list.replaceChildren(li); return;
@@ -3566,7 +3776,7 @@ const Home = (() => {
     if (last) { cont.replaceChildren((() => { const w = el('span'); w.append(el('small', '', 'Continuar ensaio'), document.createTextNode(last.title)); return w; })(), el('span', '', '→')); cont.onclick = () => open(last.id); }
   }
   function open(id) {
-    if (id !== S.songId) { S.songId = id; ls.set('song', id); showSong(); syncNotesDrawer(); if (S.db) Logic.resolve(); }
+    if (id !== S.songId) { S.songId = id; ls.set('song', id); showSong(); syncNotesDrawer(); if (S.db) Logic.resolve(); if (S.regendo) Regente.mandar(null); }
     hide();
   }
   function show() { render(); home.hidden = false; document.body.classList.add('at-home'); home.scrollTop = 0; const f = list.querySelector('[aria-current="true"]') || list.querySelector('button'); f?.focus({ preventScroll: true }); }
@@ -4736,6 +4946,119 @@ const Logic = (() => {
   return { init, refresh, resolve };
 })();
 
+/* ---------- Regente: quem rege manda o compasso para a estante de todos ----------
+   Um documento por show (regente/agora: música, compasso, quem mandou, hora). Rege quem edita a banda ou quem tem a
+   estante "Grade (regente)". Quem segue o regente (ligado de fábrica) vai para a música e marca o compasso na sua parte;
+   sem o mapa de compassos do Malak, aparece só o aviso com o número. */
+const Regente = (() => {
+  const btn = $('#regBtn');
+  const R = { seguir: ls.get('seguirRegente', true), ultimo: null, visto: 0, pill: null, ouvirPill: null, ouvirT: 0, bar: null, panel: null, unsub: null };
+  const ctx = () => (window.SALVE ? SALVE.ctx() : {}) || {};
+  const podeReger = () => !!S.db && (S.canWrite || ctx().estante === 'grade');
+  const nomeDe = id => S.songs.find(s => s.id === id)?.title || '';
+  const esc = t => String(t ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  function eu() { const u = ctx().user || {}; return String(u.displayName || (u.email || '').split('@')[0] || 'Regente').slice(0, 80); }
+  function paintBtn() {
+    btn.classList.toggle('live', !!S.regendo);
+    btn.setAttribute('aria-pressed', String(!!S.regendo || R.seguir));
+    btn.title = S.regendo ? 'Você está regendo: toque num compasso para mandar a todos' : R.seguir ? 'Seguindo o regente' : 'O regente manda o compasso para a estante de todos';
+  }
+  /* ----- quem rege ----- */
+  async function mandar(n) {
+    if (!S.regendo || !S.songId) return;
+    const bar = n == null ? null : Math.max(0, Math.min(100000, Math.round(+n) || 0));
+    R.bar = bar; paintPill(); if (bar != null) Player.regente(bar);
+    try {
+      await S.db.collection('regente').doc('agora').set({ song: S.songId, bar, by: S.uid || '', nome: eu(), t: Date.now() });
+      toast(bar != null ? `Compasso ${bar} mandado para todos` : 'Música mandada para todos');
+    } catch { toast('Não consegui mandar o compasso. Confira a internet.'); }
+  }
+  function paintPill() {
+    if (!S.regendo) { if (R.pill) { R.pill.remove(); R.pill = null; } return; }
+    if (!R.pill) {
+      const p = R.pill = el('div', 'regpill'); p.setAttribute('role', 'group'); p.setAttribute('aria-label', 'Regendo');
+      p.innerHTML = `<span>Regendo</span><button type="button" data-d="-1" aria-label="Compasso anterior">‹</button>
+        <input type="number" inputmode="numeric" min="0" placeholder="nº" aria-label="Compasso"><button type="button" data-d="1" aria-label="Próximo compasso">›</button>
+        <button type="button" class="ok" aria-label="Mandar este compasso a todos" style="font-size:15px"><b>Mandar</b></button>
+        <button type="button" class="x" aria-label="Parar de reger">✕</button>`;
+      const inp = $('input', p);
+      p.querySelectorAll('[data-d]').forEach(b => b.onclick = () => mandar(Math.max(0, (parseInt(inp.value, 10) || R.bar || 0) + +b.dataset.d)));
+      $('.ok', p).onclick = () => mandar(inp.value === '' ? null : parseInt(inp.value, 10));
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('.ok', p).onclick(); } };
+      $('.x', p).onclick = () => setReger(false);
+      document.body.append(p);
+    }
+    const inp = $('input', R.pill); if (document.activeElement !== inp) inp.value = R.bar ?? '';
+  }
+  function setReger(on) {
+    S.regendo = !!on && podeReger();
+    if (S.regendo && S.tool !== 'read') setTool('read');
+    paintPill(); paintBtn(); paintPanel();
+  }
+  /* ----- quem segue ----- */
+  function ouvir(v) {
+    if (!v || !v.t || v.t === R.visto) return;
+    const primeira = !R.visto; R.visto = v.t; R.ultimo = v; paintPanel();
+    if (v.by && v.by === S.uid) return;                       // o que eu mesmo mandei
+    if (!R.seguir || S.regendo) return;
+    if (primeira && Date.now() - v.t > 10 * 60e3) return;     // ao abrir o app: só um comando recente
+    if (v.song && v.song !== S.songId && S.songs.some(s => s.id === v.song)) {
+      const sg = S.songs.find(s => s.id === v.song);
+      (sg.parts || []).forEach(pt => ls.set(`scroll:${sg.id}:${pt.key}`, 0));
+      S.songId = v.song; ls.set('song', v.song); showSong(); syncNotesDrawer();
+    }
+    if (typeof Home !== 'undefined' && Home.isOpen()) Home.hide();
+    if (v.song !== S.songId) return;
+    // a página da música nova ainda está abrindo: marca o compasso quando ela estiver na tela
+    if (v.bar != null) { Player.regente(v.bar); setTimeout(() => { if (R.ultimo === v) Player.regente(v.bar); }, 900); }
+    mostrarAviso(v);
+  }
+  function mostrarAviso(v) {
+    clearTimeout(R.ouvirT);
+    if (!R.ouvirPill) { R.ouvirPill = el('div', 'regpill ouvir'); R.ouvirPill.setAttribute('role', 'status'); document.body.append(R.ouvirPill); }
+    R.ouvirPill.classList.remove('some');
+    R.ouvirPill.innerHTML = v.bar != null ? `Regente: compasso <b>${esc(v.bar)}</b>` : `Regente: <b>${esc(nomeDe(v.song) || 'nova música')}</b>`;
+    R.ouvirT = setTimeout(() => { if (!R.ouvirPill) return; R.ouvirPill.classList.add('some'); R.ouvirT = setTimeout(() => { R.ouvirPill?.remove(); R.ouvirPill = null; }, 450); }, 8000);
+  }
+  function subscribe() {
+    if (R.unsub) { try { R.unsub(); } catch {} }
+    R.unsub = S.db.collection('regente').onSnapshot(snap => {
+      const d = snap.docs.find(x => x.id === 'agora'); if (d) ouvir(d.data());
+    }, () => {});
+  }
+  /* ----- painel ----- */
+  function quando(t) { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? 'agora há pouco' : s < 3600 ? `há ${Math.round(s / 60)} min` : `há ${Math.round(s / 3600)} h`; }
+  function paintPanel() {
+    const p = R.panel; if (!p) return;
+    const r = $('#rgReger', p); if (r) r.checked = !!S.regendo;
+    $('#rgSeguir', p).checked = R.seguir;
+    const u = R.ultimo;
+    $('#rgState', p).textContent = u ? `Último: ${nomeDe(u.song) || 'música'}${u.bar != null ? ', compasso ' + u.bar : ''}${u.nome ? ', por ' + u.nome : ''}, ${quando(u.t)}.` : 'Ninguém regeu neste show ainda.';
+  }
+  btn.onclick = () => {
+    if (R.panel) return;
+    const scrim = el('div', 'scrim'), panel = R.panel = el('div', 'modal'); panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Regente');
+    panel.innerHTML = `<h3>Regente</h3>
+      ${podeReger() ? `<label class="lgrow"><input type="checkbox" id="rgReger"> <span><b>Reger deste aparelho</b><br><small>Toque num compasso da partitura (modo Ler) ou escreva o número no alto da tela. Todos que seguem o regente vão para a mesma música e o mesmo compasso.</small></span></label>` : ''}
+      <label class="lgrow"><input type="checkbox" id="rgSeguir"> <span><b>Seguir o regente neste aparelho</b><br><small>Quando o regente manda um compasso, a sua parte abre nesse compasso, marcado. Vale para quem está neste show.</small></span></label>
+      <div class="lgstate" id="rgState"></div>
+      <div style="display:flex;justify-content:flex-end"><button class="btn primary" id="rgClose" type="button">Fechar</button></div>`;
+    document.body.append(scrim, panel);
+    const shut = () => { scrim.remove(); panel.remove(); R.panel = null; };
+    scrim.onclick = shut; $('#rgClose', panel).onclick = shut;
+    const r = $('#rgReger', panel); if (r) r.onchange = e => { setReger(e.target.checked); if (e.target.checked) shut(); };
+    $('#rgSeguir', panel).onchange = e => { R.seguir = e.target.checked; ls.set('seguirRegente', R.seguir); paintBtn(); };
+    paintPanel();
+  };
+  function init() {
+    btn.hidden = !S.db; if (!S.db) return;
+    subscribe(); paintBtn();
+  }
+  // trocou de show: o documento do regente é outro
+  function refresh() { if (S.db) { R.visto = 0; R.ultimo = null; subscribe(); } }
+  return { init, refresh, mandar, setReger, get seguindo() { return R.seguir; } };
+})();
+
 /* ---------- boot ---------- */
 /* ---------- laterais: menu à esquerda, ferramentas à direita, partitura livre no centro ----------
    Tela larga: as duas ficam abertas ao lado da partitura e cada uma fecha no seu botão (o app lembra).
@@ -4765,7 +5088,7 @@ const Laterais = (() => {
   $('#sideScrim').onclick = fecha;
   document.addEventListener('keydown', e => { if (e.key === 'Escape') fecha(); });
   // tocar num botão de ação dentro da gaveta fecha a gaveta (o que abre fica por cima da partitura)
-  ['#homeBtn', '#addBtn', '#bandBtn', '#caioBtn', '#editScoreBtn', '#editCaioBtn', '#splitBtn', '#readBtn', '#logicBtn', '#notesBtn', '#versBtn', '#regenBtn']
+  ['#homeBtn', '#addBtn', '#bandBtn', '#caioBtn', '#editScoreBtn', '#editCaioBtn', '#splitBtn', '#readBtn', '#logicBtn', '#regBtn', '#notesBtn', '#versBtn', '#regenBtn']
     .forEach(id => $(id).addEventListener('click', () => fecha()));
   $('#playerBtn').addEventListener('click', () => { if (estreita.matches) fecha(); });
   estreita.addEventListener('change', () => { aplica(); relayout(); });
@@ -4883,7 +5206,7 @@ async function boot() {
   // a musician starts in "Minhas"; only a tab chosen in THIS band comes back (the old one-for-all memory is not used)
   setLayer(ls.get(layerKey(), S.canWrite ? 'common' : 'mine'), true);
   Home.setRole(S.canWrite, !S.uid);
-  if (db) Logic.init();
+  if (db) { Logic.init(); Regente.init(); }
   if (!db) {
     // signed out: open the public copy of the setlist that is published with the app
     const snap = await fetch('data/publico.json').then(r => r.ok ? r.json() : null).catch(() => null);

@@ -35,6 +35,26 @@ robo() {  # $1 = nome do job no Cloud Run, $2 = pasta com o Dockerfile
   (cd "$2" && gcloud builds submit --region=us-central1 --config=cloudbuild.yaml --substitutions=_IMAGE="$novo" .)
   gcloud run jobs update "$1" --region="$R" --image="$novo" --quiet
   echo "OK: $1 agora usa $novo (para voltar: gcloud run jobs update $1 --region=$R --image=$img)"
+  if [[ $1 == robo ]]; then  # uma orquestra (25 a 30 instrumentos) precisa de 8 GB; só aumenta, nunca diminui o que já está
+    local mem cpu
+    mem=$(gcloud run jobs describe robo --region="$R" --format='value(spec.template.spec.template.spec.containers[0].resources.limits.memory)')
+    cpu=$(gcloud run jobs describe robo --region="$R" --format='value(spec.template.spec.template.spec.containers[0].resources.limits.cpu)')
+    local c=2  # 8 GB pede pelo menos 2 CPUs; mantém mais se já tiver ('4', '4000m')
+    if [[ $cpu =~ ^([0-9]+)m$ ]]; then (( BASH_REMATCH[1] / 1000 > 2 )) && c=$(( BASH_REMATCH[1] / 1000 ));
+    elif [[ $cpu =~ ^([0-9]+)$ ]]; then (( BASH_REMATCH[1] > 2 )) && c=${BASH_REMATCH[1]}; fi
+    case "$mem" in
+      ''|*Mi|[1-7]Gi|[1-7]G)
+        gcloud run jobs update robo --region="$R" --memory=8Gi --cpu="$c" --quiet
+        echo "OK: memória do Malak agora é 8 GB (antes: ${mem:-padrão}). Só gasta enquanto trabalha." ;;
+    esac
+    # uma orquestra longa leva de 35 a 45 minutos: o tempo máximo de cada trabalho vai para 1 hora (só aumenta)
+    local tmax
+    tmax=$(gcloud run jobs describe robo --region="$R" --format='value(spec.template.spec.template.spec.timeoutSeconds)')
+    if [[ -z $tmax || ! $tmax =~ ^[0-9]+$ ]] || (( tmax < 3600 )); then
+      gcloud run jobs update robo --region="$R" --task-timeout=3600s --quiet
+      echo "OK: o Malak agora pode trabalhar até 1 hora por música (antes: ${tmax:-padrão} s)."
+    fi
+  fi
 }
 
 if [[ $QUAIS == tudo || $QUAIS == malak ]]; then

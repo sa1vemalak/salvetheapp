@@ -28,7 +28,7 @@ const dec = v => Array.isArray(v) ? v.map(dec)
   : v && typeof v === 'object' ? (Object.keys(v).length === 1 && Array.isArray(v.__a) ? dec(v.__a) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dec(x)]))) : v;
 
 /* ---------------- where the open band and show live ---------------- */
-const CTX = { user: null, band: null, bandName: '', show: null, showName: '', role: null, order: [] };
+const CTX = { user: null, band: null, bandName: '', show: null, showName: '', role: null, order: [], estante: '', lider: false };
 const LS = 'salve:last';
 const remember = () => { try { localStorage.setItem(LS, JSON.stringify({ band: CTX.band, show: CTX.show })); } catch {} };
 const recall = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch { return null; } };
@@ -37,6 +37,7 @@ function mapPath(p) {
   const b = `bands/${CTX.band}`;
   if (p === 'songs' || p === 'layout' || p === 'ann' || p === 'versions') return `${b}/${p}`;
   if (p === 'logic') return `${b}/shows/${CTX.show}/logic`;
+  if (p === 'regente') return `${b}/shows/${CTX.show}/regente`;
   const m = /^data\/users\/([^/]+)$/.exec(p);
   if (m) return `users/${m[1]}/ann-${CTX.band}`;   // each person's private notes, per band
   return `${b}/${p}`;
@@ -222,9 +223,10 @@ async function library() {
   return s.docs.map(d => ({ id: d.id, title: d.data().title, tag: d.data().tag || '' })).sort((a, b) => a.title.localeCompare(b.title));
 }
 const INVITE_DAYS = 7;
-async function makeInvite(role) {
-  const c = code();
-  await setDoc(doc(fs, 'bands', CTX.band, 'invites', c), { role, bandName: CTX.bandName, createdAt: Date.now(), by: CTX.user.uid });
+// estante (optional): the desk the person will play ('violino 2'), so 60 musicians of an orchestra don't need the owner one by one
+async function makeInvite(role, estante) {
+  const c = code(), est = String(estante || '').slice(0, 60);
+  await setDoc(doc(fs, 'bands', CTX.band, 'invites', c), { role, bandName: CTX.bandName, createdAt: Date.now(), by: CTX.user.uid, ...(est ? { estante: est } : {}) });
   return `${location.origin}/?convite=${CTX.band}.${c}`;
 }
 async function members() {
@@ -232,17 +234,31 @@ async function members() {
   return s.docs.map(d => ({ uid: d.id, ...d.data() }));
 }
 async function setRole(uid, role) { await updateDoc(doc(fs, 'bands', CTX.band, 'members', uid), { role }); }
+// each person's desk in the band ('violino 2', 'trompete', 'grade' for the conductor): the app opens that part in every song.
+// The owner sets anyone's; each person may set their own (not a section leader: their desk is what they lead).
+async function setEstante(uid, estante) {
+  await updateDoc(doc(fs, 'bands', CTX.band, 'members', uid), { estante: String(estante || '').slice(0, 60) });
+  if (uid === CTX.user?.uid) CTX.estante = String(estante || '').slice(0, 60);
+}
+// section leader (spalla, chefe de naipe): writes the "Banda toda" notes of their own desk's part. Only the owner marks it.
+async function setLider(uid, lider) { await updateDoc(doc(fs, 'bands', CTX.band, 'members', uid), { lider: !!lider }); }
 async function removeMember(uid) { await deleteDoc(doc(fs, 'bands', CTX.band, 'members', uid)); }
 async function acceptInvite(band, c) {
   const inv = await getDoc(doc(fs, 'bands', band, 'invites', c));
   if (!inv.exists()) throw new Error('Convite inválido ou já apagado.');
-  const { role, bandName, createdAt } = inv.data();
+  const { role, bandName, createdAt, estante } = inv.data();
   const me = doc(fs, 'bands', band, 'members', CTX.user.uid);
   const already = await getDoc(me).catch(() => null);
   // links are valid for 7 days (the rules check it too); someone already in the band just opens it
   if ((!already || !already.exists()) && !(Date.now() - (createdAt || 0) < INVITE_DAYS * 864e5))
     throw new Error(`Este convite venceu (vale ${INVITE_DAYS} dias). Peça um link novo para quem te convidou.`);
-  if (!already || !already.exists()) await setDoc(me, { role, invite: c, name: CTX.user.displayName || '', email: CTX.user.email || '', joinedAt: Date.now() });
+  // the code goes apart (joins/{uid}: only the person and the editors read it), never in the entry the whole band reads
+  if (!already || !already.exists()) {
+    const b = writeBatch(fs);
+    b.set(doc(fs, 'bands', band, 'joins', CTX.user.uid), { invite: c, t: Date.now() });
+    b.set(me, { role, name: CTX.user.displayName || '', email: CTX.user.email || '', joinedAt: Date.now(), ...(typeof estante === 'string' && estante ? { estante } : {}) });
+    await b.commit();
+  }
   const r = already && already.exists() ? already.data().role : role;
   await noteBand(band, bandName || band, r);
   return band;
@@ -269,6 +285,7 @@ async function open(band, show, listed) {
     err.fora = band; throw err;
   }
   CTX.band = band; CTX.bandName = b.data().name; CTX.role = m.data().role;
+  CTX.estante = typeof m.data().estante === 'string' ? m.data().estante : ''; CTX.lider = m.data().lider === true;
   // keep the list of bands ("Suas bandas") in step: the owner may have changed this person's role, or the band's name
   if (!listed || listed.role !== CTX.role || listed.name !== CTX.bandName) noteBand(band, CTX.bandName, CTX.role).catch(() => {});
   const shows = await listShows(band);
@@ -461,7 +478,7 @@ window.SALVE = {
   ctx: () => ({ ...CTX }),
   token: () => auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null),
   listShows, createShow: name => createShow(CTX.band, name), saveShow, deleteShow, library,
-  makeInvite, members, setRole, removeMember, myBands,
+  makeInvite, members, setRole, setEstante, setLider, removeMember, myBands,
   signupState, novosCadastros, novidades, novidadeVista, comunicados, listCodes, newCode, setCodeActive, setSignupOpen, upload: uploadFile, teamState, team, sugerir,
   switchTo: (band, show) => { CTX.band = band; CTX.show = show; remember(); location.reload(); },
   switchBand: () => { try { localStorage.removeItem(LS); sessionStorage.setItem('salve:pick', '1'); } catch {} location.reload(); },

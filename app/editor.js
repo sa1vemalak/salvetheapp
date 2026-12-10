@@ -23,7 +23,8 @@ const Editor = (() => {
   }
 
   /* ---------- drawing ---------- */
-  function xmlForView() { return st.view < 0 ? st.P.toString() : st.P.onlyPart(st.view); }
+  // one part is drawn bar by bar (no long rests joined into one): every bar of rest can be tapped and written
+  function xmlForView() { return st.view < 0 ? st.P.toString() : st.P.onlyPart(st.view, { multirest: false }); }
   function render(keepScroll) {
     const body = st.wrap.querySelector('.ed-pages'); const y = keepScroll ? body.scrollTop : 0;
     // keep the selected note where the eye is: its distance from the top of the window stays the same
@@ -41,22 +42,32 @@ const Editor = (() => {
     paintMarks();
     if (before != null) { const now = selTop(); if (now != null) body.scrollTop += now - before; }
   }
-  // Verovio ids -> (part, bar, event index in voice 1), from the MEI it made
+  // Verovio ids -> (part, staff, bar, event index in the staff's first voice), from the MEI it made.
+  // Verovio numbers the staves of the whole score in order; a piano or a harp takes two, so staff n is not part n.
+  function staffList() {
+    const out = [], parts = st.view < 0 ? st.P.parts().map(p => p.i) : [st.view];
+    for (const pi of parts) { const first = st.P.measures(pi)[0], n = first ? st.P.context(pi, first.getAttribute('number')).staves : 1; for (let k = 0; k < n; k++) out.push({ pi, staff: k }); }
+    return out;
+  }
   function buildMap() {
     st.map.clear();
     const mei = new DOMParser().parseFromString(tk.getMEI({}), 'application/xml');
     const idOf = e => e.getAttribute('xml:id');
+    const staves = staffList();
     for (const m of mei.getElementsByTagName('measure')) {
       const num = m.getAttribute('n');
       for (const staff of [...m.children].filter(c => c.tagName === 'staff')) {
-        const pi = st.view < 0 ? parseInt(staff.getAttribute('n')) - 1 : st.view;
-        const layer = [...staff.children].find(c => c.tagName === 'layer' && (c.getAttribute('n') || '1') === '1'); if (!layer) continue;
+        const where = staves[parseInt(staff.getAttribute('n')) - 1]; if (!where) continue;
+        const pi = where.pi, sti = where.staff;
+        // the staff's first voice (layer 1 on a one-staff part, as always)
+        const layers = [...staff.children].filter(c => c.tagName === 'layer').sort((a, b) => (parseInt(a.getAttribute('n')) || 1) - (parseInt(b.getAttribute('n')) || 1));
+        const layer = sti === 0 && staves.filter(x => x.pi === pi).length === 1 ? layers.find(c => (c.getAttribute('n') || '1') === '1') : layers[0]; if (!layer) continue;
         let idx = 0;
         const walk = node => {
           for (const c of node.children) {
             const t = c.tagName;
             if (t === 'note' || t === 'rest' || t === 'chord' || t === 'mRest' || t === 'space') {
-              const a = { pi, num, idx: t === 'mRest' ? 0 : idx };
+              const a = { pi, num, idx: t === 'mRest' ? 0 : idx, staff: sti };
               st.map.set(idOf(c), a); for (const k of c.getElementsByTagName('note')) st.map.set(idOf(k), a);
               if (t !== 'mRest') idx++;
             } else if (t === 'beam' || t === 'tuplet' || t === 'ftrem' || t === 'btrem') walk(c);
@@ -69,7 +80,7 @@ const Editor = (() => {
   function paintMarks() {
     st.wrap.querySelectorAll('.ed-sel').forEach(x => x.classList.remove('ed-sel'));
     if (!st.sel) return;
-    for (const [id, a] of st.map) if (a.pi === st.sel.pi && String(a.num) === String(st.sel.num) && a.idx === st.sel.idx) {  // map keeps the bar number as text, the selection as a number
+    for (const [id, a] of st.map) if (a.pi === st.sel.pi && String(a.num) === String(st.sel.num) && a.idx === st.sel.idx && (a.staff || 0) === (st.sel.staff || 0)) {  // map keeps the bar number as text, the selection as a number
       const g = st.wrap.querySelector(`[id="${CSS.escape(id)}"]`); if (g) g.classList.add('ed-sel');
     }
   }
@@ -78,10 +89,22 @@ const Editor = (() => {
   function snapshot() { st.undo.push(st.P.toString()); if (st.undo.length > 60) st.undo.shift(); st.redo.length = 0; }
   function restore(xml) { st.P = new Partitura(xml); }
   function changed() { st.dirty++; paintBar(); render(true); }
-  function ev() { return st.sel ? st.P.events(st.sel.pi, st.sel.num) : null; }
+  // a part with two staves (piano, harp): the selected note is on the upper or the lower one
+  const twoStaves = () => st.sel && st.P.context(st.sel.pi, st.sel.num).staves > 1;
+  function ev() {
+    if (!st.sel) return null;
+    if (!twoStaves()) return st.P.events(st.sel.pi, st.sel.num);
+    const L = st.P._layerEvents(st.sel.pi, st.sel.num), vs = L && L[st.sel.staff || 0];
+    if (!vs) return null; const out = vs[0].slice(); out.tail = vs[0].tail; return out;
+  }
   function write(list) {
     const { pi, num } = st.sel;
-    try { snapshot(); st.P.setTokens(pi, num, Partitura.joinTokens(list)); st.changed.add(`${pi}:${num}`); changed(); }
+    let str = Partitura.joinTokens(list);
+    if (twoStaves()) {   // the other staff and the other voices stay as they are
+      const L = st.P._layerEvents(pi, num).map(vs => vs.map(Partitura.joinTokens).join(' || '));
+      L[st.sel.staff || 0] = str; str = L.join(' // ');
+    }
+    try { snapshot(); st.P.setTokens(pi, num, str); st.changed.add(`${pi}:${num}`); changed(); }
     catch (e) { st.undo.pop(); toast(e.message); }
   }
   // change the selected event's length; the bar keeps its size (rests fill, following notes give way)
@@ -101,8 +124,15 @@ const Editor = (() => {
     }
     write(list);
   }
+  // percussion: ▲ ▼ go to the instrument written just above or below on the staff (caixa, tom, chimbal...)
+  function percStep(name, dir) {
+    const L = Partitura.PERCUSSAO.slice().sort((a, b) => a.altura - b.altura || a.nome.localeCompare(b.nome));
+    const i = L.findIndex(x => x.nome === Partitura.percNome(name)); if (i < 0) return name;
+    return L[Math.max(0, Math.min(L.length - 1, i + dir))].nome;
+  }
   function shiftPitch(semis) {
     const list = ev(); const e = list && list[st.sel.idx]; if (!e || e.rest) return;
+    if (st.P.isPerc(st.sel.pi)) { list[st.sel.idx] = { ...e, pitches: e.pitches.map(p => /^[a-z]/.test(p) ? percStep(p, Math.sign(semis)) : p) }; write(list); return; }
     const { fifths } = st.P.context(st.sel.pi, st.sel.num);
     list[st.sel.idx] = { ...e, pitches: e.pitches.map(p => Partitura.nameOf(Partitura.midiOf(p) + semis, semis < 0 && fifths <= 0 ? -1 : fifths)) };
     write(list);
@@ -115,13 +145,23 @@ const Editor = (() => {
   function toRest() { const list = ev(); const e = list && list[st.sel.idx]; if (!e) return; list[st.sel.idx] = { ...e, rest: true, pitches: [], arts: '', tie: false }; write(list); }
   function toNote() {
     const list = ev(); const e = list && list[st.sel.idx]; if (!e || !e.rest) return;
-    const near = list.find(x => !x.rest) || (st.P.events(st.sel.pi, st.sel.num - 1) || []).reverse().find(x => !x.rest);
-    list[st.sel.idx] = { ...e, rest: false, pitches: [near ? near.pitches[0] : 'B4'] }; write(list);
+    // a pitch near the notes around it: on a piano or a harp, from the same staff (the lower staff is in the bass)
+    const two = twoStaves(), stf = st.sel.staff || 0;
+    const before = two ? ((st.P._layerEvents(st.sel.pi, st.sel.num - 1) || [])[stf] || [[]])[0] : st.P.events(st.sel.pi, st.sel.num - 1);
+    const near = list.find(x => !x.rest) || (before || []).slice().reverse().find(x => !x.rest);
+    const padrao = st.P.isPerc(st.sel.pi) ? 'caixa' : two && stf > 0 ? 'C3' : 'B4';
+    list[st.sel.idx] = { ...e, rest: false, pitches: [near ? near.pitches[0] : padrao] }; write(list);
   }
-  function dynamic(mark) { snapshot(); st.P.setDynamic(st.sel.pi, st.sel.num, st.sel.idx, mark); st.changed.add(`${st.sel.pi}:${st.sel.num}`); changed(); }
+  function dynamic(mark) {
+    if (twoStaves()) {   // on a piano or a harp the dynamic belongs to the staff of the selected note
+      const list = ev(); const e = list && list[st.sel.idx]; if (!e) return;
+      const DY = /^(pppp|ppp|pp|p|mp|mf|f|ff|fff|ffff|sf|sfz|sffz|sfp|fp|fz|rf|rfz)$/;
+      list[st.sel.idx] = { ...e, pre: (e.pre || []).filter(w => !DY.test(w)).concat(mark ? [mark] : []) }; write(list); return;
+    }
+    snapshot(); st.P.setDynamic(st.sel.pi, st.sel.num, st.sel.idx, mark); st.changed.add(`${st.sel.pi}:${st.sel.num}`); changed(); }
   function typeBar() {
     const { pi, num } = st.sel, cur = st.P.tokens(pi, num), { len } = st.P.context(pi, num);
-    const v = prompt(`Compasso ${num} (${len} tempos), som escrito. Ex.: mf D5:1 E5:0.5.( R:0.5 F#5:2>)\n> acento  . staccato  - tenuto  ^ marcato  @ fermata  ~ liga na próxima  ( ) ligadura de frase\nTercina: E5:1/3 E5:1/3 E5:1/3 · dinâmica antes da nota: p mf f · cresc / dim ... fim`, cur);
+    const v = prompt(`Compasso ${num} (${len} tempos), som escrito. Ex.: mf D5:1 E5:0.5.( R:0.5 F#5:2>)\n> acento  . staccato  - tenuto  ^ marcato  @ fermata  ~ liga na próxima  ( ) ligadura de frase\nTercina: E5:1/3 E5:1/3 E5:1/3 · dinâmica antes da nota: p mf f · cresc / dim ... fim\nOutra voz na mesma pauta: voz 1 || voz 2 (até 4) · piano e harpa: pauta de cima // pauta de baixo${st.P.isPerc(pi) ? '\nPercussão pelo nome: ' + Partitura.PERCUSSAO.map(x => x.nome).join(' ') + ' (ex.: bombo:1 caixa:1 bombo+prato:2)' : ''}`, cur);
     if (v == null || v.trim() === cur) return;
     try { snapshot(); st.P.setTokens(pi, num, v.trim()); st.changed.add(`${pi}:${num}`); changed(); } catch (e) { st.undo.pop(); toast(e.message); }
   }
@@ -204,10 +244,21 @@ const Editor = (() => {
     const scrim = el('div', 'scrim'), f = document.createElement('form'); f.className = 'modal ed-new';
     f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', 'Criar partitura');
     const ins = Partitura.INSTRUMENTOS, padrao = ['trompete', 'sax-tenor', 'trombone', 'base'];
+    // ready-made groups: {instrument key: how many staves}
+    const GRUPOS = [
+      ['Naipe de metais', { trompete: 1, 'sax-tenor': 1, trombone: 1, base: 1 }],
+      ['Orquestra de cordas', { violino: 2, viola: 1, violoncelo: 1, contrabaixo: 1 }],
+      ['Orquestra sinfônica', { flauta: 2, oboe: 2, clarinete: 2, fagote: 2, trompa: 4, trompete: 2, trombone: 2, 'trombone-baixo': 1, tuba: 1,
+        timpanos: 1, percussao: 1, violino: 2, viola: 1, violoncelo: 1, contrabaixo: 1 }],
+    ];
+    const linha = x => `<div class="ed-insl"><label><input type="checkbox" name="i" value="${x.key}"${padrao.includes(x.key) ? ' checked' : ''}> ${esc(x.nome)}</label>` +
+      `<select name="q-${x.key}" aria-label="Quantas pautas de ${esc(x.nome)}"${padrao.includes(x.key) ? '' : ' hidden'}>${[1, 2, 3, 4].map(n => `<option value="${n}">${n === 1 ? '1 pauta' : n + ' pautas'}</option>`).join('')}</select></div>`;
+    const porNaipe = Partitura.NAIPES.map(([k, nome]) => [nome, ins.filter(x => x.naipe === k)]).filter(([, l]) => l.length);
     f.innerHTML = `
       <h3>Criar partitura</h3>
       <p class="hint">“${esc(song.title)}” ainda não tem partitura editável. Crie uma em branco aqui; depois escreva tocando nas notas ou peça ao Caio para escrever cifras e linhas.</p>
-      <fieldset><legend>Instrumentos</legend><div class="ed-ins">${ins.map(x => `<label><input type="checkbox" name="i" value="${x.key}"${padrao.includes(x.key) ? ' checked' : ''}> ${esc(x.nome)}</label>`).join('')}</div></fieldset>
+      <div class="ed-grupos" role="group" aria-label="Escolher de uma vez">${GRUPOS.map(([n], i) => `<button type="button" class="chip" data-g="${i}">${esc(n)}</button>`).join('')}</div>
+      <fieldset><legend>Instrumentos</legend>${porNaipe.map(([nome, l]) => `<p class="ed-naipe">${esc(nome)}</p><div class="ed-ins">${l.map(linha).join('')}</div>`).join('')}</fieldset>
       <div class="ed-row">
         <label>Fórmula <select name="f">${['4/4', '3/4', '2/4', '6/8', '2/2', '12/8'].map(f => `<option>${f}</option>`).join('')}</select></label>
         <label>Tom <select name="k">${TONS.map(([n, f]) => `<option value="${f}">${n}</option>`).join('')}</select></label>
@@ -218,14 +269,26 @@ const Editor = (() => {
     const close = () => { scrim.remove(); f.remove(); };
     document.body.append(scrim, f);
     f.querySelector('[data-x]').onclick = close; scrim.onclick = close;
+    // a ticked instrument shows how many staves it gets (Violino I and II, Trompas 1 to 4)
+    const qtd = cb => { const q = f.querySelector(`[name="q-${cb.value}"]`); q.hidden = !cb.checked; if (!cb.checked) q.value = '1'; };
+    f.querySelectorAll('input[name=i]').forEach(cb => { cb.onchange = () => qtd(cb); });
+    f.querySelectorAll('[data-g]').forEach(b => { b.onclick = () => {
+      const g = GRUPOS[+b.dataset.g][1];
+      f.querySelectorAll('input[name=i]').forEach(cb => { cb.checked = !!g[cb.value]; qtd(cb); if (g[cb.value]) f.querySelector(`[name="q-${cb.value}"]`).value = String(g[cb.value]); });
+    }; });
     f.onsubmit = async e => {
       e.preventDefault();
-      const keys = [...f.querySelectorAll('input[name=i]:checked')].map(x => x.value);
+      // the band's instruments alone keep the order they always had; with any other one the staves follow the orchestral score
+      const marcados = [...f.querySelectorAll('input[name=i]:checked')].map(x => x.value);
+      const antigos = ins.slice(0, 11).map(x => x.key), pos = k => ins.findIndex(x => x.key === k);
+      const ordem = marcados.every(k => antigos.includes(k)) ? marcados.sort((a, b) => pos(a) - pos(b))
+        : marcados.sort((a, b) => ins[pos(a)].ordem - ins[pos(b)].ordem);
+      const keys = ordem.flatMap(k => Array(Math.max(1, Math.min(4, +f.querySelector(`[name="q-${k}"]`).value || 1))).fill(k));
       if (!keys.length) { toast('Escolha pelo menos um instrumento.'); return; }
       const btn = f.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Criando…';
       try {
         const xml = Partitura.blank({ titulo: song.title, instrumentos: keys, formula: f.f.value, fifths: +f.k.value, compassos: +f.n.value || 32, bpm: +f.b.value || 100 });
-        const partes = keys.map(k => { const x = ins.find(y => y.key === k); return { key: k, name: x.nome }; });
+        const partes = Partitura.pautas(keys).map(x => ({ key: x.key, name: x.nome }));
         await salvarPartitura(song, xml, 'Partitura criada no app', { partes, nova: true, semAudio: true });
         close(); open(song);
       } catch (err) { console.error(err); toast('Não consegui criar: ' + err.message); btn.disabled = false; btn.textContent = 'Criar e editar'; }
@@ -298,6 +361,13 @@ const Editor = (() => {
       await loadVerovio();
       const xml = await (await fetch(song.partitura.xml)).text();
       st.P = new Partitura(xml);
+      // a big score (an orchestra) opens on one part: the whole grade redraws slowly on every edit (it is one tap away)
+      const ps = st.P.parts();
+      if (ps.length > 8) {
+        const est = (window.SALVE && window.SALVE.ctx && window.SALVE.ctx() || {}).estante;
+        const mine = est && est !== 'grade' && ps.find(p => Partitura.estante(p.name) === est);
+        st.view = (mine || ps[0]).i;
+      }
       const chips = scrim.querySelector('.ed-parts');
       const mk = (label, view) => { const c = el('button', 'chip', label); c.type = 'button'; c.setAttribute('aria-pressed', String(view === st.view)); c.onclick = () => { st.view = view; st.sel = null; chips.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === c))); paintBar(); render(false); }; return c; };
       chips.replaceChildren(mk('Grade', -1), ...st.P.parts().map(p => mk(p.name, p.i)));
@@ -323,17 +393,24 @@ const Editor = (() => {
     for (const c of lista.filter(x => x.tipo === 'nova_parte')) {
       try {
         const ins = Partitura.INSTRUMENTOS.find(x => x.key === c.instrumento); if (!ins) throw new Error('instrumento desconhecido');
-        if (partes.some(x => x.key === ins.key)) throw new Error(`a música já tem ${ins.nome}`);
+        const nova = Partitura.novaPauta(partes.map(x => x.key), ins.key);   // a second horn is 'trompa-2' (Trompa 2 em Fá)
         const src = c.copiar_de ? achar(c.copiar_de) : null;
         if (c.copiar_de && src < 0) throw new Error(`não achei a parte "${c.copiar_de}" para copiar`);
         // in the score's order: next to its family (sax alto before sax tenor), else before the Base, else at the end
         const fam = ins.nome.split(' ')[0].toLowerCase();
         let antes = P.parts().findIndex(p => p.name.toLowerCase().startsWith(fam));
-        if (antes < 0) antes = P.parts().findIndex((p, i) => P.isChart(i) || /^base/i.test(p.name));
-        const r = P.addPart(ins.key, { copiarDe: src, oitava: c.oitava | 0, antes: antes < 0 ? null : antes });
-        partes.splice(r.pi, 0, { key: ins.key, name: ins.nome });
+        if (nova.key !== ins.key) {   // the next desk of the same instrument goes right after the last one (Trompa 1, Trompa 2...)
+          const ult = P.parts().map(p => p.name.toLowerCase().startsWith(fam)).lastIndexOf(true);
+          antes = ult + 1 < P.parts().length ? ult + 1 : -2;
+        }
+        // an orchestra instrument goes where the orchestral score puts it (before the first part that comes after it)
+        if (antes === -1 && Partitura.INSTRUMENTOS.indexOf(ins) >= 11)
+          antes = P.parts().findIndex((p, i) => P.isChart(i) || (Partitura.reconhecer(p.name)?.ordem ?? 99) > ins.ordem);
+        if (antes === -1) antes = P.parts().findIndex((p, i) => P.isChart(i) || /^base/i.test(p.name));
+        const r = P.addPart(ins.key, { copiarDe: src, oitava: c.oitava | 0, antes: antes < 0 ? null : antes, nome: nova.nome, abrev: nova.abrev });
+        partes.splice(r.pi, 0, { key: nova.key, name: nova.nome });
         if (r.pulados.length) erros.push(`${ins.nome}: não copiei os compassos ${r.pulados.slice(0, 8).join(', ')}${r.pulados.length > 8 ? '…' : ''} : eles têm tempo a mais na parte de origem. Corrija a origem ou peça ao Caio para escrever esses compassos`);
-        feitas.push(c); novas.push(ins.key);
+        feitas.push(c); novas.push(nova.key);
       } catch (e) { erros.push(`${c.instrumento}: ${e.message}`); }
     }
     // structure changes (time, key, tempo, rehearsal marks, repeats, bars in or out) in the order Caio wrote them, before the notes
