@@ -26,7 +26,7 @@ const srv = http.createServer((req, res) => {
   const f = path.join(APP, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
   if (!f.startsWith(APP) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
   let b = fs.readFileSync(f);
-  if (f.endsWith('index.html')) b = String(b).replace('boot();\n})();', 'window.__t = { S, setSongs, panes, guessPart, Regente, ehOrquestra };\nboot();\n})();');
+  if (f.endsWith('index.html')) b = String(b).replace('boot();\n})();', 'window.__t = { S, setSongs, panes, guessPart, Regente, ehOrquestra, ehCoro };\nboot();\n})();');
   res.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream' }); res.end(b);
 });
 
@@ -136,6 +136,20 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
     bandaPartitura.join() === 'Trompete (B♭),Tenor Sax,Trombone,Trompete (B♭),Grade,Grade', bandaPartitura.join());
   const cbs = await p.evaluate(() => ['Basses 1 & 2.pdf', 'Bass 1 e 2.pdf', 'Bass I & II.pdf', 'Basses & Cellos.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('orquestra: contrabaixos divididos ("Basses 1 & 2") continuam contrabaixo; "Basses & Cellos" não', cbs.join() === 'Contrabaixo 1-2,Contrabaixo 1-2,Contrabaixo I-II,Violoncelo', cbs.join());
+  const coro = await p.evaluate(() => {
+    const t = window.__t, satb = ['Soprano.pdf', 'Alto.pdf', 'Tenor I.pdf', 'Bass 2.pdf', 'Piano.pdf'];
+    const c = t.ehCoro(satb);
+    return [c, t.ehCoro(['Trompete.pdf', 'Tenor.pdf', 'Alto.pdf']), t.ehCoro(['Sax Soprano.pdf']), ...satb.map(f => t.guessPart(f, t.ehOrquestra(satb), c)),
+      ...['Soprano', 'Contralto', 'Tenor 1', 'Baixo'].map(n => Partitura.estante(n)), ...['Alto.pdf', 'Tenor.pdf'].map(f => t.guessPart(f, false, false))];
+  });
+  confere('coro: Soprano/Alto/Tenor/Bass são vozes, cada uma com a sua estante; na banda "Alto" e "Tenor" continuam os saxes',
+    coro.join() === 'true,false,false,Soprano,Contralto,Tenor I,Baixo 2,Base,soprano,contralto,tenor 1,baixo,Alto Sax,Tenor Sax', coro.join());
+  const raros = await p.evaluate(() => [...['Bass Cl.pdf', 'Contrabass Clarinet.pdf', 'Bass Saxophone.pdf', 'Bass Trumpet.pdf', 'Alto Horn.pdf', 'Cavaquinho.pdf'].map(f => window.__t.guessPart(f, true)),
+    ...['Céu Azul - Surdo - Partitura.pdf', 'Céu Azul - Cavaquinho - Partitura.pdf', 'Compositor - Sinfonia 5 - Partitura.pdf'].map(f => window.__t.guessPart(f)),
+    window.__t.ehOrquestra(['Sinfonia - Violoncelo - Partitura.pdf', 'Sinfonia - Trompete - Partitura.pdf']), window.__t.ehOrquestra(['Céu Azul - Trompete - Partitura.pdf', 'Céu Azul - Surdo - Partitura.pdf']),
+    Partitura.estante('Alto Horn'), Partitura.estante('Tenor Horn')]);
+  confere('nomes raros: clarone abreviado, clarinete contrabaixo, sax e trompete baixo, alto horn, cavaquinho, surdo; " - Partitura.pdf" em todos os arquivos',
+    raros.join() === 'Clarone,Clarinete contrabaixo,Sax baixo,Trompete baixo,Alto Horn,Cavaquinho,Surdo,Cavaquinho,Grade,true,false,alto-horn,tenor-horn', raros.join());
   const tons = await p.evaluate(() => ['Horn in Eb 2.pdf', 'Trumpet in D.pdf', 'Clarinet in Eb.pdf', 'Bolero de Flauta - Violino II.pdf', 'Bass Guitar.pdf', 'Glockenspiel.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('envio de PDFs: o tom escrito fica no nome, e o instrumento é o do fim do nome', tons.join() === 'Trompa 2 em Mi♭,Trompete em Ré,Requinta em Mi♭,Violino II,Baixo,Glockenspiel', tons.join());
 

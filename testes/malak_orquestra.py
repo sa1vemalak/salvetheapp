@@ -72,6 +72,22 @@ confere('percussão em alemão e italiano toca na bateria; viola de cocho soa co
 confere('contrabaixos divididos ("Basses 1 & 2", "Bass I & II") tocam como contrabaixo na orquestra; "Basses & Cellos" é violoncelo',
         all(robo.program_for(None, n, True) == (43, False) and robo.set_transposition(m21.stream.Part(), n, True) == '-P8' for n in ['Basses 1 & 2', 'Bass 1 e 2', 'Bass 1 and 2', 'Bass I & II']) and
         robo.program_for(None, 'Basses & Cellos', True)[0] == 42)
+def tr(nome, orq=False, coro=False):
+    p = m21.stream.Part(); p.append(m21.clef.TrebleClef())
+    return robo.set_transposition(p, nome, orq, coro)
+
+
+confere('coro: Soprano, Alto, Tenor e Bass cantam (som de coro); o tenor lido em clave de sol desce uma oitava; na banda continuam os saxes e o baixo',
+        robo.eh_coro(['Soprano', 'Alto', 'Tenor', 'Bass']) and not robo.eh_coro(['Sax Soprano', 'Tenor', 'Alto']) and
+        all(robo.program_for(None, n, False, True) == (52, False) for n in ['Soprano', 'Alto', 'Tenor', 'Bass', 'Baixo 2']) and
+        tr('Tenor', False, True) == '-P8' and tr('Bass', True, True) is None and tr('Alto', False, True) is None and
+        robo.program_for(None, 'Tenor Sax', False, True)[0] == 66 and som('Tenor')[0] == 66 and som('Bass') == (33, False))
+confere('nomes raros: clarone abreviado e em Lá, clarinete contrabaixo, sax baixo, trompete baixo (Si♭ e Dó), alto/tenor horn em Mi♭',
+        tr('Bass Cl.', True) == '-M9' and tr('Bass Clarinet in A', True) == '-m10' and tr('Contrabass Clarinet', True) == '-M16' and
+        robo.program_for(None, 'Clarinete contrabaixo', True)[0] == 71 and tr('Clarinete contrabaixo', True) == '-M16' and
+        robo.program_for(None, 'Bass Saxophone')[0] == 67 and tr('Sax baixo') == '-M16' and robo.program_for(None, 'Bass Trumpet')[0] == 57 and
+        tr('Bass Trumpet') == '-M9' and tr('Bass Trumpet in C') == '-P8' and tr('Alto Horn') == '-M6' and tr('Tenor Horn') == '-M6' and
+        tr('Trompete em Dó') is None and tr('Contrabaixo', True) == '-P8')
 confere('pratos, tam-tam e gran cassa com o nome cru da grade tocam como percussão', all(som(n)[1] for n in ['Pratos', 'Piatti', 'Cymbals', 'Tam-tam', 'Gran Cassa', 'Platillos']))
 
 # 3. transposições (o PDF é lido como está escrito; o som tem que sair no tom)

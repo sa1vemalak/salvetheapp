@@ -252,7 +252,13 @@ async function acceptInvite(band, c) {
   // links are valid for 7 days (the rules check it too); someone already in the band just opens it
   if ((!already || !already.exists()) && !(Date.now() - (createdAt || 0) < INVITE_DAYS * 864e5))
     throw new Error(`Este convite venceu (vale ${INVITE_DAYS} dias). Peça um link novo para quem te convidou.`);
-  if (!already || !already.exists()) await setDoc(me, { role, invite: c, name: CTX.user.displayName || '', email: CTX.user.email || '', joinedAt: Date.now(), ...(typeof estante === 'string' && estante ? { estante } : {}) });
+  // the code goes apart (joins/{uid}: only the person and the editors read it), never in the entry the whole band reads
+  if (!already || !already.exists()) {
+    const b = writeBatch(fs);
+    b.set(doc(fs, 'bands', band, 'joins', CTX.user.uid), { invite: c, t: Date.now() });
+    b.set(me, { role, name: CTX.user.displayName || '', email: CTX.user.email || '', joinedAt: Date.now(), ...(typeof estante === 'string' && estante ? { estante } : {}) });
+    await b.commit();
+  }
   const r = already && already.exists() ? already.data().role : role;
   await noteBand(band, bandName || band, r);
   return band;

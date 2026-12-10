@@ -718,18 +718,22 @@
     [/flaut|flute|flote|floete|traversa|\bfl\b|\bfls\b/, 'flauta'],
     [/corn[eo]? ingl|cor anglais|english horn|corno inglese|englisch ?horn|\bc\. ?ingl?\b/, 'corne-ingles'],
     [/\b(oboe|oboes|oboi|hautbois|ob)\b/, 'oboe'],
-    [/clarone|bass ?clarinet|clarinett?o basso|clarinete baixo|bassklarinette|clarinette basse|\bb\. ?cl\b|\bbcl\b/, 'clarone'],
+    [/contra ?bass ?clarinet|contrabbass\w* clarinet|kontrabassklarinette|clarinete contrabaixo|clarone contrabaixo|clarinette contrebasse/, null, 'Clarinete contrabaixo', 'madeiras', 16.5],
+    [/clarone|bass ?clarinet|bass\.? ?cl\b|clarinett?o basso|clarinete baixo|bassklarinette|clarinette basse|\bb\. ?cl\b|\bbcl\b/, 'clarone'],
     [/requint[ao]|(clarinet\w*|klarinett\w*|\bcl)\.?\s*((\d|iv|i{1,3})(\s*[-e,&]\s*(\d|iv|i{1,3}))?\s*)?(em|in|en)\s*(mi ?b|mib|eb|es|e ?flat|mi bemol|mi bemolle)\b|piccolo clarinet/, 'requinta'],
     [/(clarinet\w*|klarinett\w*|\bcl)\.?\s*((\d|iv|i{1,3})(\s*[-e,&]\s*(\d|iv|i{1,3}))?\s*)?(em|in|en)\s*(la|a)\b/, 'clarinete-la'],
     [/clarinet|klarinett|\bcl\b/, 'clarinete'],
     [/contra ?fag|contrabassoon|controfagott|kontrafagott|contrebasson|\bcfg\b|\bcbsn\b/, 'contrafagote'],
     [/\b(fagot\w*|bassoons?|bassons?|fg|bsn)\b/, 'fagote'],
+    [/sax\w*\.?\s*(baixo|bass)|bass\s*sax|basssaxophon/, null, 'Sax baixo', 'madeiras', 23.5],
     [/sax\w*\.?\s*sop|soprano\s*sax|\bs\. ?sax\b/, 'sax-soprano'],
     [/sax\w*\.?\s*alt|alto\s*sax|\ba\. ?sax\b/, 'sax-alto'],
     [/sax\w*\.?\s*ten|tenor\s*sax|\bt\. ?sax\b/, 'sax-tenor'],
     [/sax\w*\.?\s*bar|bari(tone)?\s*sax|\bbar\. ?sax\b/, 'sax-baritono'],
     [/bombardino|euphonium|eufonio|baritone horn|\bbomb\b/, 'bombardino'],  // before the horn: 'Baritone Horn' is not a horn
+    [/\b(alto|tenor)\s*-?\s*horns?\b|saxhorn/, null, null, 'metais', 30.5],  // the brass band's alto/tenor horn (in E♭) is not the orchestra's horn
     [/\b(trompas?|horns?|corni|corno|cors?|horner|horn|hn|hns|tpa)\b/, 'trompa'],
+    [/bass\s*trumpet|trompete\s*baixo|tromba\s*bassa|basstrompete|trompette basse/, null, 'Trompete baixo', 'metais', 33.5],
     [/(trompete|trompeta|trumpet|trombe|tromba|trompette|trompeten?|\btpt|\btr)\.?\s*((\d|iv|i{1,3})(\s*[-e,&]\s*(\d|iv|i{1,3}))?\s*)?(em|in|en)\s*(do|c|ut)\b/, 'trompete-do'],
     [/trompete|trompeta|trumpet|\btromb[ae]\b|trompette|trompeten?\b|\btpt\b|flugel|cornet/, 'trompete'],
     [/trombone baixo|bass ?trombone|trombone basso|bassposaune|trombone basse|\bb\. ?tbn\b/, 'trombone-baixo'],
@@ -739,7 +743,7 @@
     [/sinos|tubular bells|campane\b|rohrenglocken|chimes|\bcampanas\b/, 'sinos'],
     [/glock|campanelli|jeu de timbres|\bglk\b/, 'glockenspiel'], [/xilofon|xylophon|xilofono|\bxyl\b|\bxil\b/, 'xilofone'],
     [/vibrafon|vibraphon|\bvib\b/, 'vibrafone'], [/marimba|\bmar\b/, 'marimba'],
-    [/percus|bateria|drum|\bcaixa\b|pratos?\b|cymbal|platillos|\bcaja\b|\bbombo\b|triang|pandeiro|cassa|bass drum|grosse trommel|trommel|becken|piatti|caisse|tam-?tam|tamburo|tambour|campana|\bperc\b|schlagzeug|schlagwerk|tamburin/, 'percussao'],
+    [/percus|bateria|drum|\bcaixa\b|pratos?\b|cymbal|platillos|\bcaja\b|\bbombo\b|triang|pandeiro|cassa|bass drum|grosse trommel|trommel|becken|piatti|caisse|tam-?tam|tamburo|tambour|campana|\bperc\b|schlagzeug|schlagwerk|tamburin|surdo|tamborim|agogo|ganza|cuica|zabumba|repique|conga|bongo|cajon|chocalho|caxixi|reco-?reco|afoxe/, 'percussao'],
     [/violoncel|violonchelo|\bchelos?\b|\bcellos?\b|\bvioloncell\w*|\bvc\b|\bvcl\b|\bvlc\b|\bvcs\b/, 'violoncelo'],
     [/contrabai|contrabaj|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b|\bkb\b|\bcbs\b/, 'contrabaixo'],
     [/viola\s*(caipira|de 10|de dez|dez cordas|brasileira|sertaneja|de cocho)|\bcaipira\b/, null, 'Viola caipira', 'base'],  // not the orchestra's viola
@@ -747,6 +751,7 @@
     [/violin|violino|violini|violon\b|violons|geige|\bvl\b|\bvln\b|\bvn\b|\bvni?\b|\bvl\.?\s*[12i]/, 'violino'],
     [/\b(coro|choir|chorus|coral|chor)\b/, 'coro'],
     [/acorde[oa]n|sanfona|accordion|akkordeon/, 'acordeon'],
+    [/cavaquinho|\bcavaco\b|bandolim|mandolin|ukulele|\bgaita\b|harmonica/, null, null, 'base'],  // the band's other instruments: keep their own names
     [/\b(baixo|bass|bajo)\b/, 'baixo'],  // before the guitar: 'Bass Guitar' is the bass
     [/guitarra|guitar|violao|gitarre/, 'guitarra'],
     [/\b(voz|vocal|voice|canto|soprano|contralto|mezzo)\b/, 'voz'],
@@ -772,7 +777,7 @@
   Partitura.reconhecer = function (nome) {
     const plain = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
       .replace(/\.(pdf|mxl|musicxml|xml|mscz|mscx)$/, '').replace(/[_]+/g, ' ').replace(/♭/g, 'b');
-    for (const [re, key, extra, naipeExtra] of RECONHECER) {
+    for (const [re, key, extra, naipeExtra, ordemExtra] of RECONHECER) {
       if (!re.test(plain)) continue;
       const ins = key && Partitura.INSTRUMENTOS.find(x => x.key === key);
       // the desk number at the end ('Violino II', 'Trompa 3', 'Flauta 1-2', 'Vl. I'); a key ('em Fá', 'in B') is not a number
@@ -786,7 +791,7 @@
       const igual = tom && ins && (ins.nome.endsWith(' em ' + tom) || tom === 'Si♭' && ins.nome.endsWith(' em B♭'));
       const nomeIns = ins && tom && !igual && / em /.test(ins.nome) ? ins.nome.replace(/ em .*$/, ' em ' + tom) : ins && ins.nome;
       return ins ? { key, nome: nomeIns, naipe: ins.naipe, ordem: ins.ordem, numero }
-        : { key: null, nome: extra, naipe: naipeExtra || 'teclados', ordem: naipeExtra === 'base' ? 70 : 45, numero };
+        : { key: null, nome: extra || String(nome || '').trim(), naipe: naipeExtra || 'teclados', ordem: ordemExtra || (naipeExtra === 'base' ? 70 : 45), numero };
     }
     return null;
   };
@@ -806,6 +811,9 @@
   Partitura.estante = function (nome) {
     const n = String(nome || '').trim(); if (!n) return '';
     if (/^(grade|score|full score|partitura geral|partitura completa|partitura generale|partitura\s*$|partitur|conductor|regente)\b/i.test(n.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return 'grade';
+    // a choir's voices are each its own desk ('Soprano 2', 'Contralto', 'Tenor I' = 'tenor 1'), not one 'voz' for all
+    const v = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/^(soprano|contralto|mezzo|tenor|baritono)\s*((?:[1-9]|iv|i{1,3})(?:\s*-\s*(?:[1-9]|iv|i{1,3}))?)?$/);
+    if (v) return v[1] + (v[2] ? ' ' + v[2].replace(/\s+/g, '').replace(/iv|i{1,3}/g, x => ARABIC[x]) : '');
     const r = Partitura.reconhecer(n);
     const slug = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (!r) return slug(n);

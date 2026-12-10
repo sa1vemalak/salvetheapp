@@ -2805,16 +2805,19 @@ const slug = s => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().repl
 const LEGADO = { trompete: 'Trompete (B♭)', 'sax-alto': 'Alto Sax', 'sax-tenor': 'Tenor Sax', trombone: 'Trombone', baixo: 'Baixo', guitarra: 'Guitarra', voz: 'Voz', base: 'Base' };
 const comNumero = (nome, num) => num ? nome.replace(/^(.*?)((?: em | \().*)?$/, (_, a, b) => `${a} ${num}${b ? ' ' + b.trim() : ''}`) : nome;
 // orq: the same upload has orchestra parts (strings, horns, woodwinds...): a "Piano.pdf" there is the piano, not the band's Base
-function guessPart(fn, orq) {
+// coro: the same upload has a choir (Soprano, Contralto...): "Alto", "Tenor" and "Bass" there are voices, not the band's saxes and bass
+function guessPart(fn, orq, coro) {
   const nome = fn.replace(/\.pdf$/i, '');
   if (/grade|score|full/i.test(nome)) return 'Grade';
+  const voz = coro && vozDoCoro(nome.split(/\s+-\s+/).pop());
+  if (voz) return voz;
   // 'Partitura' (Italian for the score) at the end: the score, unless the name says an instrument before it ('Música - Trompete - Partitura')
   const pedacos = nome.split(/\s+-\s+/), PARTITURA = /^\s*(partitura(\s+(geral|completa|generale))?|partitur)\s*$/i;
   if (PARTITURA.test(pedacos[pedacos.length - 1])) {
     const antes = pedacos[pedacos.length - 2];
     // only a known instrument before it makes it a part: 'Compositor - Sinfonia 5 - Partitura' is the score (the Malak skips it)
     if (!antes || !(window.Partitura && Partitura.reconhecer(antes)) && !PARTS.some(([re]) => re.test(antes))) return 'Grade';
-    return guessPart(pedacos.slice(0, -1).join(' - ') + '.pdf', orq);
+    return guessPart(pedacos.slice(0, -1).join(' - ') + '.pdf', orq, coro);
   }
   if (/base|keys|teclado|rhythm/i.test(nome) || !orq && /piano/i.test(nome) && !/pianoforte/i.test(nome)) return 'Base';
   if (!orq && /drum|bateria/i.test(nome)) return 'Bateria';  // in an orchestra 'Snare Drum', 'Bass Drum' are separate parts
@@ -2827,7 +2830,7 @@ function guessPart(fn, orq) {
   const cb = orq && /^\s*(bass|basses|basse|bajos?)\b(?!.*(guitar|guitarra|drum|clar|\bcl\b|tromb|tbn|trb|bone|sax|tuba|voice|voz|fl|oboe|trumpet|tpt|horn|elec|synth|cell|violonc|chel|vc\b|(&|\band\b|\be\b)(?!\s*(\d|[ivx]+\b))))/i.test(ultimo);
   const r = window.Partitura && Partitura.reconhecer(cb ? ultimo.replace(/^\s*\w+/, 'Contrabaixo') : ultimo);
   // a flugelhorn, a cornet or one drum of the percussion keeps its own name (as always): two parts never get one name
-  if (r && r.nome === 'Viola caipira') return ultimo.trim();  // a Brazilian guitar (caipira, de cocho...) keeps its own name
+  if (r && !r.key && r.naipe === 'base') return ultimo.trim();  // a viola caipira, a cavaquinho... keep their own names
   if (r && r.key === 'contrabaixo' && !orq && /contrabaixo/i.test(ultimo)) return 'Baixo';  // a band's bass, as always
   if (r && (r.key === 'trompete' && /flugel|cornet|corneta/i.test(ultimo) || r.key === 'percussao' && !/^\s*(percuss|percus)/i.test(ultimo))) return ultimo.trim();
   // the band's old name only when the part is in the usual key: "Trumpet in D" stays "Trompete em Ré"
@@ -2842,7 +2845,24 @@ const ORQ_SO = ['trompa', 'oboe', 'corne-ingles', 'fagote', 'contrafagote', 'fla
   'timpanos', 'harpa', 'celesta', 'cravo', 'orgao', 'glockenspiel', 'xilofone', 'vibrafone', 'marimba', 'sinos'];
 // ('Horns', 'Horns 1', 'Horn Section', 'Alto Horn', 'Tenor Horn' are a band's horns; 'Horn 1', 'Horns in F', 'Trompa', 'Corno' are the orchestra's)
 const HORN_BANDA = /\bhorns\b(?!.*\b(in|em|en)\s)|\bhorn\s*section|\b(alto|tenor|baritone|sax)\s*-?\s*horns?\b|\bsaxhorn/i;
-const ehOrquestra = nomes => !!window.Partitura && nomes.some(n => { const u = String(n).split(/\s+-\s+/).pop(); const r = Partitura.reconhecer(u); return !!r && ORQ_SO.includes(r.key) && !HORN_BANDA.test(u); });
+// the instrument in a file's name: its last piece ('06 Música - Violino II'), or the one before ' - Partitura'
+const instrumentoDoNome = n => { const p = String(n).replace(/\.(pdf|mxl|musicxml|xml)$/i, '').split(/\s+-\s+/);
+  return p.length > 1 && /^\s*(partitura(\s+(geral|completa|generale))?|partitur)\s*$/i.test(p[p.length - 1]) ? p[p.length - 2] : p[p.length - 1]; };
+const ehOrquestra = nomes => !!window.Partitura && nomes.some(n => { const u = instrumentoDoNome(n); const r = Partitura.reconhecer(u); return !!r && ORQ_SO.includes(r.key) && !HORN_BANDA.test(u); });
+// a choir in the upload: some part is a choir voice that a band never has (Soprano, Contralto, Coro), not a sax
+const ehCoro = nomes => nomes.some(n => { const u = instrumentoDoNome(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return /\b(soprano|sopran|contralto|mezzo|coro|choir|chorus|coral|chor|satb)\b/i.test(u) && !/sax|flaut|flute|clar|tromp|trump/i.test(u); });
+// in a choir, a voice's own name with its number ('Alto 2' = 'Contralto 2', 'Bass' = 'Baixo', 'T. I' = 'Tenor I'); null if not a voice
+const VOZES = [[/^(soprano|sopran|sopr|sop|s)$/, 'Soprano'], [/^(contralto|alto|alt|a|mezzo|mezzo-soprano)$/, 'Contralto'],
+  [/^(tenor|tenore|ten|t)$/, 'Tenor'], [/^(baritono|baritone|bariton|bar)$/, 'Barítono'], [/^(baixo|bass|basso|bajo|b)$/, 'Baixo']];
+function vozDoCoro(u) {
+  const m = String(u).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+    .match(/^([a-z-]+)\.?\s*((?:[1-9]|iv|i{1,3})(?:\s*(?:[-&,/]|e|and)\s*(?:[1-9]|iv|i{1,3}))?)?$/);
+  const v = m && VOZES.find(([re]) => re.test(m[1]));
+  if (!v) return null;
+  const num = m[2] ? m[2].replace(/\s*(?:[-&,/]|\be\b|\band\b)\s*/g, '-').replace(/\s+/g, '').replace(/\b(iv|i{1,3})\b/g, x => x.toUpperCase()) : '';
+  return v[1] + (num ? ' ' + num : '');
+}
 $('#addBtn').onclick = () => openAdd();
 function openAdd() {
   if (!S.db || !S.assets) { toast('Para adicionar músicas, entre no app conectado à internet.'); return; }
@@ -2866,9 +2886,9 @@ function openAdd() {
   const files = [];
   $('#newFiles', m).onchange = e => {
     files.length = 0; const list = $('#fileList', m); list.replaceChildren();
-    const orq = ehOrquestra([...e.target.files].map(f => f.name));
+    const nomes = [...e.target.files].map(f => f.name), orq = ehOrquestra(nomes), coro = ehCoro(nomes);
     [...e.target.files].forEach(f => {
-      const row = el('div', 'f'); const inp = el('input'); inp.type = 'text'; inp.value = guessPart(f.name, orq);
+      const row = el('div', 'f'); const inp = el('input'); inp.type = 'text'; inp.value = guessPart(f.name, orq, coro);
       inp.setAttribute('aria-label', 'Nome da parte'); row.append(el('span', '', f.name), inp); list.append(row);
       files.push({ f, inp });
     });

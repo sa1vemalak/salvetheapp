@@ -66,6 +66,13 @@ service cloud.firestore {
         d.song is string && d.part is string && d.page is int && k == d.song + '__' + d.part + '__' + string(d.page) &&
         get(/databases/$(database)/documents/bands/$(b)/songs/$(d.song)).data.get('naipes', {}).get(d.part, '') == me.get('estante', '');
     }
+    // the invite code of someone joining: in the member entry (older apps, musician links only) or in joins/{uid},
+    // written in the same batch (the app now; the only way for an editor link)
+    function joinCode(b, uid) {
+      let j = /databases/$(database)/documents/bands/$(b)/joins/$(uid);
+      return 'invite' in request.resource.data ? request.resource.data.invite :
+        (existsAfter(j) ? getAfter(j).data.get('invite', '') : '');
+    }
     function isValidCode(d) {
       return d.keys().hasAll(['ativo', 'limite', 'usados']) && d.keys().hasOnly(['ativo', 'limite', 'usados', 'nota', 'criadoEm', 'ultimaBanda']) &&
         d.ativo is bool && d.limite is int && d.limite >= 1 && d.limite <= 10000 && d.usados is int && d.usados >= 0 &&
@@ -91,16 +98,19 @@ service cloud.firestore {
         // (an invite never makes an owner: before, an editor could make a 'dono' link, leave and come back as owner)
         allow create: if signed() && uid == request.auth.uid && isValidMember(request.resource.data) && (
           (request.resource.data.role == 'dono' && get(/databases/$(database)/documents/bands/$(b)).data.owner == request.auth.uid) ||
-          (request.resource.data.invite is string &&
+          (joinCode(b, uid) is string && joinCode(b, uid).size() > 0 && joinCode(b, uid).size() <= 64 &&
            request.resource.data.role in ['editor', 'musico'] &&
-           exists(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)) &&
-           request.resource.data.role == get(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)).data.role &&
+           // an editor joins only with the code kept apart (joins/{uid}), never written in the member entry that the
+           // whole band reads: before, a musician could copy an editor's code from it, leave and come back as editor
+           (request.resource.data.role == 'musico' || !('invite' in request.resource.data)) &&
+           exists(/databases/$(database)/documents/bands/$(b)/invites/$(joinCode(b, uid))) &&
+           request.resource.data.role == get(/databases/$(database)/documents/bands/$(b)/invites/$(joinCode(b, uid))).data.role &&
            // the desk comes only from the link (an orchestra invite "Violino II"), never chosen at the door
            // (an app still on an older version joins without it, and the person picks the desk later)
            request.resource.data.get('estante', '') != 'grade' &&
            (!('estante' in request.resource.data) ||
-            request.resource.data.estante == get(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)).data.get('estante', null)) &&
-           inviteValid(get(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)).data)));
+            request.resource.data.estante == get(/databases/$(database)/documents/bands/$(b)/invites/$(joinCode(b, uid))).data.get('estante', null)) &&
+           inviteValid(get(/databases/$(database)/documents/bands/$(b)/invites/$(joinCode(b, uid))).data)));
         // the owner changes the role, the desk ('estante': the part the person plays, 'grade' = conductor) and who leads
         // a section ('lider'), never the name/e-mail the person wrote
         allow update: if owner(b) &&
@@ -111,6 +121,15 @@ service cloud.firestore {
         allow update: if signed() && uid == request.auth.uid && resource.data.get('lider', false) != true &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estante']) && deskOk(request.resource.data) &&
           request.resource.data.get('estante', '') != 'grade';
+        allow delete: if owner(b) || (signed() && uid == request.auth.uid);
+      }
+      // the invite code someone used to join, kept apart from the member entry: only that person and the editors read it
+      match /joins/{uid} {
+        allow get: if signed() && (uid == request.auth.uid || editor(b));
+        allow list: if editor(b);
+        allow create, update: if signed() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['invite', 't']) &&
+          request.resource.data.invite is string && request.resource.data.invite.size() > 0 && request.resource.data.invite.size() <= 64 &&
+          request.resource.data.get('t', 0) is int;
         allow delete: if owner(b) || (signed() && uid == request.auth.uid);
       }
       match /invites/{code} {
@@ -142,9 +161,10 @@ service cloud.firestore {
         }
       }
       // songs, layout, ann (the shared "Em comum" layer), versions; uso = the robots' monthly spend, written only by the server
+      // (invite codes and the codes people joined with are not for every member: only the editors list them)
       match /{col}/{doc} {
-        allow read: if member(b);
-        allow write: if editor(b) && !(col in ['members', 'invites', 'shows', 'jobs', 'propostas', 'uso']);
+        allow read: if member(b) && !(col in ['invites', 'joins']);
+        allow write: if editor(b) && !(col in ['members', 'invites', 'joins', 'shows', 'jobs', 'propostas', 'uso']);
       }
       match /ann/{k} {
         allow create, update: if leads(b, k, request.resource.data) &&

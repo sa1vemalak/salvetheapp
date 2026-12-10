@@ -3,7 +3,7 @@
 //   npm i --no-save firebase-tools @firebase/rules-unit-testing firebase
 //   npx firebase-tools emulators:exec --only firestore --project demo-salve "node regras_orquestra.mjs"
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, getDocs, collection, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import fs from 'fs';
 const env = await initializeTestEnvironment({ projectId: 'demo-salve', firestore: { rules: fs.readFileSync(new URL('../firebase/firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: 8089 } });
 await env.withSecurityRulesDisabled(async c => { const d = c.firestore();
@@ -97,6 +97,25 @@ await t('dono dá a Grade a um músico', assertSucceeds(updateDoc(doc(db('dono')
 await t('…e ele rege', assertSucceeds(setDoc(doc(db('vl2'), 'bands/O/shows/S/regente/agora'), reg('vl2'))));
 await t('quem rege pode sair da Grade sozinho', assertSucceeds(updateDoc(doc(db('vl2'), 'bands/O/members/vl2'), { estante: 'viola' })));
 await t('regente NÃO mexe no Seguir a DAW', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/logic/live'), { bar: 1 })));
+// the invite code stays apart from the member entry (joins/{uid}): a musician cannot copy an editor's code and come back as editor
+const entrar = (u, code, role, extra = {}) => { const d = db(u), b = writeBatch(d);
+  b.set(doc(d, `bands/O/joins/${u}`), { invite: code, t: Date.now() }); b.set(doc(d, `bands/O/members/${u}`), { role, joinedAt: Date.now(), ...extra }); return b.commit(); };
+await t('editor cria link de editor', assertSucceeds(setDoc(doc(db('ed'), 'bands/O/invites/ED1'), { role: 'editor', createdAt: Date.now(), by: 'ed' })));
+await t('pessoa nova entra como editor pelo link (código guardado à parte)', assertSucceeds(entrar('ne1', 'ED1', 'editor')));
+await t('a entrada na banda NÃO mostra o código do convite', assertSucceeds(getDoc(doc(db('vl2'), 'bands/O/members/ne1')).then(r => { if ('invite' in r.data()) throw new Error('código à mostra'); })));
+await t('músico NÃO lê o código de outra pessoa', assertFails(getDoc(doc(db('vl2'), 'bands/O/joins/ne1'))));
+await t('a própria pessoa e o editor leem o código', assertSucceeds(Promise.all([getDoc(doc(db('ne1'), 'bands/O/joins/ne1')), getDoc(doc(db('ed'), 'bands/O/joins/ne1'))])));
+await t('NÃO entra como editor com o código escrito na entrada (como o app antigo)', assertFails(setDoc(doc(db('ne2'), 'bands/O/members/ne2'), { role: 'editor', invite: 'ED1', joinedAt: Date.now() })));
+await t('NÃO entra como editor sem código nenhum', assertFails(setDoc(doc(db('ne3'), 'bands/O/members/ne3'), { role: 'editor', joinedAt: Date.now() })));
+await t('NÃO entra como editor com código de músico', assertFails(entrar('ne4', 'V2', 'editor')));
+await t('NÃO entra como editor com código inventado', assertFails(entrar('ne5', 'NADA', 'editor')));
+await t('pessoa nova entra como músico pelo app novo, na estante do link', assertSucceeds(entrar('ne6', 'V2', 'musico', { estante: 'violino 2' })));
+await t('músico NÃO lista os convites da banda (os códigos)', assertFails(getDocs(collection(db('vl2'), 'bands/O/invites'))));
+await t('músico NÃO lista os códigos de entrada', assertFails(getDocs(collection(db('vl2'), 'bands/O/joins'))));
+await t('editor lista os convites', assertSucceeds(getDocs(collection(db('ed'), 'bands/O/invites'))));
+await t('músico abre um convite pelo código que recebeu', assertSucceeds(getDoc(doc(db('vl2'), 'bands/O/invites/V2'))));
+await t('NÃO escreve o código de outra pessoa', assertFails(setDoc(doc(db('vl2'), 'bands/O/joins/ne1'), { invite: 'V2' })));
+await t('código à parte NÃO aceita campo extra', assertFails(setDoc(doc(db('ne7'), 'bands/O/joins/ne7'), { invite: 'V2', role: 'editor' })));
 await env.cleanup();
 console.log(`\n${ok} ok, ${fail} falhas`);
 process.exit(fail ? 1 : 0);
