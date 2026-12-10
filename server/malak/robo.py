@@ -1112,6 +1112,34 @@ def multi_rests(path):
     tree.write(path, encoding='UTF-8', xml_declaration=True)
 
 
+def staff_groups(score):
+    """the score's instruments as lists of part indices. music21 splits a piano or a harp (one MusicXML part with two
+    staves) into two PartStaffs ('P2-Staff1', 'P2-Staff2'): they are one instrument, one PDF and one audio track."""
+    parts = list(score.parts)
+    def owner(p):
+        if not isinstance(p, m21.stream.PartStaff):
+            return None
+        pid = str(p.id or '')
+        if '-Staff' in pid:
+            return 'id:' + pid.rsplit('-Staff', 1)[0]
+        # no id from the file: the smallest brace/bracket group of PartStaffs around it
+        best = None
+        for sg in score.spannerBundle.getByClass('StaffGroup'):
+            els = [x for x in sg.getSpannedElements() if isinstance(x, m21.stream.PartStaff)]
+            if p in els and len(els) >= 2 and (best is None or len(els) < best[0]):
+                best = (len(els), id(sg))
+        return 'sg:%d' % best[1] if best else None
+    groups, last = [], None
+    for i, p in enumerate(parts):
+        o = owner(p)
+        if o is not None and o == last and groups:
+            groups[-1].append(i)
+        else:
+            groups.append([i])
+        last = o
+    return groups
+
+
 def engrave_parts(xml_path, title, partes, tmp, dest, so=None, sem_grade=False):
     """a score written in the app has no PDFs: MuseScore draws the full score and one PDF per instrument
     (same as the Mestrinho does), so the band reads it on the stand, writes on it and follows the DAW"""
@@ -1128,7 +1156,11 @@ def engrave_parts(xml_path, title, partes, tmp, dest, so=None, sem_grade=False):
     out = []
     if len(full.parts) > 1 and (not so or 'grade' in so) and not sem_grade:
         out.append({'key': 'grade', 'name': 'Grade', 'src': upload(eng(xml_path, os.path.join(tmp, 'grade.pdf')), f'{dest}/grade.pdf', 'application/pdf')})
-    for i, pt in enumerate(full.parts):
+    allp = list(full.parts)
+    # one PDF per instrument: a piano or a harp keeps its two staves together (and the app's list of parts, which
+    # counts it once, stays in step with the score's)
+    for i, grp in enumerate(staff_groups(full)):
+        pt = allp[grp[0]]
         meta = partes[i] if i < len(partes) else {}
         name = meta.get('name') or pt.partName or f'Parte {i + 1}'
         key = meta.get('key') or slug(name)
@@ -1137,7 +1169,11 @@ def engrave_parts(xml_path, title, partes, tmp, dest, so=None, sem_grade=False):
         if so and key not in so:  # only the instruments asked for (a part added to a score that has its own PDFs)
             continue
         one = m21.stream.Score(); one.metadata = m21.metadata.Metadata(title=f'{title} · {name}')
-        one.insert(0, copy.deepcopy(pt))
+        staves = [copy.deepcopy(allp[j]) for j in grp]
+        for st in staves:
+            one.insert(0, st)
+        if len(staves) > 1:  # written back as one part with two staves, joined by a brace
+            one.insert(0, m21.layout.StaffGroup(staves, name=name, symbol='brace', barTogether=True))
         one.metadata.composer = ''
         px = os.path.join(tmp, f'parte-app-{i}.musicxml'); one.write('musicxml', fp=px); multi_rests(px)
         out.append({'key': key, 'name': name, 'src': upload(eng(px, os.path.join(tmp, f'{slug(key)}.pdf'), True), f'{dest}/{slug(key)}.pdf', 'application/pdf')})
@@ -1465,12 +1501,18 @@ def run(job):
         # --- audio per instrument ---
         keys, wavs, labels = [], [], []
         naipe_of = {}  # each instrument's section, for the orchestra's section mixes (naipe_de)
+        # a piano or a harp (two staves) is one instrument: both staves sound in the same track, under the first one's key
+        first_of = {j: g[0] for g in staff_groups(score) for j in g}
         for i, (pt, name) in enumerate(zip(score.parts, names)):
             job.step(f'Gerando o som de {name}', 50 + int(30 * i / len(score.parts)))
-            k = keys_all[i] if i < len(keys_all) else slug(name)
+            g0 = first_of.get(i, i)
+            k = keys_all[g0] if g0 < len(keys_all) else slug(names[g0] if g0 < len(names) else name)
+            if g0 != i:
+                name = names[g0] if g0 < len(names) else name
             prog, drums = program_for(pt, name)
             naipe_of[k] = naipe_de(prog, drums, name)
-            w = os.path.join(tmp, f'{k}.wav')
+            w = os.path.join(tmp, f'{k}.wav' if g0 == i else f'{k}-pauta{i}.wav')
+            two = sum(1 for j, x in first_of.items() if x == g0) > 1
             try:
                 horn = SAMPLED.get(prog) if not drums else None
                 evs = horn_events(pt, tmap, np.random.default_rng(i + 7)) if horn else []
@@ -1480,7 +1522,8 @@ def run(job):
                     b = H.room(H.pan(b, {'trumpet': 36, 'tenor-sax': 92, 'trombone': 62}[horn]), 0.30)
                     sf.write(w, b, H.SR)
                 else:
-                    sb = bool(re.search(r'base|cifra|chord|harmonia|teclado|piano|guitarra|viol[aã]o', name, re.I))  # not violino/viola/violoncelo
+                    # not violino/viola/violoncelo; a written piano part (two staves) plays as written, with no bass split
+                    sb = not two and bool(re.search(r'base|cifra|chord|harmonia|teclado|piano|guitarra|viol[aã]o', name, re.I))
                     render_part(pt, tmap, prog, drums, w, tmp, split_bass=sb)
                     a, sr0 = sf.read(w, always_2d=True)
                     if a.shape[1] == 1:
@@ -1491,11 +1534,14 @@ def run(job):
                 print('parte sem som:', name, e)
                 traceback.print_exc()
                 continue
-            keys.append(k); wavs.append(w); labels.append(name)
+            if k in keys:  # the second staff of a piano or a harp: joins the first one's track
+                wavs[keys.index(k)].append(w)
+            else:
+                keys.append(k); wavs.append([w]); labels.append(name)
         if not wavs:
             raise RuntimeError('Não consegui gerar o som de nenhum instrumento.')
-        n = max(sf.info(w).frames for w in wavs)
-        tracks = {k: load_wav(w, n) for k, w in zip(keys, wavs)}
+        n = max(sf.info(w).frames for ws in wavs for w in ws)
+        tracks = {k: sum(load_wav(w, n) for w in ws) for k, ws in zip(keys, wavs)}
         total = sum(tracks.values())
 
         job.step('Preparando as mixagens do player', 82)

@@ -1,0 +1,114 @@
+// Piano e harpa em duas pautas, e mais de duas vozes na mesma pauta (Partitura, sem navegador):
+// o que a pessoa ou o Caio escrevem ("cima // baixo", "voz 1 || voz 2 || voz 3") vira MusicXML certo e volta igual.
+// Também confere que o naipe de metais (uma pauta, até duas vozes) continua saindo igual ao de antes.
+//   node testes/pautas.js
+const path = require('path'), fs = require('fs'), { execSync } = require('child_process');
+const FN = path.join(__dirname, '..', 'server', 'functions');
+const Partitura = require(path.join(__dirname, '..', 'app', 'partitura.js'));
+const { DOMParser } = require(path.join(FN, 'node_modules', 'linkedom'));
+const env = { DOMParser, XMLSerializer: class { serializeToString(d) { return d.toString(); } } };
+const falhas = []; let ok = 0;
+const confere = (nome, cond, extra = '') => { if (cond) { ok++; console.log('  ok   ' + nome); } else { falhas.push(nome); console.log('  FALHOU ' + nome + (extra ? ' -> ' + extra : '')); } };
+const erro = f => { try { f(); return ''; } catch (e) { return e.message; } };
+const P = (xml) => new Partitura(xml, env);
+const xml = p => p._ser.serializeToString(p.doc);
+const notasDe = (p, pi, num) => [...p.measure(pi, num).children].filter(n => n.tagName === 'note');
+const t = (n, tag) => { const k = [...n.children].find(c => c.tagName === tag); return k ? k.textContent : null; };
+
+console.log('Piano em duas pautas');
+let p = P(Partitura.blank({ titulo: 'Teste', instrumentos: ['flauta', 'piano', 'harpa', 'violino'], compassos: 4 }));
+const nomes = p.parts().map(x => x.name);
+confere('partitura nova com piano e harpa', nomes.join() === 'Flauta,Piano,Harpa,Violino', nomes.join());
+const pno = p.measure(1, 1);
+const at = [...pno.children].find(c => c.tagName === 'attributes');
+confere('piano: 2 pautas com chave de sol em cima e de fá embaixo', t(at, 'staves') === '2' &&
+  [...at.children].filter(c => c.tagName === 'clef').map(c => c.getAttribute('number') + t(c, 'sign')).join() === '1G,2F');
+confere('compasso vazio do piano: pausa nas duas pautas', p.tokens(1, 1) === 'R:4 // R:4', p.tokens(1, 1));
+confere('flauta continua com uma pauta', p.tokens(0, 1) === 'R:4' && p.context(0, 1).staves === 1);
+p.setTokens(1, 1, 'mf C5:1 E5:1 G5:1 C6:1 // p C3:2 G2:2~');
+confere('escrever as duas pautas e ler de volta igual', p.tokens(1, 1) === 'mf C5:1 E5:1 G5:1 C6:1 // p C3:2 G2:2~', p.tokens(1, 1));
+const ns = notasDe(p, 1, 1);
+confere('notas da pauta de baixo levam pauta 2 e voz 5', ns.filter(n => t(n, 'staff') === '2').every(n => t(n, 'voice') === '5') && ns.filter(n => t(n, 'staff') === '2').length === 2);
+confere('notas da pauta de cima levam pauta 1 e voz 1', ns.filter(n => t(n, 'staff') === '1').every(n => t(n, 'voice') === '1') && ns.filter(n => t(n, 'staff') === '1').length === 4);
+const dirs = [...p.measure(1, 1).children].filter(c => c.tagName === 'direction');
+confere('o p da mão esquerda fica na pauta de baixo', dirs.length === 2 && t(dirs[1], 'staff') === '2' && t(dirs[0], 'staff') === '1', dirs.map(d => t(d, 'staff')).join());
+p.setTokens(1, 2, 'D5:4 // G2:4');
+confere('ligadura da pauta de baixo passa para o compasso seguinte', notasDe(p, 1, 2).some(n => t(n, 'staff') === '2' && [...n.children].some(c => c.tagName === 'tie' && c.getAttribute('type') === 'stop')));
+p.setTokens(1, 2, 'E5:2 F5:2');
+confere('mudar só a pauta de cima não mexe na de baixo', p.tokens(1, 2) === 'E5:2 F5:2 // G2:4', p.tokens(1, 2));
+p.setTokens(1, 3, 'C5:4 // ');
+confere('pauta de baixo vazia vira pausa', p.tokens(1, 3) === 'C5:4 // R:4', p.tokens(1, 3));
+p.setTokens(1, 4, 'C5:2 D5:2 || A4:4 // C3:4');
+confere('duas vozes na pauta de cima e uma embaixo', p.tokens(1, 4) === 'C5:2 D5:2 || A4:4 // C3:4', p.tokens(1, 4));
+confere('vozes da pauta de cima: 1 e 2, embaixo 5', [...new Set(notasDe(p, 1, 4).map(n => t(n, 'voice')))].join() === '1,2,5');
+confere('compasso com tempo errado numa pauta é recusado', /pauta de baixo/.test(erro(() => p.setTokens(1, 1, 'C5:4 // C3:2'))), erro(() => p.setTokens(1, 1, 'C5:4 // C3:2')));
+confere('"//" numa parte de uma pauta só é recusado', /uma pauta só/.test(erro(() => p.setTokens(0, 1, 'C5:4 // C4:4'))));
+p.transpose(2, 1, 1, 1);
+confere('transpor o piano mexe nas duas pautas', p.tokens(1, 1) === 'mf D5:1 F#5:1 A5:1 D6:1 // p D3:2 A2:2~', p.tokens(1, 1));
+const cb = p.checkBars();
+confere('conferir a partitura não acusa o piano', cb.duasVozes.length === 0 && cb.compassos.length === 0, JSON.stringify(cb));
+p.insertBars(2, 1);
+confere('compasso novo no piano tem pausa nas duas pautas', p.tokens(1, 3) === 'R:4 // R:4', p.tokens(1, 3));
+p.setTime(3, '3/4');
+confere('mudar a fórmula refaz as pausas das duas pautas', p.tokens(1, 3) === 'R:3 // R:3', p.tokens(1, 3));
+confere('a grade com piano continua válida (relê o MusicXML)', P(xml(p)).tokens(1, 1) === p.tokens(1, 1));
+
+console.log('Mais de duas vozes na mesma pauta');
+p = P(Partitura.blank({ titulo: 'Vozes', instrumentos: ['flauta', 'trompa', 'violino'], compassos: 3 }));
+p.setTokens(1, 1, 'G5:4 || E5:4 || C5:2 D5:2');
+confere('três vozes na pauta da trompa', p.tokens(1, 1) === 'G5:4 || E5:4 || C5:2 D5:2', p.tokens(1, 1));
+const n3 = notasDe(p, 1, 1);
+confere('vozes 1, 2 e 3 com hastes para cima, baixo, cima', n3.map(n => t(n, 'voice') + t(n, 'stem')).join() === '1up,2down,3up,3up', n3.map(n => t(n, 'voice') + t(n, 'stem')).join());
+p.setTokens(1, 1, 'A5:4');
+confere('sem "||" as outras vozes ficam', p.tokens(1, 1) === 'A5:4 || E5:4 || C5:2 D5:2', p.tokens(1, 1));
+p.setTokens(1, 1, 'A5:4 || E5:4');
+confere('com "||" fica só o que foi escrito', p.tokens(1, 1) === 'A5:4 || E5:4', p.tokens(1, 1));
+p.setTokens(1, 2, 'C5:4 || A4:4 || F4:4 || D4:4');
+confere('quatro vozes', p.tokens(1, 2) === 'C5:4 || A4:4 || F4:4 || D4:4');
+confere('cinco vozes é recusado', /quatro vozes/.test(erro(() => p.setTokens(1, 3, 'C5:4 || A4:4 || F4:4 || D4:4 || B3:4'))));
+p.transpose(2, 1, 2, 1);
+confere('transpor leva as quatro vozes', p.tokens(1, 2) === 'D5:4 || B4:4 || G4:4 || E4:4', p.tokens(1, 2));
+confere('conferir não acusa compasso com 4 vozes', p.checkBars().duasVozes.length === 0);
+
+console.log('Grade vinda de outro programa');
+// MuseScore escreve vozes 1 e 5; o Finale às vezes repete a voz 1 nas duas pautas
+const finale = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">
+<measure number="1"><attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>
+<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>whole</type><staff>1</staff></note>
+<backup><duration>4</duration></backup>
+<note><pitch><step>C</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>half</type><staff>2</staff></note>
+<note><pitch><step>G</step><octave>2</octave></pitch><duration>2</duration><voice>1</voice><type>half</type><staff>2</staff></note></measure>
+<measure number="2"><note><rest/><duration>4</duration><voice>1</voice><staff>1</staff></note><backup><duration>4</duration></backup><note><rest/><duration>4</duration><voice>2</voice><staff>2</staff></note>
+<note><pitch><step>B</step><octave>4</octave></pitch><duration>1</duration><voice>2</voice><type>quarter</type><staff>1</staff></note></measure></part></score-partwise>`;
+p = P(finale);
+confere('voz 1 repetida nas duas pautas é lida certo', p.tokens(0, 1) === 'E5:4 // C3:2 G2:2', p.tokens(0, 1));
+p.setTokens(0, 1, 'F5:4');
+confere('e reescrita sem perder a mão esquerda', p.tokens(0, 1) === 'F5:4 // C3:2 G2:2' && P(xml(p)).tokens(0, 1) === 'F5:4 // C3:2 G2:2', p.tokens(0, 1));
+confere('o servidor (Node) também acerta a divisão do tempo da grade', P(finale.replace(/<divisions>1</, '<divisions>1<')).context(0, 1).len === 4 && p.events(0, 1)[0].dur === 4);
+const busy = P(Partitura.blank({ instrumentos: ['flauta'], compassos: 1 }));
+const m = busy.measure(0, 1); m.innerHTML = [1, 2, 3, 4, 5].map(v => `${v > 1 ? '<backup><duration>96</duration></backup>' : ''}<note><pitch><step>C</step><octave>5</octave></pitch><duration>96</duration><voice>${v}</voice><type>whole</type></note>`).join('');
+confere('compasso com 5 vozes: o app avisa e não reescreve', busy.checkBars().duasVozes.length === 1 && /MuseScore/.test(erro(() => busy.setTokens(0, 1, 'C5:4'))));
+
+console.log('Nomes');
+const r = n => (Partitura.reconhecer(n) || {}).key;
+confere('Piano, Harp, Arpa, Pno., Celesta, Órgão, Cembalo', [r('Piano'), r('Harp'), r('Arpa'), r('Pno.'), r('Celesta'), r('Órgão'), r('Cembalo')].join() === 'piano,harpa,harpa,piano,celesta,orgao,cravo');
+confere('estante do piano e da harpa', Partitura.estante('Piano') === 'piano' && Partitura.estante('Harpa 2') === 'harpa 2');
+
+console.log('Naipe de metais igual ao de antes');
+// the version of main: the same input has to give the same MusicXML
+const velho = (() => { const f = '/tmp/partitura-main.js'; fs.writeFileSync(f, execSync('git show main:app/partitura.js', { cwd: path.join(__dirname, '..') })); delete require.cache[f]; const save = globalThis.Partitura; const V = require(f); globalThis.Partitura = save; return V; })();
+const banda = ['trompete', 'sax-tenor', 'trombone', 'base'];
+confere('partitura nova da banda: MusicXML igual', velho.blank({ titulo: 'X', instrumentos: banda, compassos: 8, bpm: 90 }) === Partitura.blank({ titulo: 'X', instrumentos: banda, compassos: 8, bpm: 90 }));
+const casos = ['D5:1 E5:0.5. R:0.5 F#5+A5:2>~', 'mf cresc C5:1 D5:1 fim E5:2 || C5:4', 'C5:1/3 D5:1/3 E5:1/3 F5:3', 'R:4', 'pp G4:2( A4:2) || E4:2 F4:2'];
+let iguais = true, qual = '';
+for (const c of casos) {
+  const a = new velho(velho.blank({ instrumentos: banda, compassos: 2 }), env), b = P(Partitura.blank({ instrumentos: banda, compassos: 2 }));
+  a.setTokens(0, 1, c); b.setTokens(0, 1, c); a.setTokens(0, 2, 'C5:4'); b.setTokens(0, 2, 'C5:4');
+  if (a._ser.serializeToString(a.doc) !== xml(b) || a.tokens(0, 1) !== b.tokens(0, 1)) { iguais = false; qual = c; }
+  a.transpose(3, 1, 2); b.transpose(3, 1, 2);
+  if (a._ser.serializeToString(a.doc) !== xml(b)) { iguais = false; qual = 'transpor ' + c; }
+}
+confere('reescrever e transpor compassos da banda: MusicXML igual ao de antes', iguais, qual);
+
+console.log(`\n${ok} ok, ${falhas.length} falhas`);
+process.exit(falhas.length ? 1 : 0);

@@ -388,13 +388,15 @@ body.at-home .palette { display: none; }
 .mknow, .mkdel, .mkadd { padding: 4px 10px; font-size: 13px; }
 #regBtn.live { box-shadow: 0 0 0 2px color-mix(in srgb, #2fb36b 55%, transparent); }
 #regBtn.live .lbl::before { content: "● "; color: #2fb36b; }
-.regpill { position: fixed; z-index: 70; left: 50%; transform: translateX(-50%); top: calc(64px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; gap: 6px;
+.regpill { position: fixed; z-index: 70; left: 50%; transform: translateX(-50%); top: calc(112px + env(safe-area-inset-top, 0px)); white-space: nowrap; display: flex; align-items: center; gap: 6px;
   background: var(--raise, var(--bg)); color: var(--fg); border: 1px solid var(--line2, var(--line)); border-radius: 999px; padding: 4px 6px 4px 16px; box-shadow: var(--shadow); font-size: 15px; max-width: calc(100vw - 24px); box-sizing: border-box; }
 .regpill b { font-variant-numeric: tabular-nums; }
 .regpill button { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: inherit; font-size: 20px; border-radius: 999px; cursor: pointer; }
 .regpill button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
-.regpill input { width: 72px; height: 36px; font-size: 16px; text-align: center; border-radius: 8px; border: 1px solid var(--line2, var(--line)); background: transparent; color: inherit; }
-.regpill.ouvir { padding: 10px 18px; pointer-events: none; }
+.regpill .ok { padding: 0 14px; margin-left: 2px; }
+.regpill .x { margin-left: 4px; }
+.regpill input { width: 80px; height: 36px; font-size: 16px; text-align: center; border-radius: 8px; border: 1px solid var(--line2, var(--line)); background: transparent; color: inherit; }
+.regpill.ouvir { display: block; padding: 10px 18px; pointer-events: none; }
 .regpill.ouvir.some { opacity: 0; transition: opacity .4s; }
 .syncmark { position: absolute; z-index: 3; pointer-events: none; background: color-mix(in srgb, var(--accent) 14%, transparent); outline: 3px solid var(--accent); border-radius: 4px; }
 .syncsheet { position: fixed; z-index: 45; left: 16px; right: 16px; margin: 0 auto; width: fit-content; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: center; background: var(--chrome); color: var(--fg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 14px 18px; box-sizing: border-box; }
@@ -892,6 +894,8 @@ body.reading .center { grid-column: 1 !important; grid-row: 1; }
 .sideR .player .prow { gap: 8px; }
 #player .mixer { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1 1 100%; width: 100%; }
 #player .mixer > button { justify-content: flex-start; min-width: 0; min-height: 40px; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; }
+/* an orchestra's long names ('Clarinete em B♭ 1') break into two lines inside the button instead of spilling out */
+#player .mixer > button.mixch { white-space: normal; line-height: 1.15; text-align: left; padding-top: 4px; padding-bottom: 4px; overflow-wrap: anywhere; }
 #player .mixer .mixall { grid-column: 1 / -1; justify-content: center; }
 #player .mixer .mixdrum, #player .mixer .drumopts { grid-column: 1 / -1; }
 #player .mixer .drumopts select { flex: 1; }
@@ -2780,10 +2784,11 @@ const slug = s => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().repl
 // the band's parts keep the names they always had; orchestra parts get their name and desk ('Violino II', 'Trompa 3 em Fá')
 const LEGADO = { trompete: 'Trompete (B♭)', 'sax-alto': 'Alto Sax', 'sax-tenor': 'Tenor Sax', trombone: 'Trombone', baixo: 'Baixo', guitarra: 'Guitarra', voz: 'Voz', base: 'Base' };
 const comNumero = (nome, num) => num ? nome.replace(/^(.*?)((?: em | \().*)?$/, (_, a, b) => `${a} ${num}${b ? ' ' + b.trim() : ''}`) : nome;
-function guessPart(fn) {
+// orq: the same upload has orchestra parts (strings, horns, woodwinds...): a "Piano.pdf" there is the piano, not the band's Base
+function guessPart(fn, orq) {
   const nome = fn.replace(/\.pdf$/i, '');
   if (/grade|score|full/i.test(nome)) return 'Grade';
-  if (/base|keys|teclado|rhythm/i.test(nome) || /piano/i.test(nome) && !/pianoforte/i.test(nome)) return 'Base';
+  if (/base|keys|teclado|rhythm/i.test(nome) || !orq && /piano/i.test(nome) && !/pianoforte/i.test(nome)) return 'Base';
   if (/drum|bateria/i.test(nome)) return 'Bateria';
   const r = window.Partitura && Partitura.reconhecer(nome);
   if (r) return comNumero(r.key && LEGADO[r.key] || r.nome, r.numero);
@@ -2813,8 +2818,10 @@ function openAdd() {
   const files = [];
   $('#newFiles', m).onchange = e => {
     files.length = 0; const list = $('#fileList', m); list.replaceChildren();
+    const BANDA = ['trompete', 'sax-alto', 'sax-tenor', 'trombone', 'baixo', 'guitarra', 'voz', 'base', 'piano', 'acordeon', 'flauta', 'violino'];
+    const orq = window.Partitura && [...e.target.files].some(f => { const r = Partitura.reconhecer(f.name); return r && r.key && !BANDA.includes(r.key); });
     [...e.target.files].forEach(f => {
-      const row = el('div', 'f'); const inp = el('input'); inp.type = 'text'; inp.value = guessPart(f.name);
+      const row = el('div', 'f'); const inp = el('input'); inp.type = 'text'; inp.value = guessPart(f.name, orq);
       inp.setAttribute('aria-label', 'Nome da parte'); row.append(el('span', '', f.name), inp); list.append(row);
       files.push({ f, inp });
     });
@@ -4895,9 +4902,9 @@ const Regente = (() => {
     if (!S.regendo) { if (R.pill) { R.pill.remove(); R.pill = null; } return; }
     if (!R.pill) {
       const p = R.pill = el('div', 'regpill'); p.setAttribute('role', 'group'); p.setAttribute('aria-label', 'Regendo');
-      p.innerHTML = `<span>Regendo · compasso</span><button type="button" data-d="-1" aria-label="Compasso anterior">‹</button>
-        <input type="number" inputmode="numeric" min="0" aria-label="Compasso"><button type="button" data-d="1" aria-label="Próximo compasso">›</button>
-        <button type="button" class="ok" aria-label="Mandar este compasso a todos" style="font-size:15px;padding:0 12px"><b>Mandar</b></button>
+      p.innerHTML = `<span>Regendo</span><button type="button" data-d="-1" aria-label="Compasso anterior">‹</button>
+        <input type="number" inputmode="numeric" min="0" placeholder="compasso" aria-label="Compasso"><button type="button" data-d="1" aria-label="Próximo compasso">›</button>
+        <button type="button" class="ok" aria-label="Mandar este compasso a todos" style="font-size:15px"><b>Mandar</b></button>
         <button type="button" class="x" aria-label="Parar de reger">✕</button>`;
       const inp = $('input', p);
       p.querySelectorAll('[data-d]').forEach(b => b.onclick = () => mandar(Math.max(0, (parseInt(inp.value, 10) || R.bar || 0) + +b.dataset.d)));

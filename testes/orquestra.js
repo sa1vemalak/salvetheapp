@@ -94,6 +94,8 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
     arquivos['Piano.pdf'] === 'Base' && arquivos['Base.pdf'] === 'Base' && arquivos['Grade.pdf'] === 'Grade' && arquivos['06 Música - Trombone.pdf'] === 'Trombone', JSON.stringify(arquivos));
   confere('envio de PDFs: orquestra com o número da estante', arquivos['Violino II.pdf'] === 'Violino II' && arquivos['Corni in F 1-2.pdf'] === 'Trompa 1-2 em Fá' &&
     arquivos['Trombone Tenor.pdf'] === 'Trombone' && arquivos['Trompete 2.pdf'] === 'Trompete 2 (B♭)' && arquivos['Violoncelo.pdf'] === 'Violoncelo', JSON.stringify(arquivos));
+  const orqPdf = await p.evaluate(() => ['Piano.pdf', 'Harpa.pdf', 'Celesta.pdf'].map(f => window.__t.guessPart(f, true)));
+  confere('envio de PDFs de orquestra: Piano é o piano (na banda continua Base), Harpa, Celesta', orqPdf.join() === 'Piano,Harpa,Celesta', orqPdf.join());
 
   console.log('Partitura nova de orquestra');
   const SINF = ['flauta', 'flauta', 'oboe', 'oboe', 'clarinete', 'clarinete', 'fagote', 'fagote', 'trompa', 'trompa', 'trompa', 'trompa', 'trompete', 'trompete',
@@ -134,7 +136,7 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   console.log('Criar partitura');
   await banda(p); await abrir(p, 'nova');
   await p.evaluate(() => {  // keeps the score from being saved (no Firebase here): only what the form sends is checked
-    window.__pedidos = []; const orig = Partitura.blank;
+    window.__pedidos = []; const orig = window.__blankOrig = Partitura.blank;
     Partitura.blank = o => { window.__pedidos.push(o.instrumentos.slice()); orig(o); throw new Error('teste: não salva'); };
     Editor.open(window.salveApp.currentSong());
   });
@@ -161,6 +163,33 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   const toques = await p.$$eval('.ed-new label, .ed-grupos .chip', xs => xs.filter(x => x.getBoundingClientRect().height < 44).length);
   confere('tudo que se toca tem pelo menos 44 px', toques === 0, toques + ' pequenos');
   await p.click('.ed-new [data-x]');
+
+  console.log('Piano e harpa em duas pautas, várias vozes');
+  await banda(p);
+  await p.evaluate(() => {
+    Partitura.blank = window.__blankOrig;
+    const P = new Partitura(Partitura.blank({ titulo: 'Piano', instrumentos: ['flauta', 'piano', 'violino', 'trompa'], compassos: 4 }));
+    P.setTokens(1, 1, 'mf C5:1 E5:1 G5:1 C6:1 // p C3:2 G2:2');
+    P.setTokens(2, 1, 'A4:4');
+    P.setTokens(3, 1, 'G5:4 || E5:4 || C5:2 D5:2');
+    const song = window.salveApp.currentSong();
+    song.partitura = { xml: 'data:application/xml;charset=utf-8,' + encodeURIComponent(P.toString()) };
+    Editor.open(song);
+  });
+  await p.waitForSelector('.ed-page svg', { timeout: 20000 }); await p.waitForTimeout(300);
+  // the staves of bar 1, in score order: flauta, piano (cima), piano (baixo), violino, trompa
+  const pautas = await p.evaluate(() => { const m = document.querySelector('.ed-page g.measure'); return [...m.querySelectorAll(':scope > g.staff')].map(s => s.querySelectorAll('g.note').length); });
+  confere('o editor desenha o piano em duas pautas e as três vozes da trompa', pautas.join() === '0,4,2,1,4', pautas.join());
+  await foto(p, 'ipad-8-piano-e-vozes');
+  const toca = async (staff, nota) => { await p.evaluate(([staff, nota]) => { const m = document.querySelector('.ed-page g.measure'); m.querySelectorAll(':scope > g.staff')[staff].querySelectorAll('g.note')[nota].dispatchEvent(new MouseEvent('click', { bubbles: true })); }, [staff, nota]); await p.waitForTimeout(150); };
+  await toca(2, 0); await p.click('.ed-dur[data-dur="1"]'); await p.waitForTimeout(500);
+  confere('tocar numa nota da mão esquerda e mudar a duração mexe só na pauta de baixo', await p.evaluate(() => Editor.partitura().tokens(1, 1)) === 'mf C5:1 E5:1 G5:1 C6:1 // p C3:1 R:1 G2:2', await p.evaluate(() => Editor.partitura().tokens(1, 1)));
+  await toca(3, 0); await p.click('.ed-dur[data-dur="2"]'); await p.waitForTimeout(500);
+  confere('depois do piano, o violino continua sendo o violino', await p.evaluate(() => Editor.partitura().tokens(2, 1)) === 'A4:2 R:2' && await p.evaluate(() => Editor.partitura().tokens(1, 1)).then(x => /C3:1 R:1/.test(x)));
+  await toca(2, 0); await p.selectOption('.ed-dyn', 'f'); await p.waitForTimeout(500);
+  confere('dinâmica na mão esquerda fica na pauta de baixo', await p.evaluate(() => Editor.partitura().tokens(1, 1)) === 'mf C5:1 E5:1 G5:1 C6:1 // f C3:1 R:1 G2:2', await p.evaluate(() => Editor.partitura().tokens(1, 1)));
+  await p.evaluate(() => { document.querySelector('.editing-score .ed-close') && (window.confirm = () => true); document.querySelector('.ed-close').click(); });
+  await p.waitForTimeout(200);
 
   console.log('Ouvir');
   await abrir(p, 'sinfonia'); await p.click('#playerBtn'); await p.waitForTimeout(400);
@@ -298,6 +327,17 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   const cel = await p.evaluate(() => { const box = document.querySelector('#pMix').getBoundingClientRect(); return [...document.querySelectorAll('#pMix .mixch')].every(x => x.getBoundingClientRect().right <= box.right + 1); });
   confere('no celular os 17 instrumentos cabem no Ouvir', cel);
   await foto(p, 'celular-2-ouvir-orquestra');
+  await p.evaluate(() => { document.querySelector('#playerBtn').click(); window.__t.S.uid = 'u'; window.__t.Regente.init(); });
+  await p.waitForTimeout(200);
+  await p.evaluate(() => window.__reg({ docs: [{ id: 'agora', data: () => ({ song: 'sinfonia', bar: 112, by: 'r', nome: 'Regente', t: Date.now() }) }], docChanges: () => [], metadata: {} }));
+  await p.waitForTimeout(400);
+  const pil = await p.evaluate(() => { const r = document.querySelector('.regpill.ouvir')?.getBoundingClientRect(); return r && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
+  confere('no celular o aviso do regente cabe na tela', !!pil);
+  await foto(p, 'celular-3-regente');
+  await p.evaluate(() => { window.__t.S.canWrite = true; window.__t.Regente.setReger(true); });
+  const bar = await p.evaluate(() => { const r = document.querySelector('.regpill:not(.ouvir)').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; });
+  confere('no celular a barra Regendo cabe na largura', bar);
+  await foto(p, 'celular-4-regendo');
   await ctx.close();
 
   await b.close(); srv.close();

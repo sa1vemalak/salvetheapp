@@ -86,5 +86,32 @@ with tempfile.TemporaryDirectory() as tmp:
     confere('as partes dos músicos juntam as pausas longas (estilo de parte)', sum(1 for _, s in feitos[:n + 1] if s) == n)
     confere('com a grade em PDF enviada pela banda, só as partes são desenhadas', len(so_partes) == n and all(p['key'] != 'grade' for p in so_partes))
 
+# 7. piano e harpa (duas pautas cada) numa grade feita no app: uma parte (um PDF, um áudio) para cada um
+import subprocess, json  # noqa: E402
+RAIZ = os.path.join(AQUI, '..')
+xml_app = subprocess.run(['node', '-e', '''
+const path = require('path'), Partitura = require('./app/partitura.js');
+const { DOMParser } = require(path.resolve('server/functions/node_modules/linkedom'));
+const P = new Partitura(Partitura.blank({ titulo: 'T', instrumentos: ['flauta', 'piano', 'harpa', 'violino'], compassos: 3 }),
+  { DOMParser, XMLSerializer: class { serializeToString(d) { return d.toString(); } } });
+P.setTokens(1, 1, 'C5:1 E5:1 G5:1 C6:1 // C3:2 G2:2'); P.setTokens(2, 2, 'E5:4 // A2:4'); P.setTokens(0, 1, 'D5:4');
+process.stdout.write(P.toString());'''], cwd=RAIZ, capture_output=True, text=True, check=True).stdout
+with tempfile.TemporaryDirectory() as tmp:
+    x = os.path.join(tmp, 'grade.musicxml'); open(x, 'w').write(xml_app)
+    sc = m21.converter.parse(x)
+    confere('piano e harpa: cada um é um instrumento com duas pautas', robo.staff_groups(sc) == [[0], [1, 2], [3, 4], [5]], robo.staff_groups(sc))
+    escritos = {}
+
+    def mscore2(cmd, **kw):
+        out = cmd[cmd.index('-o') + 1]; open(out, 'wb').write(b'%PDF-1.4\n'); escritos[os.path.basename(out)] = open(cmd[-1]).read()
+        return mock.MagicMock(returncode=0)
+    app_partes = [{'key': 'flauta', 'name': 'Flauta'}, {'key': 'piano', 'name': 'Piano'}, {'key': 'harpa', 'name': 'Harpa'}, {'key': 'violino', 'name': 'Violino'}]
+    with mock.patch.object(robo.subprocess, 'run', side_effect=mscore2), mock.patch.object(robo, 'upload', side_effect=lambda p, dest, t: 'https://x/' + dest):
+        partes = robo.engrave_parts(x, 'Teste', app_partes, tmp, 'bands/b/partituras/s/pdf')
+    confere('grade + 4 partes, com as chaves do app (o violino continua sendo o violino)', [p['key'] for p in partes] == ['grade', 'flauta', 'piano', 'harpa', 'violino'], [p['key'] for p in partes])
+    pn = escritos.get('piano.pdf', '')
+    confere('a parte do piano sai com as duas pautas (clave de sol e de fá)', '<staves>2</staves>' in pn and pn.count('<clef') >= 2 and '<octave>2</octave>' in pn and '<octave>6</octave>' in pn)
+    confere('a parte do violino sai sozinha', '<staves>' not in escritos.get('violino.pdf', 'x<staves>'))
+
 print('\n' + ('tudo certo' if not falhas else f'{falhas} falha(s)'))
 sys.exit(1 if falhas else 0)
