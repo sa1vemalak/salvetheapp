@@ -1953,7 +1953,7 @@ function setLayer(l, quiet) {
   if (S.tool !== 'read' && !canEditLayer()) setTool('read');
   document.querySelectorAll('.noteedit').forEach(n => n.remove());
   repaintAll();
-  if (!quiet && l === 'common' && !canEditLayer('common')) toast('Banda toda: anotações que todos veem. Só o dono, os editores e o chefe do naipe desta parte mexem aqui.');
+  if (!quiet && l === 'common' && !canEditLayer('common')) toast('Banda toda: anotações que todos veem. Só o dono e os editores mexem aqui (e o chefe do naipe, na parte dele).');
 }
 document.querySelectorAll('.layers button').forEach(b => b.onclick = () => { if (b.dataset.layer !== S.layer) setLayer(b.dataset.layer); });
 document.querySelectorAll('.swatch').forEach(b => b.onclick = () => {
@@ -2808,7 +2808,7 @@ function openAdd() {
     <div class="field"><label for="newFiles">PDFs das partes</label><input type="file" id="newFiles" accept="application/pdf,.pdf" multiple></div>
     <div class="hint">Um PDF por parte (grade, base, trompete, violino…). Dê o nome de cada parte ao lado do arquivo. Se o nome da música já existir, as partes entram nela.</div>
     <div class="field"><label for="newSrc">Arquivo original <span class="hint" style="display:inline">(opcional)</span></label><input type="file" id="newSrc" accept=".musicxml,.mxl,.xml,.mscz,.mscx,.mid,.midi,.gp,.gpx,.gp5,.sib,.musx,.dorico" multiple></div>
-    <div class="hint">MusicXML, MuseScore, MIDI ou Guitar Pro. Fica guardado na música para o Malak e para o Caio.</div>
+    <div class="hint">MusicXML, MuseScore, MIDI ou Guitar Pro. Fica guardado na música para o Malak e para o Caio. Para orquestra, mande a grade em MusicXML (no MuseScore, Sibelius ou Finale: Exportar › MusicXML): o Malak desenha a parte de cada músico e o som sai mais certo do que lendo o PDF.</div>
     <div class="field"><label for="newGuia">Só tenho a gravação <span class="hint" style="display:inline">(sem partitura)</span></label><input type="file" id="newGuia" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg"></div>
     <div class="hint">Mande o áudio da música (ensaio, demo ou disco): o Mestrinho escuta, a IA arranjadora escreve trompete, sax tenor e trombone, e o Malak gera a partitura de cada um com o áudio de estudo. Leva uns 20 minutos.</div>
     <div class="filelist" id="fileList"></div>
