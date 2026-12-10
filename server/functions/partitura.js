@@ -20,13 +20,17 @@
     ['conducao', 'Prato de condução', 'F', 5, 'x', 51], ['prato', 'Prato', 'A', 5, 'x', 49], ['tam-tam', 'Tam-tam', 'C', 6, 'x', 52],
     ['triangulo', 'Triângulo', 'A', 5, 'triangle', 81], ['pandeiro', 'Pandeiro', 'B', 4, 'x', 54], ['bloco', 'Bloco', 'E', 4, 'x', 76],
     ['cowbell', 'Cowbell', 'E', 5, 'x', 56],
-  ].map(([nome, legivel, step, oct, head, midi]) => ({ nome, legivel, step, oct, head, midi }));
+  ].map(([nome, legivel, step, oct, head, midi]) => ({ nome, legivel, step, oct, head, midi,
+    // how it is written in the tokens, with its accents ('triângulo'); typed with or without them, it is understood
+    escrito: { conducao: 'condução', triangulo: 'triângulo', 'chimbal-pe': 'chimbal-pé' }[nome] || nome }));
+  const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const PERC_ALIAS = { bumbo: 'bombo', 'gran-cassa': 'bombo', 'bass-drum': 'bombo', snare: 'caixa', 'tarol': 'caixa', pratos: 'prato', crash: 'prato',
     ride: 'conducao', 'hi-hat': 'chimbal', hihat: 'chimbal', triangle: 'triangulo', tambourine: 'pandeiro', 'wood-block': 'bloco', woodblock: 'bloco', gongo: 'tam-tam', gong: 'tam-tam' };
-  const percOf = name => { const n = PERC_ALIAS[name] || name; return PERC.find(x => x.nome === n) || null; };
+  const percOf = name => { const k = semAcento(name).toLowerCase(), n = PERC_ALIAS[k] || k; return PERC.find(x => x.nome === n) || null; };
   const percAt = (step, oct, head) => PERC.find(x => x.step === step && x.oct === +oct && x.head === (head || 'normal')) ||
     PERC.find(x => x.step === step && x.oct === +oct) || null;
-  Partitura.PERCUSSAO = PERC.map(x => ({ nome: x.nome, legivel: x.legivel, midi: x.midi, altura: x.oct * 7 + STEPS.indexOf(x.step) }));
+  Partitura.PERCUSSAO = PERC.map(x => ({ nome: x.escrito, legivel: x.legivel, midi: x.midi, altura: x.oct * 7 + STEPS.indexOf(x.step) }));
+  Partitura.percNome = name => { const p = percOf(name); return p ? p.escrito : null; };
 
   const kids = (el, tag) => el ? [...el.children].filter(c => c.tagName === tag) : [];
   const kid = (el, tag) => kids(el, tag)[0] || null;
@@ -126,7 +130,7 @@
       const pitch = kid(n, 'pitch'), unp = !pitch && kid(n, 'unpitched');
       // percussion: the instrument's name ('caixa'); a place the app has no name for reads as that place ('B5')
       const pc = unp && percAt(txt(unp, 'display-step'), txt(unp, 'display-octave'), txt(n, 'notehead'));
-      const name = unp ? (pc ? pc.nome : txt(unp, 'display-step', 'B') + txt(unp, 'display-octave', '4')) : pitch ? txt(pitch, 'step') + ({ '-2': 'bb', '-1': 'b', '1': '#', '2': '##' }[String(Math.round(parseFloat(txt(pitch, 'alter', '0'))))] || '') + txt(pitch, 'octave') : null;
+      const name = unp ? (pc ? pc.escrito : txt(unp, 'display-step', 'B') + txt(unp, 'display-octave', '4')) : pitch ? txt(pitch, 'step') + ({ '-2': 'bb', '-1': 'b', '1': '#', '2': '##' }[String(Math.round(parseFloat(txt(pitch, 'alter', '0'))))] || '') + txt(pitch, 'octave') : null;
       const tie = kids(n, 'tie').some(t => t.getAttribute('type') === 'start');
       let arts = '', slur = '', fermata = false;
       for (const not of kids(n, 'notations')) {
@@ -189,7 +193,8 @@
   function parseTokens(s) {
     const out = []; let pre = [];
     for (const t0 of String(s || '').trim().split(/\s+/).filter(Boolean)) {
-      const t = t0.replace(/:(\d+)\/(\d+)/, ':$1/$2');
+      // percussion names may come with their accents ('triângulo:1'); notes and durations have none
+      const t = semAcento(t0).replace(/:(\d+)\/(\d+)/, ':$1/$2');
       const w = t.toLowerCase();
       if (DYNS.includes(w) || ['cresc', 'dim', 'fim'].includes(w)) { pre.push(w); continue; }
       // a pitch (D5, F#4) or, for percussion, an instrument's name (caixa, bombo+prato)
@@ -266,7 +271,7 @@
     const perc = this.isPerc(pi), partId = this.parts()[pi].id;
     for (const vs of plan) for (const ev of vs) for (const e of ev) for (const nm of e.pitches) {
       if (/^[a-z]/.test(nm) && !perc) throw new Error(`"${nm}" é instrumento de percussão; nesta parte escreva a nota (ex.: C5)`);
-      if (/^[a-z]/.test(nm) && !percOf(nm)) throw new Error(`não conheço "${nm}" na percussão; use ${PERC.map(x => x.nome).join(', ')}`);
+      if (/^[a-z]/.test(nm) && !percOf(nm)) throw new Error(`não conheço "${nm}" na percussão; use ${PERC.map(x => x.escrito).join(', ')}`);
     }
     const d = this.doc, mk = (tag, text, attrs) => { const e = d.createElement(tag); if (text != null) e.textContent = text; for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); return e; };
     const dirOf = (w, staff) => {
@@ -615,6 +620,7 @@
     { key: 'oboe', nome: 'Oboé', abrev: 'Ob.', clef: 'G', naipe: 'madeiras', ordem: 12 },
     { key: 'corne-ingles', nome: 'Corne Inglês', abrev: 'C. Ing.', clef: 'G', tr: [-4, -7], naipe: 'madeiras', ordem: 13 },
     { key: 'clarinete', nome: 'Clarinete em B♭', abrev: 'Cl.', clef: 'G', tr: [-1, -2], naipe: 'madeiras', ordem: 14 },
+    { key: 'requinta', nome: 'Requinta em Mi♭', abrev: 'Req.', clef: 'G', tr: [2, 3], naipe: 'madeiras', ordem: 13.5 },
     { key: 'clarinete-la', nome: 'Clarinete em Lá', abrev: 'Cl. (Lá)', clef: 'G', tr: [-2, -3], naipe: 'madeiras', ordem: 15 },
     { key: 'clarone', nome: 'Clarone', abrev: 'Clarone', clef: 'G', tr: [-8, -14], naipe: 'madeiras', ordem: 16 },
     { key: 'fagote', nome: 'Fagote', abrev: 'Fg.', clef: 'F', naipe: 'madeiras', ordem: 17 },
@@ -628,6 +634,12 @@
     { key: 'tuba', nome: 'Tuba', abrev: 'Tba.', clef: 'F', naipe: 'metais', ordem: 37 },
     { key: 'timpanos', nome: 'Tímpanos', abrev: 'Timp.', clef: 'F', naipe: 'percussao', ordem: 40 },
     { key: 'percussao', nome: 'Percussão', abrev: 'Perc.', clef: 'perc', naipe: 'percussao', ordem: 41 },
+    // pitched percussion: written notes on a G clef (the glockenspiel sounds two octaves up, the xylophone one)
+    { key: 'glockenspiel', nome: 'Glockenspiel', abrev: 'Glock.', clef: 'G', tr: [14, 24], naipe: 'percussao', ordem: 42 },
+    { key: 'xilofone', nome: 'Xilofone', abrev: 'Xil.', clef: 'G', tr: [7, 12], naipe: 'percussao', ordem: 42.1 },
+    { key: 'vibrafone', nome: 'Vibrafone', abrev: 'Vib.', clef: 'G', naipe: 'percussao', ordem: 42.2 },
+    { key: 'marimba', nome: 'Marimba', abrev: 'Mar.', clef: ['G', 'F'], naipe: 'percussao', ordem: 42.3 },
+    { key: 'sinos', nome: 'Sinos', abrev: 'Sinos', clef: 'G', naipe: 'percussao', ordem: 42.4 },
     { key: 'celesta', nome: 'Celesta', abrev: 'Cel.', clef: ['G', 'F'], tr: [7, 12], naipe: 'teclados', ordem: 43 },
     { key: 'harpa', nome: 'Harpa', abrev: 'Hp.', clef: ['G', 'F'], naipe: 'teclados', ordem: 44 },
     { key: 'piano', nome: 'Piano', abrev: 'Pno.', clef: ['G', 'F'], naipe: 'teclados', ordem: 45 },
@@ -665,8 +677,9 @@
     [/corne? ingl|cor anglais|english horn|corno inglese|englisch ?horn|\bc\. ?ingl?\b/, 'corne-ingles'],
     [/\b(oboe|oboes|oboi|hautbois|ob)\b/, 'oboe'],
     [/clarone|bass ?clarinet|clarinett?o basso|clarinete baixo|bassklarinette|clarinette basse|\bb\. ?cl\b|\bbcl\b/, 'clarone'],
+    [/requinta|(clarinet\w*|klarinett\w*|\bcl)\.?\s*(\d(\s*[-e,&]\s*\d)?\s*)?(em|in|en)\s*(mi ?b|mib|eb|es|e ?flat|mi bemol|mi bemolle)\b|piccolo clarinet/, 'requinta'],
     [/(clarinet\w*|klarinett\w*|\bcl)\.?\s*(\d(\s*[-e,&]\s*\d)?\s*)?(em|in|en)\s*(la|a)\b/, 'clarinete-la'],
-    [/clarinet|klarinett|\bcl\b|requinta/, 'clarinete'],
+    [/clarinet|klarinett|\bcl\b/, 'clarinete'],
     [/contra ?fag|contrabassoon|controfagott|kontrafagott|contrebasson|\bcfg\b|\bcbsn\b/, 'contrafagote'],
     [/\b(fagot\w*|bassoons?|bassons?|fg|bsn)\b/, 'fagote'],
     [/sax\w*\.?\s*sop|soprano\s*sax|\bs\. ?sax\b/, 'sax-soprano'],
@@ -674,28 +687,44 @@
     [/sax\w*\.?\s*ten|tenor\s*sax|\bt\. ?sax\b/, 'sax-tenor'],
     [/sax\w*\.?\s*bar|bari(tone)?\s*sax|\bbar\. ?sax\b/, 'sax-baritono'],
     [/\b(trompas?|horns?|corni|corno|cors?|horner|horn|hn|hns|tpa)\b/, 'trompa'],
-    [/(trompete|trumpet|trombe|tromba|trompette|trompeten?|\btpt|\btr)\.?\s*(\d(\s*[-e,&]\s*\d)?\s*)?(em|in|en)\s*(do|c|ut)\b/, 'trompete-do'],
-    [/trompete|trumpet|\btromb[ae]\b|trompette|trompeten?\b|\btpt\b|flugel|cornet/, 'trompete'],
+    [/(trompete|trompeta|trumpet|trombe|tromba|trompette|trompeten?|\btpt|\btr)\.?\s*(\d(\s*[-e,&]\s*\d)?\s*)?(em|in|en)\s*(do|c|ut)\b/, 'trompete-do'],
+    [/trompete|trompeta|trumpet|\btromb[ae]\b|trompette|trompeten?\b|\btpt\b|flugel|cornet/, 'trompete'],
     [/trombone baixo|bass ?trombone|trombone basso|bassposaune|trombone basse|\bb\. ?tbn\b/, 'trombone-baixo'],
     [/trombon|posaune|\btbn\b|\btrb\b/, 'trombone'],
     [/bombardino|euphonium|eufonio|baritone horn|\bbomb\b/, 'bombardino'],
     [/\btubas?\b|\btba\b/, 'tuba'],
     [/timpan|tympan|pauken|timbales|\btimp\b/, 'timpanos'],
-    [/percuss|bateria|drum|\bcaixa\b|pratos?\b|cymbal|bombo|triang|glock|xilofone|xylophon|vibrafone|vibraphon|marimba|pandeiro|cassa|bass drum|grosse trommel|tam-?tam|tamburo|tambour|campana|sinos|\bperc\b|schlagzeug/, 'percussao'],
-    [/violoncel|\bcellos?\b|\bvioloncell\w*|\bvc\b|\bvcl\b|\bvlc\b|\bvcs\b/, 'violoncelo'],
-    [/contrabai|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b|\bkb\b|\bcbs\b/, 'contrabaixo'],
+    [/glock|campanelli|jeu de timbres|\bglk\b/, 'glockenspiel'], [/xilofon|xylophon|xilofono|\bxyl\b|\bxil\b/, 'xilofone'],
+    [/vibrafon|vibraphon|\bvib\b/, 'vibrafone'], [/marimba|\bmar\b/, 'marimba'],
+    [/sinos|tubular bells|campane|rohrenglocken|chimes|\bcampanas\b/, 'sinos'],
+    [/percuss|bateria|drum|\bcaixa\b|pratos?\b|cymbal|\bbombo\b|triang|pandeiro|cassa|bass drum|grosse trommel|tam-?tam|tamburo|tambour|campana|\bperc\b|schlagzeug/, 'percussao'],
+    [/violoncel|violonchelo|\bchelos?\b|\bcellos?\b|\bvioloncell\w*|\bvc\b|\bvcl\b|\bvlc\b|\bvcs\b/, 'violoncelo'],
+    [/contrabai|contrabaj|contrabass|contrabbass|double ?bass|kontrabass|contrebasse|\bcb\b|\bkb\b|\bcbs\b/, 'contrabaixo'],
     [/\b(violas?|viole|bratsche|altos?\s*\(?viola|vla|vle|va)\b/, 'viola'],
     [/violin|violino|violini|violon\b|violons|geige|\bvl\b|\bvln\b|\bvn\b|\bvni?\b|\bvl\.?\s*[12i]/, 'violino'],
     [/\b(coro|choir|chorus|coral|chor)\b/, 'coro'],
     [/acorde[oa]n|sanfona|accordion|akkordeon/, 'acordeon'],
+    [/\b(baixo|bass|bajo)\b/, 'baixo'],  // before the guitar: 'Bass Guitar' is the bass
     [/guitarra|guitar|violao|gitarre/, 'guitarra'],
-    [/\b(baixo|bass|bajo)\b/, 'baixo'],
     [/\b(voz|vocal|voice|canto|soprano|contralto|mezzo)\b/, 'voz'],
     [/\bbase\b|cifra/, 'base'],
     [/\bpiano\b|pianoforte|klavier|\bpno\b|\bpf\b/, 'piano'], [/harpa|harp|\barpa\b|harfe|\bhp\b|\bhrp\b/, 'harpa'],
     [/orgao|organ|organo|orgel|\borg\b/, 'orgao'], [/celesta|celeste|\bcel\b/, 'celesta'], [/cravo|cembalo|harpsichord|clavecin|\bhpsd\b/, 'cravo'],
     [/continuo/, null, 'Contínuo'],
   ];
+  /* the key written in a part's name ('em Mib', 'in E', 'in Es', 'en Re', 'in B flat'), in Portuguese ('Mi♭'), or ''.
+     'in B' is B♭ (how German and Italian scores write it); 'in H' is Si. */
+  const TOM = { c: 'Dó', d: 'Ré', e: 'Mi', f: 'Fá', g: 'Sol', a: 'Lá', b: 'Si', h: 'Si', do: 'Dó', ut: 'Dó', re: 'Ré', mi: 'Mi', fa: 'Fá', sol: 'Sol', la: 'Lá', si: 'Si' };
+  Partitura.tomEscrito = function (nome) {
+    const plain = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/♭/g, 'b').replace(/♯/g, '#');
+    const m = plain.match(/\b(?:em|in|en)\s+(do|ut|re|mi|fa|sol|la|si|[a-h])(\s*(?:b|bemol|bemolle|flat|-flat)\b|\s*(?:#|sustenido|sharp)|es\b|s\b|is\b)?/);
+    if (!m) return '';
+    let [, n, mod = ''] = m; mod = mod.trim();
+    if (n === 'b' && !mod) mod = 'b';                   // 'in B' = B♭
+    if ((n === 'e' || n === 'a') && mod === 's') mod = 'es';  // German 'Es', 'As'
+    const flat = /^(b|bemol|bemolle|flat|-flat|es)$/.test(mod), sharp = /^(#|sustenido|sharp|is)$/.test(mod);
+    return TOM[n] + (flat ? '♭' : sharp ? '♯' : '');
+  };
   Partitura.reconhecer = function (nome) {
     const plain = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
       .replace(/\.(pdf|mxl|musicxml|xml|mscz|mscx)$/, '').replace(/[_]+/g, ' ').replace(/♭/g, 'b');
@@ -705,7 +734,12 @@
       // the desk number at the end ('Violino II', 'Trompa 3', 'Flauta 1-2', 'Vl. I'); a key ('em Fá', 'in B') is not a number
       const m = plain.replace(/\s*\([^)]*\)\s*$/, '').replace(/\b(em|in|en)\s+\S+\s*$/, '').match(/(?:^|[\s.(-])((?:[1-9]|iv|i{1,3})(?:\s*(?:[-e,&/]|e)\s*(?:[1-9]|iv|i{1,3}))?)\s*\)?\s*$/);
       const numero = m ? m[1].replace(/\s+/g, '').replace(/^(iv|i{1,3})$/, x => x.toUpperCase()) : '';
-      return ins ? { key, nome: ins.nome, naipe: ins.naipe, ordem: ins.ordem, numero }
+      // a horn, a trumpet or a clarinet in another key keeps the key written on the part ('Trompa em Mi♭', 'Trumpet in D'):
+      // the Malak plays it from the name, and the musician sees the right part
+      const tom = ins && /^(trompa|trompete|clarinete)$/.test(key) && Partitura.tomEscrito(plain);
+      const igual = tom && ins && (ins.nome.endsWith(' em ' + tom) || tom === 'Si♭' && ins.nome.endsWith(' em B♭'));
+      const nomeIns = ins && tom && !igual && / em /.test(ins.nome) ? ins.nome.replace(/ em .*$/, ' em ' + tom) : ins && ins.nome;
+      return ins ? { key, nome: nomeIns, naipe: ins.naipe, ordem: ins.ordem, numero }
         : { key: null, nome: extra, naipe: 'teclados', ordem: 45, numero };
     }
     return null;
@@ -828,6 +862,7 @@
         const t = kid(at, 'time'); if (t && txt(t, 'beats')) { beats = parseInt(txt(t, 'beats')) || beats; type = parseInt(txt(t, 'beat-type')) || type; time = t; }
       }
       if (first && key == null) key = normKey(7 * refC - 7 * newC);
+      if (key != null && ins.clef === 'perc') key = 0;  // percussion has no key signature
       if (first || key != null || time) {
         const at = mk('attributes');
         if (first) at.append(mk('divisions', DIV));
@@ -953,8 +988,9 @@
     const f = Partitura.fifthsOf(name); if (f == null) throw new Error(`tom "${name}" não existe (ex.: C, Bb, F#m)`);
     this._needBar(num);
     for (const p of this.parts()) {
-      const k = this._mk('key'); k.append(this._mk('fifths', normKey(f - 7 * this.transposeOf(p.i))));
-      if (/m$/.test(String(name).trim())) k.append(this._mk('mode', 'minor'));
+      const perc = this.isPerc(p.i);  // percussion keeps no key signature
+      const k = this._mk('key'); k.append(this._mk('fifths', perc ? 0 : normKey(f - 7 * this.transposeOf(p.i))));
+      if (/m$/.test(String(name).trim()) && !perc) k.append(this._mk('mode', 'minor'));
       this._setAttr(this.measure(p.i, num), k);
     }
     return this;

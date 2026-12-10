@@ -102,9 +102,11 @@ service cloud.firestore {
         allow update: if owner(b) &&
           (request.resource.data.role == resource.data.role || request.resource.data.role in ['editor', 'musico']) &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'estante', 'lider']) && deskOk(request.resource.data);
-        // each person chooses their own desk; a section leader does not (the desk is what they lead: only the owner moves it)
+        // each person chooses their own desk; a section leader does not (the desk is what they lead: only the owner moves it).
+        // The full score ('grade') is the conductor's desk and lets them send the bar to everyone: only the owner gives it.
         allow update: if signed() && uid == request.auth.uid && resource.data.get('lider', false) != true &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estante']) && deskOk(request.resource.data);
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estante']) && deskOk(request.resource.data) &&
+          request.resource.data.get('estante', '') != 'grade';
         allow delete: if owner(b) || (signed() && uid == request.auth.uid);
       }
       match /invites/{code} {
@@ -130,6 +132,7 @@ service cloud.firestore {
             (!('bar' in request.resource.data) || request.resource.data.bar == null ||
              (request.resource.data.bar is int && request.resource.data.bar >= 0 && request.resource.data.bar <= 100000)) &&
             request.resource.data.by == request.auth.uid && request.resource.data.t is int &&
+            request.resource.data.t > request.time.toMillis() - 600000 && request.resource.data.t < request.time.toMillis() + 600000 &&
             (!('nome' in request.resource.data) || (request.resource.data.nome is string && request.resource.data.nome.size() <= 80));
           allow delete: if editor(b) || conductor(b);
         }

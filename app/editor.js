@@ -126,7 +126,7 @@ const Editor = (() => {
   // percussion: ▲ ▼ go to the instrument written just above or below on the staff (caixa, tom, chimbal...)
   function percStep(name, dir) {
     const L = Partitura.PERCUSSAO.slice().sort((a, b) => a.altura - b.altura || a.nome.localeCompare(b.nome));
-    const i = L.findIndex(x => x.nome === name); if (i < 0) return name;
+    const i = L.findIndex(x => x.nome === Partitura.percNome(name)); if (i < 0) return name;
     return L[Math.max(0, Math.min(L.length - 1, i + dir))].nome;
   }
   function shiftPitch(semis) {
@@ -144,8 +144,12 @@ const Editor = (() => {
   function toRest() { const list = ev(); const e = list && list[st.sel.idx]; if (!e) return; list[st.sel.idx] = { ...e, rest: true, pitches: [], arts: '', tie: false }; write(list); }
   function toNote() {
     const list = ev(); const e = list && list[st.sel.idx]; if (!e || !e.rest) return;
-    const near = list.find(x => !x.rest) || (st.P.events(st.sel.pi, st.sel.num - 1) || []).reverse().find(x => !x.rest);
-    list[st.sel.idx] = { ...e, rest: false, pitches: [near ? near.pitches[0] : st.P.isPerc(st.sel.pi) ? 'caixa' : 'B4'] }; write(list);
+    // a pitch near the notes around it: on a piano or a harp, from the same staff (the lower staff is in the bass)
+    const two = twoStaves(), stf = st.sel.staff || 0;
+    const before = two ? ((st.P._layerEvents(st.sel.pi, st.sel.num - 1) || [])[stf] || [[]])[0] : st.P.events(st.sel.pi, st.sel.num - 1);
+    const near = list.find(x => !x.rest) || (before || []).slice().reverse().find(x => !x.rest);
+    const padrao = st.P.isPerc(st.sel.pi) ? 'caixa' : two && stf > 0 ? 'C3' : 'B4';
+    list[st.sel.idx] = { ...e, rest: false, pitches: [near ? near.pitches[0] : padrao] }; write(list);
   }
   function dynamic(mark) {
     if (twoStaves()) {   // on a piano or a harp the dynamic belongs to the staff of the selected note

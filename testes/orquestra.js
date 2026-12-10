@@ -11,9 +11,18 @@ const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
 const SILENCIO = (() => { const n = 8000, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8);
   b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
   b.write('data', 36); b.writeUInt32LE(n * 2, 40); return b; })();
+const PDF_BRANCO = (() => {
+  const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>'];
+  let s = '%PDF-1.4\n'; const offs = [];
+  objs.forEach((o, i) => { offs.push(s.length); s += `${i + 1} 0 obj${o}endobj\n`; });
+  const x = s.length; s += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+  return Buffer.from(s + `trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF\n`);
+})();
 const srv = http.createServer((req, res) => {
   // the player's audios: a second of silence for any .m4a (only which file the player asks for is checked)
   if (/\.m4a$/.test(req.url.split('?')[0])) { res.writeHead(200, { 'Content-Type': 'audio/wav' }); return res.end(SILENCIO); }
+  // the parts' PDFs: one blank page (only which part opens is checked; a missing file made pdf.js throw at random)
+  if (/\.pdf$/.test(req.url.split('?')[0])) { res.writeHead(200, { 'Content-Type': 'application/pdf' }); return res.end(PDF_BRANCO); }
   const f = path.join(APP, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
   if (!f.startsWith(APP) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
   let b = fs.readFileSync(f);
@@ -61,7 +70,7 @@ async function banda(p) {
   }, ORQ);
   await p.waitForTimeout(600);
   // the "what's new" window of the real app is not what this test looks at
-  await p.addStyleTag({ content: '.novidade { display: none !important; }' });
+  await p.addStyleTag({ content: '.novidade, .gate { display: none !important; }' });
 }
 const abrir = async (p, id) => { await p.evaluate(id => { const s = document.querySelector('#song'); s.value = id; s.dispatchEvent(new Event('change')); }, id); await p.waitForTimeout(500); };
 
@@ -96,6 +105,8 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
     arquivos['Trombone Tenor.pdf'] === 'Trombone' && arquivos['Trompete 2.pdf'] === 'Trompete 2 (B♭)' && arquivos['Violoncelo.pdf'] === 'Violoncelo', JSON.stringify(arquivos));
   const orqPdf = await p.evaluate(() => ['Piano.pdf', 'Harpa.pdf', 'Celesta.pdf'].map(f => window.__t.guessPart(f, true)));
   confere('envio de PDFs de orquestra: Piano é o piano (na banda continua Base), Harpa, Celesta', orqPdf.join() === 'Piano,Harpa,Celesta', orqPdf.join());
+  const tons = await p.evaluate(() => ['Horn in Eb 2.pdf', 'Trumpet in D.pdf', 'Clarinet in Eb.pdf', 'Bolero de Flauta - Violino II.pdf', 'Bass Guitar.pdf', 'Glockenspiel.pdf'].map(f => window.__t.guessPart(f, true)));
+  confere('envio de PDFs: o tom escrito fica no nome, e o instrumento é o do fim do nome', tons.join() === 'Trompa 2 em Mi♭,Trompete em Ré,Requinta em Mi♭,Violino II,Baixo,Glockenspiel', tons.join());
 
   console.log('Partitura nova de orquestra');
   const SINF = ['flauta', 'flauta', 'oboe', 'oboe', 'clarinete', 'clarinete', 'fagote', 'fagote', 'trompa', 'trompa', 'trompa', 'trompa', 'trompete', 'trompete',
@@ -192,6 +203,11 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   confere('depois do piano, o violino continua sendo o violino', await p.evaluate(() => Editor.partitura().tokens(2, 1)) === 'A4:2 R:2' && await p.evaluate(() => Editor.partitura().tokens(1, 1)).then(x => /C3:1 R:1/.test(x)));
   await toca(2, 0); await p.selectOption('.ed-dyn', 'f'); await p.waitForTimeout(500);
   confere('dinâmica na mão esquerda fica na pauta de baixo', await p.evaluate(() => Editor.partitura().tokens(1, 1)) === 'mf C5:1 E5:1 G5:1 C6:1 // f C3:1 R:1 G2:2', await p.evaluate(() => Editor.partitura().tokens(1, 1)));
+  // a rest of the left hand turned into a note takes its pitch from the left hand (bass), not from the right hand
+  await p.evaluate(() => { const m = document.querySelectorAll('.ed-page g.measure')[1]; m.querySelectorAll(':scope > g.staff')[2].querySelector('g.mRest, g.rest').dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  await p.waitForTimeout(150); await p.click('.ed-tools [data-k="rest"]'); await p.waitForTimeout(500);
+  const t2 = await p.evaluate(() => Editor.partitura().tokens(1, 2));
+  confere('pausa da mão esquerda virando nota fica no grave (perto das notas da mão esquerda)', /\/\/ G2:4$/.test(t2) && !/C6/.test(t2), t2);
   await toca(5, 1); await p.click('.ed-tools [data-k="up"]'); await p.waitForTimeout(500);
   confere('▲ na caixa leva ao instrumento de cima na pauta (tom grave)', /^f bombo:1 tom-grave:1/.test(await p.evaluate(() => Editor.partitura().tokens(4, 1))), await p.evaluate(() => Editor.partitura().tokens(4, 1)));
   await p.evaluate(() => { document.querySelector('.editing-score .ed-close') && (window.confirm = () => true); document.querySelector('.ed-close').click(); });
@@ -241,10 +257,18 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   confere('…e não na do Violino II (o cadeado volta)', await trava());
   await ctxDe({ estante: 'violino 1' }); await abrir(p, 'metais'); await abrir(p, 'sinfonia');
   confere('músico que não é chefe não escreve na Banda toda', await trava());
-  await p.evaluate(() => { window.__t.S.canWrite = true; window.__updates.length = 0; }); await abrir(p, 'metais'); await abrir(p, 'sinf2');
-  const up = await p.evaluate(() => window.__updates.filter(u => u[0] === 'songs'));
-  confere('o app do dono grava na música qual estante é cada parte', up.length === 1 && up[0][1] === 'sinf2' && JSON.stringify(up[0][2]) ===
-    JSON.stringify({ naipes: { p0: 'grade', p1: 'violino 1', p2: 'violino 2', p3: 'viola', p4: 'violoncelo' } }), JSON.stringify(up));
+  // the owner's app writes the desks of EVERY song as the list arrives (not only the songs opened), and only once
+  const up = await p.evaluate(() => {
+    const { S, setSongs } = window.__t; S.canWrite = true; window.__updates.length = 0;
+    const lista = () => [...S.songs.filter(s => !/^x/.test(s.id)).map(s => ({ ...s })),
+      { id: 'x1', title: 'Outra abertura', order: 5, parts: ['Grade', 'Vl. 1', 'Vl. 2', 'Vla.', 'Vc.'].map((n, i) => ({ key: 'p' + i, name: n, src: '/x.pdf' })) },
+      { id: 'x2', title: 'Já marcada', order: 6, parts: [{ key: 'v', name: 'Viola', src: '/x.pdf' }], naipes: { v: 'viola' } }];
+    setSongs(lista()); const primeira = window.__updates.filter(u => u[0] === 'songs').map(u => [u[1], u[2]]);
+    setSongs(lista()); const segunda = window.__updates.filter(u => u[0] === 'songs').length - primeira.length;
+    return { primeira, segunda };
+  });
+  confere('o app do dono grava a estante de cada parte em todas as músicas, sem abrir, uma vez só', up.primeira.length === 1 && up.primeira[0][0] === 'x1' &&
+    JSON.stringify(up.primeira[0][1]) === JSON.stringify({ naipes: { p0: 'grade', p1: 'violino 1', p2: 'violino 2', p3: 'viola', p4: 'violoncelo' } }) && up.segunda === 0, JSON.stringify(up));
 
   // the band screen: the owner marks each person's desk and the section leaders; a musician picks their own desk
   const pessoas = [{ uid: 'u', role: 'dono', name: 'Dono' }, { uid: 'a', role: 'musico', name: 'Ana', estante: 'violino 1', lider: true }, { uid: 'b2', role: 'musico', name: 'Bia' }];
@@ -333,17 +357,32 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   const cel = await p.evaluate(() => { const box = document.querySelector('#pMix').getBoundingClientRect(); return [...document.querySelectorAll('#pMix .mixch')].every(x => x.getBoundingClientRect().right <= box.right + 1); });
   confere('no celular os 17 instrumentos cabem no Ouvir', cel);
   await foto(p, 'celular-2-ouvir-orquestra');
+  // the real "what's new" window of the app (and its dark backdrop) is not what this test looks at
+  const semNovidade = async () => p.waitForSelector('.novidade', { state: 'attached', timeout: 3000 }).catch(() => {}).then(() => p.evaluate(() => document.querySelectorAll('.novidade').forEach(n => { if (n.previousElementSibling?.classList.contains('scrim')) n.previousElementSibling.remove(); n.remove(); })));
+  await semNovidade();
   await p.evaluate(() => { document.querySelector('#playerBtn').click(); window.__t.S.uid = 'u'; window.__t.Regente.init(); });
   await p.waitForTimeout(200);
   await p.evaluate(() => window.__reg({ docs: [{ id: 'agora', data: () => ({ song: 'sinfonia', bar: 112, by: 'r', nome: 'Regente', t: Date.now() }) }], docChanges: () => [], metadata: {} }));
   await p.waitForTimeout(400);
-  const pil = await p.evaluate(() => { const r = document.querySelector('.regpill.ouvir')?.getBoundingClientRect(); return r && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
+  const pil = await p.evaluate(() => { const r = document.querySelector('.regpill.ouvir')?.getBoundingClientRect(); return r && r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
   confere('no celular o aviso do regente cabe na tela', !!pil);
   await foto(p, 'celular-3-regente');
-  await p.evaluate(() => { window.__t.S.canWrite = true; window.__t.Regente.setReger(true); });
-  const bar = await p.evaluate(() => { const r = document.querySelector('.regpill:not(.ouvir)').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; });
-  confere('no celular a barra Regendo cabe na largura', bar);
+  await semNovidade();
+  await p.evaluate(() => { document.querySelectorAll('.scrim').forEach(x => x.click()); window.__t.S.canWrite = true; window.__t.Regente.setReger(true); });
+  await p.waitForTimeout(200);
+  const bar = await p.evaluate(() => { const e = document.querySelector('.regpill:not(.ouvir)'), r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && e.scrollWidth <= e.clientWidth; });
+  confere('no celular a barra Regendo cabe na largura (nada cortado dentro dela)', bar);
   await foto(p, 'celular-4-regendo');
+  for (const w of [320, 360]) {
+    await p.setViewportSize({ width: w, height: 700 }); await p.waitForTimeout(150);
+    const ok2 = await p.evaluate(() => { const e = document.querySelector('.regpill:not(.ouvir)'), r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && e.scrollWidth <= e.clientWidth && [...e.querySelectorAll('button')].every(b => b.getBoundingClientRect().width >= 44); });
+    confere(`celular de ${w} px: barra Regendo cabe e os botões continuam com 44 px`, ok2);
+  }
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.evaluate(() => document.querySelector('#regBtn').click()); await p.waitForTimeout(300);
+  const escondida = await p.evaluate(() => { const e = document.querySelector('.regpill:not(.ouvir)'); return !!e && getComputedStyle(e).display === 'none'; });
+  confere('com uma janela aberta a barra Regendo não fica por cima dela', escondida);
+  await p.evaluate(() => document.querySelectorAll('.scrim').forEach(x => x.click())); await p.waitForTimeout(200);
   await ctx.close();
 
   await b.close(); srv.close();

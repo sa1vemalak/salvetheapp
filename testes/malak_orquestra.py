@@ -53,10 +53,18 @@ TR = {'Clarinetto in A': '-m3', 'Clarinete em Lá': '-m3', 'Cl. in B': '-M2', 'C
       'Cb.': '-P8', 'Contrafagotto': '-P8', 'Glockenspiel': 'P15', 'Violino I': None, 'Viola': None, 'Flauto 1': None, 'Oboe': None}
 errados = {n: transp(n) for n, t in TR.items() if transp(n) != t}
 confere('orquestra: transposições certas', not errados, errados)
+# os nomes que o app dá às partes (tom escrito do PDF) e trompas/trompetes clássicos em outros tons
+TR2 = {'Trompa em Mi': '-m6', 'Horn in E': '-m6', 'Trompa em Mi♭': '-M6', 'Horn in D': '-m7', 'Horn in G': '-P4', 'Horn in C basso': '-P8',
+       'Trompa em Fá': '-P5', 'Trompete em Ré': 'M2', 'Trumpet in E': 'M3', 'Trumpet in F': 'P4', 'Trompete em Mi♭': 'm3', 'Trompete em Dó': None,
+       'Requinta em Mi♭': 'm3', 'Requinta': 'm3', 'Clarinet in Eb': 'm3', 'Clarinetto in Es': 'm3', 'Clarinete em B♭': '-M2', 'Trompete em B♭': '-M2'}
+errados = {n: transp(n) for n, t in TR2.items() if transp(n) != t}
+confere('trompas e trompetes em outros tons e a requinta', not errados, errados)
 
 # 4. o violoncelo e o violino tocam como cordas (antes "viol" mandava as notas graves do cello para o baixo elétrico)
-import re  # noqa: E402
-confere('violoncelo não vira "base" (piano + baixo)', not re.search(r'base|cifra|chord|harmonia|teclado|piano|guitarra|viol[aã]o', 'Violoncelo', re.I))
+confere('violoncelo, violino e viola não viram "base" (piano + baixo)', not any(robo.BASE_RE.search(n) for n in ['Violoncelo', 'Violino I', 'Viola', 'Vc.']))
+confere('base, violão e teclado continuam "base"', all(robo.BASE_RE.search(n) for n in ['Base', 'Violão', 'Teclado', 'Piano']))
+confere('trombone baixo toca como trombone (não como baixo elétrico)', all(som(n)[0] == 57 for n in ['Trombone Baixo', 'Bass Trombone', 'Trombone basso', 'Bassposaune']))
+confere('robô: orquestra grande gasta mais por instrumento além de 6; banda igual', robo.acertar_gasto('b', 4) == 0 and robo.acertar_gasto('b', 6) == 0 and abs(robo.acertar_gasto('b', 26) - 0.6) < 1e-9)
 
 # 5. áudios por naipe: só para orquestra (muitos instrumentos, dois naipes ou mais)
 banda = {k: robo.naipe_de(*som(n), n) for k, n in [('trumpet', 'Trompete'), ('tenor-sax', 'Sax Tenor'), ('trombone', 'Trombone'), ('base', 'Base')]}
@@ -100,6 +108,12 @@ with tempfile.TemporaryDirectory() as tmp:
     x = os.path.join(tmp, 'grade.musicxml'); open(x, 'w').write(xml_app)
     sc = m21.converter.parse(x)
     confere('piano e harpa: cada um é um instrumento com duas pautas', robo.staff_groups(sc) == [[0], [1, 2], [3, 4], [5]], robo.staff_groups(sc))
+    # dois PDFs, cada um com um piano: os dois chamam a parte de 'P1'; com o número do arquivo na frente não se juntam
+    dois = m21.stream.Score()
+    for fi in range(2):
+        for j in (1, 2):
+            ps = m21.stream.PartStaff(); ps.id = f'F{fi}-P1-Staff{j}'; ps.append(m21.note.Note('C4', quarterLength=4)); dois.insert(0, ps)
+    confere('dois pianos de dois PDFs continuam dois instrumentos', robo.staff_groups(dois) == [[0, 1], [2, 3]], robo.staff_groups(dois))
     escritos = {}
 
     def mscore2(cmd, **kw):

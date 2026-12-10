@@ -212,7 +212,7 @@ body.reading .page .num { display: none; }
 .mixer button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
   background: transparent; font-weight: 500; font-size: 14px; white-space: nowrap; color: var(--muted); }
 .mixer .mixgrp { flex: 1 1 100%; grid-column: 1 / -1; justify-content: flex-start; font-size: 13px; color: var(--muted); border: 0 !important; background: transparent; padding: 0 2px; }
-.mixer .mixgrp::after { content: " · liga/desliga"; font-size: 12px; opacity: .7; }
+.mixer .mixgrp::after { content: " · liga/desliga"; font-size: 12px; color: var(--muted); }
 .mixer .mixch i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
 .mixer .mixch[aria-pressed="true"] { color: var(--fg); border-color: var(--fg); }
 .mixer .mixch[aria-pressed="true"] i { background: var(--accent); border-color: var(--accent); }
@@ -398,6 +398,11 @@ body.at-home .palette { display: none; }
 .regpill input { width: 80px; height: 36px; font-size: 16px; text-align: center; border-radius: 8px; border: 1px solid var(--line2, var(--line)); background: transparent; color: inherit; }
 .regpill.ouvir { display: block; padding: 10px 18px; pointer-events: none; }
 .regpill.ouvir.some { opacity: 0; transition: opacity .4s; }
+/* narrow phones: the pill keeps only the bar number and its buttons, never wider than the screen */
+@media (max-width: 430px) { .regpill > span { display: none; } .regpill { padding: 4px; gap: 2px; } .regpill input { width: 60px; } .regpill button { flex: none; } .regpill .ok { padding: 0 10px; margin: 0; } .regpill .x { margin: 0; } }
+/* the conductor's pills never cover the score editor or a window that is open */
+body.editing-score .regpill, body:has(.scrim) .regpill { display: none; }
+.bandmodal select { min-height: 44px; font-size: 16px; }
 .syncmark { position: absolute; z-index: 3; pointer-events: none; background: color-mix(in srgb, var(--accent) 14%, transparent); outline: 3px solid var(--accent); border-radius: 4px; }
 .syncsheet { position: fixed; z-index: 45; left: 16px; right: 16px; margin: 0 auto; width: fit-content; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: center; background: var(--chrome); color: var(--fg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 14px 18px; box-sizing: border-box; }
 .syncsheet .ssq { font-size: 12.5px; color: var(--muted); margin-bottom: 2px; }
@@ -508,6 +513,7 @@ body.editing-score .palette, body.editing-score .moremenu { display: none; }
 .ed-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px max(12px, env(safe-area-inset-left, 0px)); background: var(--chrome); border-bottom: 1px solid var(--line); }
 .ed-title { font: 700 16px var(--f-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
 .ed-parts { flex: 1 1 200px; }
+@media (pointer: fine) { .ed-parts { flex-wrap: wrap; } }  /* a mouse can't swipe: an orchestra's 27 parts all in view */
 .ed-acts { display: flex; gap: 6px; align-items: center; }
 .ed-acts .iconbtn { min-width: 40px; padding: 0 10px; font-size: 18px; }
 .ed-acts .iconbtn:disabled, .ed-tools .btn:disabled { opacity: .4; }
@@ -519,7 +525,7 @@ body.editing-score .palette, body.editing-score .moremenu { display: none; }
 .ed-ins { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 2px 12px; }
 .ed-insl { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .ed-ins label { display: flex; gap: 8px; align-items: center; font-size: 15px; min-height: 44px; flex: 1; min-width: 0; }
-.ed-new .ed-insl select { padding: 4px 6px; min-height: 36px; font-size: 16px; }
+.ed-new .ed-insl select { padding: 4px 6px; min-height: 44px; font-size: 16px; }
 .ed-naipe { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-weight: 500; }
 .ed-naipe:first-of-type { margin-top: 0; }
 .bconvest { gap: 8px; font-size: 14px; }
@@ -1399,14 +1405,21 @@ const Estante = (() => {
   const ctx = () => (window.SALVE ? SALVE.ctx() : {}) || {};
   const nomes = new Map([['grade', 'Grade (regente)']]);
   // the desks the band's songs have, with a readable name ('Violino II', 'Trompete (B♭)')
+  // (the band's desks are worked out once per song list: the band screen asks for them once per person)
+  let feito = null;
   function opcoes(atual) {
-    const m = new Map(nomes);
-    S.songs.forEach(song => (song.parts || []).forEach(p => { const e = Partitura.estante(p.name); if (e && !m.has(e)) m.set(e, p.name); }));
+    if (!feito || feito.songs !== S.songs || feito.n !== S.songs.reduce((t, s) => t + (s.parts || []).length, 0)) {
+      const base = new Map(nomes);
+      S.songs.forEach(song => (song.parts || []).forEach(p => { const e = Partitura.estante(p.name); if (e && !base.has(e)) base.set(e, p.name); }));
+      feito = { songs: S.songs, n: S.songs.reduce((t, s) => t + (s.parts || []).length, 0), base };
+    }
+    const m = new Map(feito.base);
     if (atual && !m.has(atual)) m.set(atual, atual);
     return [...m].sort((a, b) => a[0] === 'grade' ? -1 : b[0] === 'grade' ? 1 : (Partitura.reconhecer(a[1])?.ordem ?? 99) - (Partitura.reconhecer(b[1])?.ordem ?? 99) || a[1].localeCompare(b[1], 'pt'));
   }
   const esc = t => String(t ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  const select = (atual, attrs) => `<select ${attrs}><option value="">—</option>${opcoes(atual).map(([v, n]) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  // semGrade: a musician choosing their own desk does not get the conductor's (only the owner gives it)
+  const select = (atual, attrs, semGrade) => `<select ${attrs}><option value="">—</option>${opcoes(atual).filter(([v]) => !semGrade || v !== 'grade' || atual === 'grade').map(([v, n]) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   // a desk set (or changed) by the owner or by the person: the first pane opens it once; a part picked by hand wins after that
   function aplicar() {
     const c = ctx(); if (!c.band || !c.estante) return;
@@ -1906,6 +1919,9 @@ function setSongs(list) {
   const now = currentSong();
   const partsChanged = !before || !now || JSON.stringify(before.parts) !== JSON.stringify(now.parts) || before.id !== now.id;
   if (partsChanged) showSong();
+  // every song says which desk each part is (not only the ones the owner opened), so a section leader can write on
+  // their part of any song; only a song whose list changed is written again
+  if (S.canWrite && window.Partitura) S.songs.forEach(s => Estante.naipes(s));
   Player.sync();
   if (Home.isOpen()) Home.render();
   syncNotesDrawer();
@@ -2007,7 +2023,7 @@ const Band = (() => {
       ${owner ? `<div class="bsec" id="bAvisos"><b>Avisos no celular</b></div>` : ''}
       ${editor ? `<div class="bsec"><b>Modo local (sem internet)</b><div class="hint">Baixa os dados deste show para o programa do modo local. Coloque o arquivo <b>dados.json</b> na pasta do modo local, no lugar do antigo, e abra o “Atualizar salvetheapp”.</div><div class="brow" style="justify-content:flex-start"><button class="btn" id="bExport" type="button">Baixar dados deste show</button><button class="btn" id="bGuiaRede" type="button">Como tocar sem internet</button></div></div>` : ''}
       ${c.user && !owner ? `<div class="bsec"><b>Sua estante</b><div class="hint">A parte que você toca. O app abre essa parte em todas as músicas (o regente escolhe a Grade).${c.lider ? ' Você é chefe de naipe: só o dono muda a sua estante.' : ''}</div>
-        <div class="brow" style="justify-content:flex-start">${Estante.select(c.estante || '', `id="bEstante" aria-label="Sua estante"${c.lider && !owner ? ' disabled' : ''}`)}</div></div>` : ''}
+        <div class="brow" style="justify-content:flex-start">${Estante.select(c.estante || '', `id="bEstante" aria-label="Sua estante"${c.lider && !owner ? ' disabled' : ''}`, !owner)}</div></div>` : ''}
       <div class="bsec"><b>Pessoas da banda</b>${owner ? '<div class="hint">Numa orquestra, marque a estante de cada um e quem é chefe de naipe (spalla): o chefe escreve as anotações da Banda toda na parte dele, como as arcadas, e todo o naipe vê.</div>' : ''}<div class="blist" id="bMembers"><div class="hint">carregando…</div></div></div>
       <div class="bsec" id="bAdmin" hidden><b>Administração do salvetheapp</b><div class="hint">Só você vê isto. Enquanto o cadastro estiver fechado, criar banda nova exige um código de acesso. Entrar numa banda por convite continua livre. Para alguém testar o app com a própria banda (fora da sua), crie um código e toque em “Copiar convite”.</div>
         <label class="brow" style="justify-content:flex-start"><input type="checkbox" id="bOpen"> Cadastro aberto para todos (qualquer pessoa cria banda, sem código)</label>
@@ -2790,8 +2806,12 @@ function guessPart(fn, orq) {
   if (/grade|score|full/i.test(nome)) return 'Grade';
   if (/base|keys|teclado|rhythm/i.test(nome) || !orq && /piano/i.test(nome) && !/pianoforte/i.test(nome)) return 'Base';
   if (/drum|bateria/i.test(nome)) return 'Bateria';
-  const r = window.Partitura && Partitura.reconhecer(nome);
-  if (r) return comNumero(r.key && LEGADO[r.key] || r.nome, r.numero);
+  // "06 Música - Trompa 2 em Mib.pdf": the instrument is the last part of the name (the song's title may have
+  // an instrument's word in it, like "Bolero de Flauta - Violino")
+  const r = window.Partitura && Partitura.reconhecer(nome.split(/\s+-\s+/).pop());
+  // the band's old name only when the part is in the usual key: "Trumpet in D" stays "Trompete em Ré"
+  const padrao = r && r.key && (Partitura.INSTRUMENTOS.find(x => x.key === r.key) || {}).nome === r.nome;
+  if (r) return comNumero(padrao && LEGADO[r.key] || r.nome, r.numero);
   for (const [re, k, n] of PARTS) if (re.test(nome)) return n;
   return nome.split(/\s*-\s*/).pop();
 }
@@ -4895,7 +4915,7 @@ const Regente = (() => {
     R.bar = bar; paintPill(); if (bar != null) Player.regente(bar);
     try {
       await S.db.collection('regente').doc('agora').set({ song: S.songId, bar, by: S.uid || '', nome: eu(), t: Date.now() });
-      toast(bar != null ? `Todos foram para o compasso ${bar}` : 'Todos foram para esta música');
+      toast(bar != null ? `Compasso ${bar} mandado para todos` : 'Música mandada para todos');
     } catch { toast('Não consegui mandar o compasso. Confira a internet.'); }
   }
   function paintPill() {

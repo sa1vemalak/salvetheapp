@@ -84,6 +84,13 @@ await t('regente NÃO põe campo estranho', assertFails(setDoc(doc(db('maestro')
 await t('compasso tem que ser número inteiro', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { bar: '45' }))));
 await t('música vazia é recusada', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { song: '' }))));
 await t('regente NÃO muda o show', assertFails(updateDoc(doc(db('maestro'), 'bands/O/shows/S'), { name: 'Outro' })));
+await t('regente NÃO manda com a hora errada (1 h no futuro)', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { t: Date.now() + 3600e3 }))));
+await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), 'bands/O/members/vl2'), { role: 'musico', estante: 'violino 2' }); });
+await t('músico NÃO se dá a Grade (só o dono escolhe quem rege)', assertFails(updateDoc(doc(db('vl2'), 'bands/O/members/vl2'), { estante: 'grade' })));
+await t('…e continua sem reger', assertFails(setDoc(doc(db('vl2'), 'bands/O/shows/S/regente/agora'), reg('vl2'))));
+await t('dono dá a Grade a um músico', assertSucceeds(updateDoc(doc(db('dono'), 'bands/O/members/vl2'), { estante: 'grade' })));
+await t('…e ele rege', assertSucceeds(setDoc(doc(db('vl2'), 'bands/O/shows/S/regente/agora'), reg('vl2'))));
+await t('quem rege pode sair da Grade sozinho', assertSucceeds(updateDoc(doc(db('vl2'), 'bands/O/members/vl2'), { estante: 'viola' })));
 await t('regente NÃO mexe no Seguir a DAW', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/logic/live'), { bar: 1 })));
 await env.cleanup();
 console.log(`\n${ok} ok, ${fail} falhas`);

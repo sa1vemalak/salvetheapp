@@ -92,6 +92,7 @@ class Job:
 # ---------------- 1. read the score ----------------
 # part name (Portuguese or English) -> General MIDI program (0-127); checked in order, most specific first
 GM = [
+    (r'trombone ?baix|bass ?trombone|trombone basso|bassposaune|trombone basse', 57),
     # orchestra names and abbreviations (Italian, German, French too) first: 'Corno inglese' is not a horn, 'Contrabbasso' is
     # not the band's electric bass, 'Vc.' / 'Cb.' / 'Fl.' are what a printed score shows on the second system
     (r'corne? ingl|cor anglais|english horn|corno inglese|englisch ?horn', 69), (r'violoncel|\bcellos?\b|\bvc\b|\bvcl\b', 42),
@@ -729,11 +730,21 @@ TRANSP = [
     (r'(trompa|horn|corn[oi]|tpa|hn)\w*\.?\s*(\d\s*)?(em|in)\s*(mi\s*b|mi♭|e\s*b|e♭|es)(?!\w)', '-M6'),
     (r'(trompete|trumpet|tromb[ae]\b)\w*\s*(\d\s*)?(em|in)\s*(mi\s*b|mi♭|e\s*b|e♭|es)(?!\w)', 'm3'),
     (r'(trompete|trumpet|tromb[ae]\b)\w*\s*(\d\s*)?(em|in)\s*(r[eé]|d)\b', 'M2'),
+    # the other keys of the classical horns and trumpets (Mozart, Beethoven, Brahms write horns in E, D, G, C basso...)
+    (r'(trompa|horn|corn[oi]|tpa|hn)\w*\.?\s*(\d\s*)?(em|in)\s*(mi|e)(?![\w♭])', '-m6'),
+    (r'(trompa|horn|corn[oi]|tpa|hn)\w*\.?\s*(\d\s*)?(em|in)\s*(r[eé]|d)\b', '-m7'),
+    (r'(trompa|horn|corn[oi]|tpa|hn)\w*\.?\s*(\d\s*)?(em|in)\s*(sol|g)\b', '-P4'),
+    (r'(trompa|horn|corn[oi]|tpa|hn)\w*\.?\s*(\d\s*)?(em|in)\s*(l[aá]|a)\b', '-m3'),
+    (r'(trompa|horn|corn[oi]|tpa|hn)\w*\.?\s*(\d\s*)?(em|in)\s*(d[oó]|c)\s*(basso|grave)', '-P8'),
+    (r'(trompete|trumpet|tromb[ae]\b)\w*\s*(\d\s*)?(em|in)\s*(mi|e)(?![\w♭])', 'M3'),
+    (r'(trompete|trumpet|tromb[ae]\b)\w*\s*(\d\s*)?(em|in)\s*(f[aá]|f)\b', 'P4'),
+    (r'(trompete|trumpet|tromb[ae]\b)\w*\s*(\d\s*)?(em|in)\s*(l[aá]|a)\b', '-m3'),
+    (r'requinta|piccolo clarinet', 'm3'),
     (r'(flautim|piccolo|ottavino)', 'P8'), (r'(glock)', 'P15'), (r'(xilofone|xylophon|celesta)', 'P8'),
     (r'(\bcb\b|contrabai|contrabass|contrabbass|double\s*bass|kontrabass|contrafag|contrabassoon|controfagott)', '-P8'),
     (r'sax\w*\s*(tenor)|tenor\s*sax|sax\.?\s*t\b', '-M9'), (r'sax\w*\s*(bar[ií]tono|baritone)|bari\s*sax', '-M13'),
     (r'sax\w*\s*alto|alto\s*sax|sax\.?\s*a\b', '-M6'), (r'sax\w*\s*soprano|soprano\s*sax', '-M2'),
-    (r'clarone|bass\s*clarinet', '-M9'), (r'(clarinete|clarineta|clarinet|requinta).*(e\s*b|mi\s*b|e♭)', 'm3'),
+    (r'clarone|bass\s*clarinet', '-M9'), (r'(clarinete|clarineta|clarinet|klarinett).*(em|in|en)\s*(e\s*b|mi\s*b|e♭|mi♭|es\b)', 'm3'),
     (r'(trompete|trumpet|tromb[ae]\b|cornet|flugel|clarinete|clarineta|clarinet|klarinett|\bcl\b|tpt)', '-M2'),
     (r'(trompa|french horn|horn|tpa|corn[oi]\b|\bhn\b)', '-P5'),
 ]
@@ -742,7 +753,7 @@ TRANSP = [
 def set_transposition(part, name):
     """A part read from a PDF comes at written pitch: give it the instrument's transposition, so it sounds right."""
     n = (name or '').lower()
-    if re.search(r'\b(em|in)\s*(d[oó]|c)\b', n):
+    if re.search(r'\b(em|in)\s*(d[oó]|c)\b(?!\s*(basso|grave))', n):
         return None  # 'Trompete em Dó' etc.: concert pitch
     for pat, iv in TRANSP:
         if re.search(pat, n):
@@ -1020,7 +1031,7 @@ def humanize_midi(path, rng):
 
 
 def load_wav(p, n=None):
-    a, r = sf.read(p, always_2d=True)
+    a, r = sf.read(p, always_2d=True, dtype='float32')  # half the memory of float64: an orchestra has 25+ tracks
     if a.shape[1] == 1:
         a = np.repeat(a, 2, 1)
     if n is not None:
@@ -1148,6 +1159,11 @@ def multi_rests(path):
             st = ET.SubElement(at, 'measure-style'); ET.SubElement(st, 'multiple-rest').text = str(j - i + 1)
         i = j + 1
     tree.write(path, encoding='UTF-8', xml_declaration=True)
+
+
+# a chord part that plays its low notes on an electric bass (render_part split_bass). 'viol[aã]o' and not 'viol':
+# violino, viola and violoncelo are strings, not the band's base
+BASE_RE = re.compile(r'base|cifra|chord|harmonia|teclado|piano|guitarra|viol[aã]o', re.I)
 
 
 def staff_groups(score):
@@ -1291,6 +1307,24 @@ def nada_mudou(song, data):
         return False
     agora = entrada_do_trabalho(song, data)
     return agora == {k: prev.get(k) for k in agora}
+
+
+POR_INSTRUMENTO = 0.03  # reais more for each instrument past 6: an orchestra makes many more mixes and PDFs than a band
+
+
+def acertar_gasto(band, n):
+    """the server counted a fixed price before the run; a big score (an orchestra) adds what its extra instruments cost,
+    so the band's monthly limit still protects the bill. A band (4 to 6 instruments) pays the same as before."""
+    extra = round(max(0, n - 6) * POR_INSTRUMENTO, 2)
+    if not extra:
+        return 0
+    try:
+        mes = time.strftime('%Y-%m', time.gmtime(time.time() - 3 * 3600))
+        db.document(f'bands/{band}/uso/{mes}').set({'reais': firestore.Increment(extra), 'malak': firestore.Increment(extra),
+                                                    'atualizado': int(time.time() * 1000)}, merge=True)
+    except Exception as e:
+        print('não acertei o gasto:', e, flush=True)
+    return extra
 
 
 def devolver_gasto(band):
@@ -1453,7 +1487,7 @@ def run(job):
                             print('base tocada das cifras da partitura:', names[i], len(bars), 'compassos com cifra', flush=True)
         else:
             score, names = m21.stream.Score(), []
-            for p, files, tinfo, _pdf in src_files:
+            for fi, (p, files, tinfo, _pdf) in enumerate(src_files):
                 try:  # the PDF bar map: fills bars the reader skipped, so repeats and chords land on the right bar
                     tinfo['boxes'], _w = layout2.layout(_pdf, None)
                 except Exception as e:
@@ -1467,6 +1501,8 @@ def run(job):
                 if tinfo['bpm'] and not bpm:
                     bpm_text = tinfo['bpm']
                 for i, pt in enumerate(sc.parts):
+                    # every PDF calls its first part 'P1': the file number keeps two pianos from two PDFs apart (staff_groups)
+                    pt.id = f'F{fi}-{pt.id}'
                     score.insert(0, pt)
                     nm = (pt.partName or '').strip()
                     generic = not nm or re.fullmatch(r'(voice|voz|staff|part|p\d+|instrument)\s*\d*', nm, re.I)
@@ -1561,7 +1597,7 @@ def run(job):
                     sf.write(w, b, H.SR)
                 else:
                     # not violino/viola/violoncelo; a written piano part (two staves) plays as written, with no bass split
-                    sb = not two and bool(re.search(r'base|cifra|chord|harmonia|teclado|piano|guitarra|viol[aã]o', name, re.I))
+                    sb = not two and bool(BASE_RE.search(name))
                     render_part(pt, tmap, prog, drums, w, tmp, split_bass=sb)
                     a, sr0 = sf.read(w, always_2d=True)
                     if a.shape[1] == 1:
@@ -1594,19 +1630,22 @@ def run(job):
             partitura = {'xml': upload(xml_master, f'bands/{band}/partituras/{song_id}/{pv}.musicxml', 'application/vnd.recordare.musicxml+xml'),
                          'versao': 1, 'criadaEm': int(time.time() * 1000), 'origem': how, 'editadaPor': 'Malak'}
         mixes = {}
-        todo = [('tudo', total)] + [('so-' + k, a) for k, a in tracks.items()]
+        # each mix is made only when it is written (an orchestra has 60+ mixes: all in memory at once would not fit)
+        todo = [('tudo', lambda: total)] + [('so-' + k, lambda k=k: tracks[k]) for k in tracks]
         if len(tracks) > 2:
-            todo += [('sem-' + k, total - a) for k, a in tracks.items()]
+            todo += [('sem-' + k, lambda k=k: total - tracks[k]) for k in tracks]
         # an orchestra (many instruments in two or more sections): one mix per section and one without it, so the
         # player turns the strings, the winds... on and off in one touch. A band's 4 instruments stay as they were.
         naipes = naipes_do_player(naipe_of, list(tracks))
         for nome, ks in naipes.items():
-            a = sum(tracks[k] for k in ks)
-            todo += [('naipe-' + nome, a), ('sem-naipe-' + nome, total - a)]
-        for name, a in todo:
+            todo += [('naipe-' + nome, lambda ks=ks: sum(tracks[k] for k in ks)), ('sem-naipe-' + nome, lambda ks=ks: total - sum(tracks[k] for k in ks))]
+        for name, make in todo:
             p = os.path.join(tmp, name + '.m4a')
+            a = make()
             write_m4a(a, p, tmp)
+            del a
             mixes[name] = upload(p, f'{base}/{name}.m4a', 'audio/mp4')
+        acertar_gasto(band, len(tracks))
         names_by_key = dict(zip(keys, labels))
 
         # --- bar boxes on each PDF page ---

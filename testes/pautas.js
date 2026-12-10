@@ -102,7 +102,9 @@ const mids = [...sp.getElementsByTagName('midi-instrument')].map(m => t(m, 'midi
 confere('cada instrumento com o seu som de bateria (GM 36, 38, 49) no canal 10', mids === '37,39,50' && [...sp.getElementsByTagName('midi-channel')].every(c => c.textContent === '10'), mids);
 confere('nomes dos instrumentos na lista da parte', [...sp.getElementsByTagName('instrument-name')].map(x => x.textContent).sort().join() === 'Bombo,Caixa,Prato');
 p.setTokens(2, 2, 'bumbo:2 chimbal:0.5 chimbal:0.5 triangulo:1');
-confere('apelidos (bumbo) e outros instrumentos (chimbal, triângulo)', p.tokens(2, 2) === 'bombo:2 chimbal:0.5 chimbal:0.5 triangulo:1', p.tokens(2, 2));
+confere('apelidos (bumbo) e outros instrumentos (chimbal, triângulo)', p.tokens(2, 2) === 'bombo:2 chimbal:0.5 chimbal:0.5 triângulo:1', p.tokens(2, 2));
+p.setTokens(2, 3, 'triângulo:1 condução:1 chimbal-pé:2');
+confere('nomes com acento são entendidos (triângulo, condução, chimbal-pé)', p.tokens(2, 3) === 'triângulo:1 condução:1 chimbal-pé:2', p.tokens(2, 3));
 confere('caixa numa parte com notas é recusada', /percussão/.test(erro(() => p.setTokens(0, 1, 'caixa:4'))));
 confere('instrumento desconhecido na percussão: o app diz quais existem', /bombo, caixa/.test(erro(() => p.setTokens(2, 3, 'banjo:4'))));
 p.setTokens(1, 1, 'G2:2 C3:2');
@@ -133,6 +135,29 @@ for (const c of casos) {
   if (a._ser.serializeToString(a.doc) !== xml(b)) { iguais = false; qual = 'transpor ' + c; }
 }
 confere('reescrever e transpor compassos da banda: MusicXML igual ao de antes', iguais, qual);
+
+// nomes de partes: o tom escrito fica, requinta, percussão com altura, nomes em espanhol, baixo antes de guitarra
+const rec = n => { const r = Partitura.reconhecer(n); return r && `${r.key}|${r.nome}|${r.numero}`; };
+const NOMES = {
+  'Horn in E': 'trompa|Trompa em Mi|', 'Trompa 2 em Mib': 'trompa|Trompa em Mi♭|2', 'Corni in F 1-2': 'trompa|Trompa em Fá|1-2',
+  'Trumpet in D': 'trompete|Trompete em Ré|', 'Trompete': 'trompete|Trompete em B♭|', 'Trumpet in B♭ 2': 'trompete|Trompete em B♭|2',
+  'Clarinet in Eb': 'requinta|Requinta em Mi♭|', 'Requinta': 'requinta|Requinta em Mi♭|', 'Klarinette in A': 'clarinete-la|Clarinete em Lá|',
+  'Clarinetto in B': 'clarinete|Clarinete em B♭|', 'Trompeta en Si b': 'trompete|Trompete em B♭|', 'Contrabajo': 'contrabaixo|Contrabaixo|',
+  'Violonchelo': 'violoncelo|Violoncelo|', 'Bass Guitar': 'baixo|Baixo|', 'Glockenspiel': 'glockenspiel|Glockenspiel|',
+  'Xylophone': 'xilofone|Xilofone|', 'Marimba': 'marimba|Marimba|', 'Tubular bells': 'sinos|Sinos|', 'Bombo': 'percussao|Percussão|',
+  'Bombardino': 'bombardino|Bombardino|', 'Trombone Baixo': 'trombone-baixo|Trombone Baixo|', 'Guitarra': 'guitarra|Guitarra|',
+};
+const errNomes = Object.entries(NOMES).filter(([n, e]) => rec(n) !== e).map(([n]) => `${n}: ${rec(n)}`);
+confere('nomes de partes de orquestra: instrumento, tom escrito e número', !errNomes.length, errNomes.join('; '));
+confere('estante não muda com o tom escrito (Trompa em Mi♭ 2 = trompa 2)', Partitura.estante('Trompa 2 em Mib') === 'trompa 2' && Partitura.estante('Horn 2 in F') === 'trompa 2');
+// percussão nunca ganha armadura (nem ao acrescentar a parte, nem ao mudar o tom)
+const pp = P(Partitura.blank({ instrumentos: ['trompete', 'piano'], compassos: 2, fifths: -3 }));
+pp.addPart('percussao'); const ip = pp.parts().length - 1;
+const fifthsDe = (p, pi, n) => { const k = p.measure(pi, n).getElementsByTagName('fifths')[0]; return k ? k.textContent : null; };
+confere('percussão acrescentada sem armadura', fifthsDe(pp, ip, 1) === '0', fifthsDe(pp, ip, 1));
+pp.setKey(2, 'D'); confere('mudar o tom não põe armadura na percussão (e o trompete muda)', fifthsDe(pp, ip, 2) === '0' && fifthsDe(pp, 0, 2) === '4', fifthsDe(pp, ip, 2) + ' ' + fifthsDe(pp, 0, 2));
+const gl = P(Partitura.blank({ instrumentos: ['glockenspiel', 'xilofone', 'marimba'], compassos: 1 }));
+confere('glockenspiel e xilofone transpõem (soam 2 e 1 oitavas acima); marimba em 2 pautas', gl.transposeOf(0) === 24 && gl.transposeOf(1) === 12 && /<staves>2<\/staves>/.test(xml(gl)));
 
 console.log(`\n${ok} ok, ${falhas.length} falhas`);
 process.exit(falhas.length ? 1 : 0);
