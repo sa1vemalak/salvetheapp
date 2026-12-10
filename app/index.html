@@ -386,6 +386,16 @@ body.at-home .palette { display: none; }
 .mkanc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; margin: 6px 0; }
 .mkrow details summary { cursor: pointer; font-size: 13.5px; color: var(--accent); font-weight: 600; }
 .mknow, .mkdel, .mkadd { padding: 4px 10px; font-size: 13px; }
+#regBtn.live { box-shadow: 0 0 0 2px color-mix(in srgb, #2fb36b 55%, transparent); }
+#regBtn.live .lbl::before { content: "● "; color: #2fb36b; }
+.regpill { position: fixed; z-index: 70; left: 50%; transform: translateX(-50%); top: calc(64px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; gap: 6px;
+  background: var(--raise, var(--bg)); color: var(--fg); border: 1px solid var(--line2, var(--line)); border-radius: 999px; padding: 4px 6px 4px 16px; box-shadow: var(--shadow); font-size: 15px; max-width: calc(100vw - 24px); box-sizing: border-box; }
+.regpill b { font-variant-numeric: tabular-nums; }
+.regpill button { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: inherit; font-size: 20px; border-radius: 999px; cursor: pointer; }
+.regpill button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.regpill input { width: 72px; height: 36px; font-size: 16px; text-align: center; border-radius: 8px; border: 1px solid var(--line2, var(--line)); background: transparent; color: inherit; }
+.regpill.ouvir { padding: 10px 18px; pointer-events: none; }
+.regpill.ouvir.some { opacity: 0; transition: opacity .4s; }
 .syncmark { position: absolute; z-index: 3; pointer-events: none; background: color-mix(in srgb, var(--accent) 14%, transparent); outline: 3px solid var(--accent); border-radius: 4px; }
 .syncsheet { position: fixed; z-index: 45; left: 16px; right: 16px; margin: 0 auto; width: fit-content; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: center; background: var(--chrome); color: var(--fg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 14px 18px; box-sizing: border-box; }
 .syncsheet .ssq { font-size: 12.5px; color: var(--muted); margin-bottom: 2px; }
@@ -1230,6 +1240,8 @@ body.pode-instalar.at-home:not(.inst-adiado) .eqbtn { bottom: calc(68px + env(sa
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span class="lbl">Tela cheia</span></button>
         <button class="iconbtn" id="logicBtn" aria-pressed="false" hidden title="A partitura segue a DAW">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15V9M11 15v-4M15 15V8M19 15v-2"/></svg><span class="lbl">Seguir a DAW</span></button>
+        <button class="iconbtn" id="regBtn" aria-pressed="false" hidden title="O regente manda o compasso para a estante de todos">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20 15 9"/><circle cx="17.5" cy="6.5" r="2.5"/><path d="M4 4h5M4 8h3"/></svg><span class="lbl">Regente</span></button>
         <button class="iconbtn" id="notesBtn" title="Notas do ensaio">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg><span class="lbl">Notas do ensaio</span></button>
         <button class="iconbtn" id="versBtn" title="Versões desta música (histórico)">
@@ -1896,7 +1908,7 @@ function setSongs(list) {
   if (S.db) Logic.refresh();
   Avisos.refresh();
 }
-$('#song').addEventListener('change', e => { S.songId = e.target.value; ls.set('song', S.songId); showSong(); syncNotesDrawer(); if (S.db) Logic.resolve(); });
+$('#song').addEventListener('change', e => { S.songId = e.target.value; ls.set('song', S.songId); showSong(); syncNotesDrawer(); if (S.db) Logic.resolve(); if (S.regendo) Regente.mandar(null); });
 
 /* ---------- toolbar ---------- */
 function setTool(t) {
@@ -3022,7 +3034,7 @@ const Player = (() => {
     node.style.width = ((b[5] - b[3]) * 100) + '%'; node.style.height = ((b[6] - b[4]) * 100) + '%';
   }
   function followBar(n, force, ext) {
-    if ((!P.follow && !ext) || n == null || !P.data) { clearFollow(); return; }
+    if ((!P.follow && !ext) || n == null || (!P.data && ext !== 'regente')) { clearFollow(); return; }
     panes.slice(0, S.split ? 2 : 1).forEach(pane => {
       (pane.countT || []).forEach(clearTimeout); pane.countT = [];
       if (pane.entryEl) { pane.entryEl.remove(); pane.entryEl = null; }
@@ -3110,7 +3122,10 @@ const Player = (() => {
     const b = barAt(pane, v, e); return b ? b[0] : null;
   }
   document.addEventListener('click', e => {
-    if (S.tool !== 'read' || !P.data) return;
+    if (S.tool !== 'read') return;
+    // the conductor is leading: a tap on a bar sends it to everyone's stand
+    if (S.regendo && !e.target.closest?.('.regpill')) { const n = barFromEvent(e); if (n != null) { Regente.mandar(n); return; } }
+    if (!P.data) return;
     if (S.logic?.active || S.logic?.canMark) { const n = barFromEvent(e); if (n != null) S.logic.tapBar(n, barElFromEvent(e)); return; }
     if (!P.open) return;
     const n = barFromEvent(e); if (n == null) return;
@@ -3614,7 +3629,9 @@ const Player = (() => {
     const done = () => { unlocking = false; audio.muted = !!(P.data && mixKey() === null); soundOn(); };
     audio.play().then(() => { audio.pause(); done(); }, done);
   }
-  return { sync, renderMode, showBar, pause, drive, unlock, lockCount, tocando: () => !audio.paused || !!(typeof M !== 'undefined' && M.counting) || !!P.want, open: () => { if (!P.open) setOpen(true); }, refollow: () => { if (S.logic?.active || S.logic?.following) followBar(P.lastBar, true, true); else if (pane0Ready()) followBar(P.lastBar, true); } };
+  // the conductor's bar: mark it and bring it into view, even without the audio of this song
+  function regente(n) { P.lastBar = n; P.holdUntil = 0; bar.textContent = n ?? '–'; followBar(n, true, 'regente'); }
+  return { sync, renderMode, showBar, regente, pause, drive, unlock, lockCount, tocando: () => !audio.paused || !!(typeof M !== 'undefined' && M.counting) || !!P.want, open: () => { if (!P.open) setOpen(true); }, refollow: () => { if (S.logic?.active || S.logic?.following) followBar(P.lastBar, true, true); else if (pane0Ready()) followBar(P.lastBar, true); } };
 })();
 
 
@@ -3677,7 +3694,7 @@ const Home = (() => {
     if (last) { cont.replaceChildren((() => { const w = el('span'); w.append(el('small', '', 'Continuar ensaio'), document.createTextNode(last.title)); return w; })(), el('span', '', '→')); cont.onclick = () => open(last.id); }
   }
   function open(id) {
-    if (id !== S.songId) { S.songId = id; ls.set('song', id); showSong(); syncNotesDrawer(); if (S.db) Logic.resolve(); }
+    if (id !== S.songId) { S.songId = id; ls.set('song', id); showSong(); syncNotesDrawer(); if (S.db) Logic.resolve(); if (S.regendo) Regente.mandar(null); }
     hide();
   }
   function show() { render(); home.hidden = false; document.body.classList.add('at-home'); home.scrollTop = 0; const f = list.querySelector('[aria-current="true"]') || list.querySelector('button'); f?.focus({ preventScroll: true }); }
@@ -4847,6 +4864,119 @@ const Logic = (() => {
   return { init, refresh, resolve };
 })();
 
+/* ---------- Regente: quem rege manda o compasso para a estante de todos ----------
+   Um documento por show (regente/agora: música, compasso, quem mandou, hora). Rege quem edita a banda ou quem tem a
+   estante "Grade (regente)". Quem segue o regente (ligado de fábrica) vai para a música e marca o compasso na sua parte;
+   sem o mapa de compassos do Malak, aparece só o aviso com o número. */
+const Regente = (() => {
+  const btn = $('#regBtn');
+  const R = { seguir: ls.get('seguirRegente', true), ultimo: null, visto: 0, pill: null, ouvirPill: null, ouvirT: 0, bar: null, panel: null, unsub: null };
+  const ctx = () => (window.SALVE ? SALVE.ctx() : {}) || {};
+  const podeReger = () => !!S.db && (S.canWrite || ctx().estante === 'grade');
+  const nomeDe = id => S.songs.find(s => s.id === id)?.title || '';
+  const esc = t => String(t ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  function eu() { const u = ctx().user || {}; return String(u.displayName || (u.email || '').split('@')[0] || 'Regente').slice(0, 80); }
+  function paintBtn() {
+    btn.classList.toggle('live', !!S.regendo);
+    btn.setAttribute('aria-pressed', String(!!S.regendo || R.seguir));
+    btn.title = S.regendo ? 'Você está regendo: toque num compasso para mandar a todos' : R.seguir ? 'Seguindo o regente' : 'O regente manda o compasso para a estante de todos';
+  }
+  /* ----- quem rege ----- */
+  async function mandar(n) {
+    if (!S.regendo || !S.songId) return;
+    const bar = n == null ? null : Math.max(0, Math.min(100000, Math.round(+n) || 0));
+    R.bar = bar; paintPill(); if (bar != null) Player.regente(bar);
+    try {
+      await S.db.collection('regente').doc('agora').set({ song: S.songId, bar, by: S.uid || '', nome: eu(), t: Date.now() });
+      toast(bar != null ? `Todos foram para o compasso ${bar}` : 'Todos foram para esta música');
+    } catch { toast('Não consegui mandar o compasso. Confira a internet.'); }
+  }
+  function paintPill() {
+    if (!S.regendo) { if (R.pill) { R.pill.remove(); R.pill = null; } return; }
+    if (!R.pill) {
+      const p = R.pill = el('div', 'regpill'); p.setAttribute('role', 'group'); p.setAttribute('aria-label', 'Regendo');
+      p.innerHTML = `<span>Regendo · compasso</span><button type="button" data-d="-1" aria-label="Compasso anterior">‹</button>
+        <input type="number" inputmode="numeric" min="0" aria-label="Compasso"><button type="button" data-d="1" aria-label="Próximo compasso">›</button>
+        <button type="button" class="ok" aria-label="Mandar este compasso a todos" style="font-size:15px;padding:0 12px"><b>Mandar</b></button>
+        <button type="button" class="x" aria-label="Parar de reger">✕</button>`;
+      const inp = $('input', p);
+      p.querySelectorAll('[data-d]').forEach(b => b.onclick = () => mandar(Math.max(0, (parseInt(inp.value, 10) || R.bar || 0) + +b.dataset.d)));
+      $('.ok', p).onclick = () => mandar(inp.value === '' ? null : parseInt(inp.value, 10));
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('.ok', p).onclick(); } };
+      $('.x', p).onclick = () => setReger(false);
+      document.body.append(p);
+    }
+    const inp = $('input', R.pill); if (document.activeElement !== inp) inp.value = R.bar ?? '';
+  }
+  function setReger(on) {
+    S.regendo = !!on && podeReger();
+    if (S.regendo && S.tool !== 'read') setTool('read');
+    paintPill(); paintBtn(); paintPanel();
+  }
+  /* ----- quem segue ----- */
+  function ouvir(v) {
+    if (!v || !v.t || v.t === R.visto) return;
+    const primeira = !R.visto; R.visto = v.t; R.ultimo = v; paintPanel();
+    if (v.by && v.by === S.uid) return;                       // o que eu mesmo mandei
+    if (!R.seguir || S.regendo) return;
+    if (primeira && Date.now() - v.t > 10 * 60e3) return;     // ao abrir o app: só um comando recente
+    if (v.song && v.song !== S.songId && S.songs.some(s => s.id === v.song)) {
+      const sg = S.songs.find(s => s.id === v.song);
+      (sg.parts || []).forEach(pt => ls.set(`scroll:${sg.id}:${pt.key}`, 0));
+      S.songId = v.song; ls.set('song', v.song); showSong(); syncNotesDrawer();
+    }
+    if (typeof Home !== 'undefined' && Home.isOpen()) Home.hide();
+    if (v.song !== S.songId) return;
+    // a página da música nova ainda está abrindo: marca o compasso quando ela estiver na tela
+    if (v.bar != null) { Player.regente(v.bar); setTimeout(() => { if (R.ultimo === v) Player.regente(v.bar); }, 900); }
+    mostrarAviso(v);
+  }
+  function mostrarAviso(v) {
+    clearTimeout(R.ouvirT);
+    if (!R.ouvirPill) { R.ouvirPill = el('div', 'regpill ouvir'); R.ouvirPill.setAttribute('role', 'status'); document.body.append(R.ouvirPill); }
+    R.ouvirPill.classList.remove('some');
+    R.ouvirPill.innerHTML = v.bar != null ? `Regente: compasso <b>${esc(v.bar)}</b>` : `Regente: <b>${esc(nomeDe(v.song) || 'nova música')}</b>`;
+    R.ouvirT = setTimeout(() => { if (!R.ouvirPill) return; R.ouvirPill.classList.add('some'); R.ouvirT = setTimeout(() => { R.ouvirPill?.remove(); R.ouvirPill = null; }, 450); }, 8000);
+  }
+  function subscribe() {
+    if (R.unsub) { try { R.unsub(); } catch {} }
+    R.unsub = S.db.collection('regente').onSnapshot(snap => {
+      const d = snap.docs.find(x => x.id === 'agora'); if (d) ouvir(d.data());
+    }, () => {});
+  }
+  /* ----- painel ----- */
+  function quando(t) { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? 'agora há pouco' : s < 3600 ? `há ${Math.round(s / 60)} min` : `há ${Math.round(s / 3600)} h`; }
+  function paintPanel() {
+    const p = R.panel; if (!p) return;
+    const r = $('#rgReger', p); if (r) r.checked = !!S.regendo;
+    $('#rgSeguir', p).checked = R.seguir;
+    const u = R.ultimo;
+    $('#rgState', p).textContent = u ? `Último: ${nomeDe(u.song) || 'música'}${u.bar != null ? ', compasso ' + u.bar : ''}${u.nome ? ', por ' + u.nome : ''}, ${quando(u.t)}.` : 'Ninguém regeu neste show ainda.';
+  }
+  btn.onclick = () => {
+    if (R.panel) return;
+    const scrim = el('div', 'scrim'), panel = R.panel = el('div', 'modal'); panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Regente');
+    panel.innerHTML = `<h3>Regente</h3>
+      ${podeReger() ? `<label class="lgrow"><input type="checkbox" id="rgReger"> <span><b>Reger deste aparelho</b><br><small>Toque num compasso da partitura (modo Ler) ou escreva o número no alto da tela. Todos que seguem o regente vão para a mesma música e o mesmo compasso.</small></span></label>` : ''}
+      <label class="lgrow"><input type="checkbox" id="rgSeguir"> <span><b>Seguir o regente neste aparelho</b><br><small>Quando o regente manda um compasso, a sua parte abre nesse compasso, marcado. Vale para quem está neste show.</small></span></label>
+      <div class="lgstate" id="rgState"></div>
+      <div style="display:flex;justify-content:flex-end"><button class="btn primary" id="rgClose" type="button">Fechar</button></div>`;
+    document.body.append(scrim, panel);
+    const shut = () => { scrim.remove(); panel.remove(); R.panel = null; };
+    scrim.onclick = shut; $('#rgClose', panel).onclick = shut;
+    const r = $('#rgReger', panel); if (r) r.onchange = e => { setReger(e.target.checked); if (e.target.checked) shut(); };
+    $('#rgSeguir', panel).onchange = e => { R.seguir = e.target.checked; ls.set('seguirRegente', R.seguir); paintBtn(); };
+    paintPanel();
+  };
+  function init() {
+    btn.hidden = !S.db; if (!S.db) return;
+    subscribe(); paintBtn();
+  }
+  // trocou de show: o documento do regente é outro
+  function refresh() { if (S.db) { R.visto = 0; R.ultimo = null; subscribe(); } }
+  return { init, refresh, mandar, setReger, get seguindo() { return R.seguir; } };
+})();
+
 /* ---------- boot ---------- */
 /* ---------- laterais: menu à esquerda, ferramentas à direita, partitura livre no centro ----------
    Tela larga: as duas ficam abertas ao lado da partitura e cada uma fecha no seu botão (o app lembra).
@@ -4876,7 +5006,7 @@ const Laterais = (() => {
   $('#sideScrim').onclick = fecha;
   document.addEventListener('keydown', e => { if (e.key === 'Escape') fecha(); });
   // tocar num botão de ação dentro da gaveta fecha a gaveta (o que abre fica por cima da partitura)
-  ['#homeBtn', '#addBtn', '#bandBtn', '#caioBtn', '#editScoreBtn', '#editCaioBtn', '#splitBtn', '#readBtn', '#logicBtn', '#notesBtn', '#versBtn', '#regenBtn']
+  ['#homeBtn', '#addBtn', '#bandBtn', '#caioBtn', '#editScoreBtn', '#editCaioBtn', '#splitBtn', '#readBtn', '#logicBtn', '#regBtn', '#notesBtn', '#versBtn', '#regenBtn']
     .forEach(id => $(id).addEventListener('click', () => fecha()));
   $('#playerBtn').addEventListener('click', () => { if (estreita.matches) fecha(); });
   estreita.addEventListener('change', () => { aplica(); relayout(); });
@@ -4994,7 +5124,7 @@ async function boot() {
   // a musician starts in "Minhas"; only a tab chosen in THIS band comes back (the old one-for-all memory is not used)
   setLayer(ls.get(layerKey(), S.canWrite ? 'common' : 'mine'), true);
   Home.setRole(S.canWrite, !S.uid);
-  if (db) Logic.init();
+  if (db) { Logic.init(); Regente.init(); }
   if (!db) {
     // signed out: open the public copy of the setlist that is published with the app
     const snap = await fetch('data/publico.json').then(r => r.ok ? r.json() : null).catch(() => null);

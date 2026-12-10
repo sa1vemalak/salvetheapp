@@ -37,6 +37,7 @@ function mapPath(p) {
   const b = `bands/${CTX.band}`;
   if (p === 'songs' || p === 'layout' || p === 'ann' || p === 'versions') return `${b}/${p}`;
   if (p === 'logic') return `${b}/shows/${CTX.show}/logic`;
+  if (p === 'regente') return `${b}/shows/${CTX.show}/regente`;
   const m = /^data\/users\/([^/]+)$/.exec(p);
   if (m) return `users/${m[1]}/ann-${CTX.band}`;   // each person's private notes, per band
   return `${b}/${p}`;

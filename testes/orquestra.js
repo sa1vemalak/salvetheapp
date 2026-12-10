@@ -17,7 +17,7 @@ const srv = http.createServer((req, res) => {
   const f = path.join(APP, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
   if (!f.startsWith(APP) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
   let b = fs.readFileSync(f);
-  if (f.endsWith('index.html')) b = String(b).replace('boot();\n})();', 'window.__t = { S, setSongs, panes, guessPart };\nboot();\n})();');
+  if (f.endsWith('index.html')) b = String(b).replace('boot();\n})();', 'window.__t = { S, setSongs, panes, guessPart, Regente };\nboot();\n})();');
   res.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream' }); res.end(b);
 });
 
@@ -43,8 +43,9 @@ async function banda(p) {
       naipes: Object.fromEntries(Object.entries(naipes).map(([n, f]) => [n, f(nomes).map(slug)])), instrumentos: nomes.map(n => ({ key: slug(n), name: n })), measures: [[1, 0]] });
     const metais = [['trumpet', 'Trompete'], ['tenor-sax', 'Sax Tenor'], ['trombone', 'Trombone'], ['base', 'Base']];
     window.__updates = [];
-    const col = nome => ({ onSnapshot: cb => { setTimeout(() => cb({ docs: [], docChanges: () => [], metadata: {} }), 0); return () => {}; },
-      where() { return this; }, doc: id => ({ get: async () => ({ data: () => null, exists: false }), set: async () => {}, update: async v => { window.__updates.push([nome, id, v]); } }) });
+    window.__sets = [];
+    const col = nome => ({ onSnapshot: cb => { if (nome === 'regente') window.__reg = cb; setTimeout(() => cb({ docs: [], docChanges: () => [], metadata: {} }), 0); return () => {}; },
+      where() { return this; }, doc: id => ({ get: async () => ({ data: () => null, exists: false }), set: async v => { window.__sets.push([nome, id, v]); }, update: async v => { window.__updates.push([nome, id, v]); } }) });
     window.SALVE = Object.assign(window.SALVE || {}, { ctx: () => ({ band: 'b', show: 's', role: 'dono', user: { uid: 'u' }, order: [] }) });
     S.canWrite = true; S.uid = 'u'; S.db = { collection: col };
     setSongs([
@@ -234,7 +235,52 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   await p.click('.scrim:not(.novidade)', { position: { x: 5, y: 5 } }); await p.waitForTimeout(300);
   await banda2({ role: 'musico', estante: 'violino 1', lider: true }); await p.click('#bandBtn'); await p.waitForSelector('#bEstante');
   confere('chefe de naipe não troca a própria estante (só o dono)', await p.$eval('#bEstante', e => e.disabled));
-  await p.click('.scrim:not(.novidade)', { position: { x: 5, y: 5 } });
+  await p.click('.scrim:not(.novidade)', { position: { x: 5, y: 5 } }); await p.waitForTimeout(300);
+
+  console.log('Regente manda o compasso');
+  // o que chega do banco: o documento regente/agora deste show
+  const manda = v => p.evaluate(v => { window.__reg({ docs: [{ id: 'agora', data: () => v }], docChanges: () => [], metadata: {} }); }, v);
+  const aviso = () => p.evaluate(() => document.querySelector('.regpill.ouvir')?.textContent || '');
+  await ctxDe({ estante: 'violino 2' });
+  await p.evaluate(() => { window.__t.S.canWrite = false; window.__t.S.uid = 'u'; window.__t.Regente.init(); });
+  await abrir(p, 'metais');
+  confere('o botão Regente aparece na lateral', await p.isVisible('#regBtn'));
+  await manda({ song: 'sinfonia', bar: 12, by: 'r', nome: 'Regente', t: Date.now() - 20 * 60e3 });
+  confere('ao abrir o app, um compasso antigo (20 min) não mexe na tela', (await p.evaluate(() => window.salveApp.currentSong().id)) === 'metais');
+  await manda({ song: 'sinfonia', bar: 45, by: 'r', nome: 'Regente', t: Date.now() }); await p.waitForTimeout(1200);
+  confere('músico segue o regente: troca para a música', (await p.evaluate(() => window.salveApp.currentSong().id)) === 'sinfonia');
+  confere('…abre a parte da estante dele (Violino II)', await parte() === 'Violino II', await parte());
+  confere('…e mostra o compasso no alto da tela', /compasso 45/.test(await aviso()), await aviso());
+  confere('…e o número do compasso no Ouvir', (await p.textContent('#pBar')) === '45');
+  await foto(p, 'ipad-6-segue-regente');
+  await manda({ song: 'sinfonia', bar: 46, by: 'u', nome: 'Eu', t: Date.now() + 1 }); await p.waitForTimeout(200);
+  confere('o que o próprio aparelho mandou não volta para ele', /compasso 45/.test(await aviso()));
+  await p.click('#regBtn'); await p.waitForSelector('#rgSeguir');
+  confere('músico sem a Grade não vê "Reger"', !(await p.$('#rgReger')) && await p.$eval('#rgSeguir', e => e.checked));
+  confere('o painel diz o último compasso mandado', /Sinfonia de teste, compasso 46/.test(await p.textContent('#rgState')), await p.textContent('#rgState'));
+  await p.uncheck('#rgSeguir'); await p.click('#rgClose');
+  await manda({ song: 'metais', bar: 3, by: 'r', nome: 'Regente', t: Date.now() + 2 }); await p.waitForTimeout(300);
+  confere('quem desliga "Seguir o regente" fica onde está', (await p.evaluate(() => window.salveApp.currentSong().id)) === 'sinfonia');
+  await p.evaluate(() => localStorage.setItem('seguirRegente', 'true'));
+  // quem toca da Grade rege
+  await ctxDe({ estante: 'grade' }); await p.evaluate(() => { window.__sets.length = 0; });
+  await p.click('#regBtn'); await p.waitForSelector('#rgReger');
+  await p.click('#rgReger'); await p.waitForSelector('.regpill:not(.ouvir)');
+  confere('regente (Grade) liga "Reger": aparece a barra Regendo', await p.isVisible('.regpill:not(.ouvir) input'));
+  await p.fill('.regpill:not(.ouvir) input', '88'); await p.click('.regpill:not(.ouvir) .ok'); await p.waitForTimeout(200);
+  let env = await p.evaluate(() => window.__sets.filter(x => x[0] === 'regente'));
+  confere('Mandar grava música, compasso, quem e quando', env.length === 1 && env[0][1] === 'agora' && env[0][2].song === 'sinfonia' && env[0][2].bar === 88 && env[0][2].by === 'u' && typeof env[0][2].t === 'number', JSON.stringify(env));
+  await p.click('.regpill:not(.ouvir) [data-d="1"]'); await p.waitForTimeout(200);
+  env = await p.evaluate(() => window.__sets.filter(x => x[0] === 'regente').map(x => x[2].bar));
+  confere('› manda o próximo compasso (89)', env.join() === '88,89', env.join());
+  const tam = await p.evaluate(() => [...document.querySelectorAll('.regpill:not(.ouvir) button')].every(b => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }));
+  confere('botões da barra Regendo com 44 px', tam);
+  await foto(p, 'ipad-7-regendo');
+  await abrir(p, 'metais'); await p.waitForTimeout(200);
+  env = await p.evaluate(() => window.__sets.filter(x => x[0] === 'regente').map(x => x[2]));
+  confere('regente troca de música: todos vão para ela', env.length === 3 && env[2].song === 'metais' && env[2].bar === null, JSON.stringify(env[2]));
+  await p.click('.regpill:not(.ouvir) .x');
+  confere('✕ para de reger', !(await p.$('.regpill:not(.ouvir)')) && !(await p.evaluate(() => window.__t.S.regendo)));
   await ctx.close();
 
   console.log('Celular');

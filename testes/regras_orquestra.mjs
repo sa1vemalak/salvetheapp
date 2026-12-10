@@ -3,7 +3,7 @@
 //   npm i --no-save firebase-tools @firebase/rules-unit-testing firebase
 //   npx firebase-tools emulators:exec --only firestore --project demo-salve "node regras_orquestra.mjs"
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import fs from 'fs';
 const env = await initializeTestEnvironment({ projectId: 'demo-salve', firestore: { rules: fs.readFileSync(new URL('../firebase/firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: 8089 } });
 await env.withSecurityRulesDisabled(async c => { const d = c.firestore();
@@ -66,6 +66,25 @@ await t('quem entra pelo link fica na estante do link', assertSucceeds(setDoc(do
 await t('quem entra NÃO escolhe outra estante na porta', assertFails(setDoc(doc(db('n2'), 'bands/O/members/n2'), { role: 'musico', invite: 'V2', estante: 'violino 1', joinedAt: agora })));
 await t('app antigo entra pelo link sem a estante (escolhe depois)', assertSucceeds(setDoc(doc(db('n3'), 'bands/O/members/n3'), { role: 'musico', invite: 'V2', joinedAt: agora })));
 await t('entrar com link NÃO traz chefe de naipe', assertFails(setDoc(doc(db('n4'), 'bands/O/members/n4'), { role: 'musico', invite: 'V2', estante: 'violino 2', lider: true })));
+// the conductor sends the bar to everyone's stand (regente/agora of the show)
+await env.withSecurityRulesDisabled(async c => { const d = c.firestore();
+  await setDoc(doc(d, 'bands/O/shows/S'), { name: 'Concerto', order: [] });
+  await setDoc(doc(d, 'bands/O/members/maestro'), { role: 'musico', estante: 'grade' }); });
+const reg = (by, extra = {}) => ({ song: 'sinf', bar: 45, by, nome: 'Maestro', t: Date.now(), ...extra });
+await t('regente (estante Grade) manda o compasso', assertSucceeds(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro'))));
+await t('regente manda só a música (compasso vazio)', assertSucceeds(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { bar: null }))));
+await t('editor também rege', assertSucceeds(setDoc(doc(db('ed'), 'bands/O/shows/S/regente/agora'), reg('ed'))));
+await t('músico lê o compasso do regente', assertSucceeds(getDoc(doc(db('vl2'), 'bands/O/shows/S/regente/agora'))));
+await t('quem é de fora NÃO lê', assertFails(getDoc(doc(db('fora'), 'bands/O/shows/S/regente/agora'))));
+await t('músico que não está na Grade NÃO rege', assertFails(setDoc(doc(db('vl2'), 'bands/O/shows/S/regente/agora'), reg('vl2'))));
+await t('chefe de naipe NÃO rege', assertFails(setDoc(doc(db('spalla'), 'bands/O/shows/S/regente/agora'), reg('spalla'))));
+await t('regente NÃO manda em nome de outro', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('ed'))));
+await t('regente NÃO usa outro documento', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/outro'), reg('maestro'))));
+await t('regente NÃO põe campo estranho', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { lixo: 1 }))));
+await t('compasso tem que ser número inteiro', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { bar: '45' }))));
+await t('música vazia é recusada', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { song: '' }))));
+await t('regente NÃO muda o show', assertFails(updateDoc(doc(db('maestro'), 'bands/O/shows/S'), { name: 'Outro' })));
+await t('regente NÃO mexe no Seguir a DAW', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/logic/live'), { bar: 1 })));
 await env.cleanup();
 console.log(`\n${ok} ok, ${fail} falhas`);
 process.exit(fail ? 1 : 0);

@@ -12,6 +12,7 @@ service cloud.firestore {
     function member(b) { return signed() && exists(memberDoc(b)); }
     function role(b) { return get(memberDoc(b)).data.role; }
     function editor(b) { return member(b) && role(b) in ['dono', 'editor']; }
+    function conductor(b) { return member(b) && get(memberDoc(b)).data.get('estante', '') == 'grade'; }
     function owner(b) { return member(b) && role(b) == 'dono'; }
     function isAdmin() { return signed() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
     function codePath(c) { return /databases/$(database)/documents/codigos/$(c); }
@@ -117,6 +118,20 @@ service cloud.firestore {
         match /logic/{d} {
           allow read: if member(b);
           allow write: if editor(b);
+        }
+        // the conductor sends the bar to everyone's stand: one doc ('agora'), written by an editor or by whoever
+        // plays from the full score (estante 'grade'), always signed with their own uid
+        match /regente/{d} {
+          allow read: if member(b);
+          allow create, update: if d == 'agora' && (editor(b) || conductor(b)) &&
+            request.resource.data.keys().hasOnly(['song', 'bar', 'by', 'nome', 't']) &&
+            request.resource.data.keys().hasAll(['song', 'by', 't']) &&
+            request.resource.data.song is string && request.resource.data.song.size() > 0 && request.resource.data.song.size() <= 120 &&
+            (!('bar' in request.resource.data) || request.resource.data.bar == null ||
+             (request.resource.data.bar is int && request.resource.data.bar >= 0 && request.resource.data.bar <= 100000)) &&
+            request.resource.data.by == request.auth.uid && request.resource.data.t is int &&
+            (!('nome' in request.resource.data) || (request.resource.data.nome is string && request.resource.data.nome.size() <= 80));
+          allow delete: if editor(b) || conductor(b);
         }
       }
       // songs, layout, ann (the shared "Em comum" layer), versions; uso = the robots' monthly spend, written only by the server
