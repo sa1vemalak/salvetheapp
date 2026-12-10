@@ -509,6 +509,7 @@ body.editing-score .palette, body.editing-score .moremenu { display: none; }
 .ed-new .ed-insl select { padding: 4px 6px; min-height: 36px; font-size: 16px; }
 .ed-naipe { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-weight: 500; }
 .ed-naipe:first-of-type { margin-top: 0; }
+.bitem .blider { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; white-space: nowrap; }
 .ed-grupos { display: flex; flex-wrap: wrap; gap: 6px; }
 .ed-grupos .chip { min-height: 44px; }
 .ed-new .ed-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
@@ -1328,6 +1329,9 @@ const S = {
   tool: 'read', color: '#d92b2b', finger: ls.get('finger', false),
   split: ls.get('split', false),
   paneParts: ls.get('paneParts', ['grade', 'trumpet']),
+  // the desk of the part each pane shows ('violino 2', 'grade'...): keeps the same desk from song to song even when the
+  // part keys differ (an orchestra's songs come from different editors)
+  paneEst: ls.get('paneEst', [null, null]),
   zoom: ls.get('zoom', [1, 1]),
   ann: new Map(),        // key -> {strokes:[], notes:[]}
   pessoal: new Map(),    // "Minha versão": song__part -> { mudancas, ... } (this person's own changes, private)
@@ -1366,8 +1370,46 @@ function getPdf(src) {
 const keyOf = (song, part, page) => `${song}__${part}__${page}`;
 const EMPTY = () => ({ strokes: [], notes: [] });
 const layers = { mine: S.ann, common: new Map() };
-const canEditLayer = (layer = S.layer) => layer === 'mine' || !!S.canWrite;
+// a section leader (spalla, chefe de naipe) also writes the "Banda toda" notes of their own desk's part
+const lidera = partKey => { const c = window.SALVE ? SALVE.ctx() : {}, song = currentSong(), p = song && song.parts.find(x => x.key === partKey);
+  return !!(c.lider && c.estante && p && Partitura.estante(p.name) === c.estante); };
+const canEditLayer = (layer = S.layer, partKey = panes[0]?.part) => layer === 'mine' || !!S.canWrite || (layer === 'common' && lidera(partKey));
 function mineInDb() { return !!(S.db && S.uid); }
+/* ---------- each person's desk (estante) in the band: the part they play ('violino 2', 'trompete', 'grade' = conductor).
+   The app opens that part in every song; the owner sets anyone's, each person may set their own (bands/{b}/members). ---------- */
+const Estante = (() => {
+  const ctx = () => (window.SALVE ? SALVE.ctx() : {}) || {};
+  const nomes = new Map([['grade', 'Grade (regente)']]);
+  // the desks the band's songs have, with a readable name ('Violino II', 'Trompete (B♭)')
+  function opcoes(atual) {
+    const m = new Map(nomes);
+    S.songs.forEach(song => (song.parts || []).forEach(p => { const e = Partitura.estante(p.name); if (e && !m.has(e)) m.set(e, p.name); }));
+    if (atual && !m.has(atual)) m.set(atual, atual);
+    return [...m].sort((a, b) => a[0] === 'grade' ? -1 : b[0] === 'grade' ? 1 : (Partitura.reconhecer(a[1])?.ordem ?? 99) - (Partitura.reconhecer(b[1])?.ordem ?? 99) || a[1].localeCompare(b[1], 'pt'));
+  }
+  const esc = t => String(t ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const select = (atual, attrs) => `<select ${attrs}><option value="">—</option>${opcoes(atual).map(([v, n]) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  // a desk set (or changed) by the owner or by the person: the first pane opens it once; a part picked by hand wins after that
+  function aplicar() {
+    const c = ctx(); if (!c.band || !c.estante) return;
+    const k = 'estanteVista:' + c.band;
+    if (ls.get(k, '') === c.estante) return;
+    ls.set(k, c.estante); S.paneEst[0] = c.estante; ls.set('paneEst', S.paneEst);
+  }
+  // the song says which desk each of its parts is, so the database lets a section leader write only on their own part
+  const feitos = new Set();
+  function naipes(song) {
+    if (!S.canWrite || !S.db || !song || !song.id || !(song.parts || []).length) return;
+    const n = Object.fromEntries(song.parts.map(p => [p.key, Partitura.estante(p.name)]));
+    const sig = song.id + JSON.stringify(n); if (feitos.has(sig)) return; feitos.add(sig);
+    if (JSON.stringify(song.naipes || {}) === JSON.stringify(n)) return;
+    song.naipes = n;
+    S.db.collection('songs').doc(song.id).update({ naipes: n }).catch(() => feitos.delete(sig));
+  }
+  // the lock on "Banda toda" follows the part on screen (a section leader writes there on their own part)
+  const trava = () => document.body.classList.toggle('readonly-common', !canEditLayer('common'));
+  return { opcoes, select, aplicar, naipes, trava };
+})();
 function getAnn(key, layer = S.layer) {
   const m = layers[layer];
   if (!m.has(key)) m.set(key, layer === 'mine' && !mineInDb() ? ls.get('ann:' + key, EMPTY()) : EMPTY());
@@ -1473,7 +1515,7 @@ function repaint(key) {
   const views = S.pageViews.get(key); if (!views) return;
   const com = getAnn(key, 'common');
   const mine = S.layer === 'mine' ? getAnn(key, 'mine') : EMPTY();
-  const comEditable = S.layer === 'common' && canEditLayer('common');
+  const comEditable = S.layer === 'common' && canEditLayer('common', key.split('__')[1]);
   views.forEach(v => {
     const faded = S.layer === 'mine';
     const g = document.createElementNS(SVGNS, 'g');
@@ -1559,6 +1601,7 @@ function wireDrawing(v) {
   }, { passive: false });
   v.ink.addEventListener('pointerdown', e => {
     if (S.tool === 'read' || active) return;
+    if (!canEditLayer(S.layer, v.key.split('__')[1])) return;   // side by side: the leader's own part only
     if (S.tool !== 'text' && !allowed(e)) return;
     if (S.tool === 'text') return; // handled on click so the keyboard can open on iPad
     e.preventDefault();
@@ -1590,7 +1633,7 @@ function wireDrawing(v) {
     getAnn(v.key).strokes.push(a.s);
     repaint(v.key); saveAnn(v.key);
   };
-  v.ink.addEventListener('click', e => { if (S.tool === 'text') openNoteEditor(v, null, localPt(v, e)); });
+  v.ink.addEventListener('click', e => { if (S.tool === 'text' && canEditLayer(S.layer, v.key.split('__')[1])) openNoteEditor(v, null, localPt(v, e)); });
   v.ink.addEventListener('pointerup', end);
   v.ink.addEventListener('pointercancel', end);
 }
@@ -1668,7 +1711,7 @@ function renderChips(pane) {
   song.parts.forEach(p => {
     const b = el('button', 'chip', p.name);
     b.setAttribute('aria-pressed', String(p.key === pane.part));
-    b.onclick = () => { if (p.key !== pane.part) { S.paneParts[pane.i] = p.key; ls.set('paneParts', S.paneParts); loadPart(Object.getPrototypeOf(pane)); } Laterais.escolheu(); };
+    b.onclick = () => { if (p.key !== pane.part) { S.paneParts[pane.i] = p.key; ls.set('paneParts', S.paneParts); S.paneEst[pane.i] = Partitura.estante(p.name); ls.set('paneEst', S.paneEst); loadPart(Object.getPrototypeOf(pane)); } Laterais.escolheu(); };
     pane.chips.append(b);
   });
   if (pane.part && S.pessoal.has(song.id + '__' + pane.part)) {
@@ -1763,8 +1806,13 @@ async function loadPart(pane) {
     } else box.append(el('p', '', song.guia ? 'Esta música só tem a gravação. Use “Escrever o arranjo de metais” no aviso do player.' : 'Esta música ainda não tem partitura.'));
     pane.pagesWrap.append(box); if (pane.i === 0) Player.sync(); return;
   }
-  let part = song.parts.find(p => p.key === S.paneParts[pane.i]) || song.parts[pane.i === 1 && song.parts.length > 1 ? song.parts.length - 1 : 0];
+  Estante.aplicar();
+  const est = S.paneEst[pane.i];
+  let part = (est && song.parts.find(p => Partitura.estante(p.name) === est)) || song.parts.find(p => p.key === S.paneParts[pane.i]) ||
+    song.parts[pane.i === 1 && song.parts.length > 1 ? song.parts.length - 1 : 0];
+  Estante.naipes(song);
   pane.part = part.key;
+  if (pane.i === 0) Estante.trava();
   if (S.minha[pane.i] && !S.pessoal.has(song.id + '__' + part.key)) S.minha[pane.i] = false;
   renderChips(pane);
   if (pane.i === 0) Player.sync();
@@ -1851,7 +1899,7 @@ $('#song').addEventListener('change', e => { S.songId = e.target.value; ls.set('
 /* ---------- toolbar ---------- */
 function setTool(t) {
   if (t !== 'read' && !canEditLayer()) {
-    toast('A aba Em comum só pode ser editada pelo administrador. Para anotar, use a aba Minhas.');
+    toast('A aba Banda toda só pode ser editada pelo dono, pelos editores e pelo chefe do naipe desta parte. Para anotar, use a aba Só eu.');
     t = 'read';
   }
   S.tool = t;
@@ -1887,7 +1935,7 @@ function setLayer(l, quiet) {
   if (S.tool !== 'read' && !canEditLayer()) setTool('read');
   document.querySelectorAll('.noteedit').forEach(n => n.remove());
   repaintAll();
-  if (!quiet && l === 'common' && !canEditLayer('common')) toast('Banda toda: anotações que todos veem. Só o dono e os editores mexem aqui.');
+  if (!quiet && l === 'common' && !canEditLayer('common')) toast('Banda toda: anotações que todos veem. Só o dono, os editores e o chefe do naipe desta parte mexem aqui.');
 }
 document.querySelectorAll('.layers button').forEach(b => b.onclick = () => { if (b.dataset.layer !== S.layer) setLayer(b.dataset.layer); });
 document.querySelectorAll('.swatch').forEach(b => b.onclick = () => {
@@ -1938,7 +1986,9 @@ const Band = (() => {
       ${editor ? `<div class="bsec" id="bUso"><b>Robôs neste mês</b><div class="hint" id="bUsoTxt">carregando…</div></div>` : ''}
       ${owner ? `<div class="bsec" id="bAvisos"><b>Avisos no celular</b></div>` : ''}
       ${editor ? `<div class="bsec"><b>Modo local (sem internet)</b><div class="hint">Baixa os dados deste show para o programa do modo local. Coloque o arquivo <b>dados.json</b> na pasta do modo local, no lugar do antigo, e abra o “Atualizar salvetheapp”.</div><div class="brow" style="justify-content:flex-start"><button class="btn" id="bExport" type="button">Baixar dados deste show</button><button class="btn" id="bGuiaRede" type="button">Como tocar sem internet</button></div></div>` : ''}
-      <div class="bsec"><b>Pessoas da banda</b><div class="blist" id="bMembers"><div class="hint">carregando…</div></div></div>
+      ${c.user && !owner ? `<div class="bsec"><b>Sua estante</b><div class="hint">A parte que você toca. O app abre essa parte em todas as músicas (o regente escolhe a Grade).${c.lider ? ' Você é chefe de naipe: só o dono muda a sua estante.' : ''}</div>
+        <div class="brow" style="justify-content:flex-start">${Estante.select(c.estante || '', `id="bEstante" aria-label="Sua estante"${c.lider && !owner ? ' disabled' : ''}`)}</div></div>` : ''}
+      <div class="bsec"><b>Pessoas da banda</b>${owner ? '<div class="hint">Numa orquestra, marque a estante de cada um e quem é chefe de naipe (spalla): o chefe escreve as anotações da Banda toda na parte dele, como as arcadas, e todo o naipe vê.</div>' : ''}<div class="blist" id="bMembers"><div class="hint">carregando…</div></div></div>
       <div class="bsec" id="bAdmin" hidden><b>Administração do salvetheapp</b><div class="hint">Só você vê isto. Enquanto o cadastro estiver fechado, criar banda nova exige um código de acesso. Entrar numa banda por convite continua livre. Para alguém testar o app com a própria banda (fora da sua), crie um código e toque em “Copiar convite”.</div>
         <label class="brow" style="justify-content:flex-start"><input type="checkbox" id="bOpen"> Cadastro aberto para todos (qualquer pessoa cria banda, sem código)</label>
         <div class="brow" style="justify-content:flex-start"><input id="bCodeLim" type="number" min="1" max="10000" value="1" style="width:80px" aria-label="Quantas bandas o código pode criar"><input id="bCodeNote" placeholder="Para quem é (ex.: Banda do Zé)" style="flex:1;min-width:140px"><button class="btn" id="bCodeNew" type="button">Criar código</button></div>
@@ -2004,12 +2054,22 @@ const Band = (() => {
     }
     // phone alerts for the band's owner (aviso-conta.js): e.g. when the app owner frees the band from the monthly limit
     const bAv = m.querySelector('#bAvisos'); if (bAv && window.AvisoConta) AvisoConta.card(bAv);
+    // the person's own desk (the owner's goes through the list below too)
+    const bEst = m.querySelector('#bEstante');
+    if (bEst) bEst.onchange = () => SALVE.setEstante(c.user.uid, bEst.value).then(() => { toast(bEst.value ? 'Pronto: o app abre a sua parte em todas as músicas.' : 'Estante tirada.'); if (bEst.value) loadPart(panes[0]); },
+      () => toast('Não consegui trocar a estante.'));
     // members
     SALVE.members().then(list => {
       const box = m?.querySelector('#bMembers'); if (!box) return;
       const roleName = r => ({ dono: 'dono', editor: 'editor', musico: 'músico' }[r] || r);
-      box.innerHTML = list.sort((a, b) => (a.role === 'dono' ? -1 : 0) - (b.role === 'dono' ? -1 : 0)).map(p => `<div class="bitem"><span><b>${escH(p.name || p.email || 'sem nome')}</b> <small>${escH(p.email || '')} · ${roleName(p.role)}</small></span>
-        ${owner && p.uid !== c.user?.uid && p.role !== 'dono' ? `<span class="brow"><select data-role="${p.uid}"><option value="musico"${p.role === 'musico' ? ' selected' : ''}>músico</option><option value="editor"${p.role === 'editor' ? ' selected' : ''}>editor</option></select><button class="btn" data-rm="${p.uid}" type="button">Tirar</button></span>` : ''}</div>`).join('');
+      const estNome = e => (Estante.opcoes(e).find(x => x[0] === e) || [e, e])[1];
+      box.innerHTML = list.sort((a, b) => (a.role === 'dono' ? -1 : 0) - (b.role === 'dono' ? -1 : 0)).map(p => `<div class="bitem"><span><b>${escH(p.name || p.email || 'sem nome')}</b> <small>${escH(p.email || '')} · ${roleName(p.role)}${p.estante && !owner ? ' · ' + escH(estNome(p.estante)) : ''}${p.lider ? ' · chefe de naipe' : ''}</small></span>
+        ${owner ? `<span class="brow">${Estante.select(p.estante || '', `data-est="${p.uid}" aria-label="Estante de ${escH(p.name || p.email || 'sem nome')}"`)}<label class="blider"><input type="checkbox" data-lider="${p.uid}"${p.lider ? ' checked' : ''}> chefe de naipe</label>${p.uid !== c.user?.uid && p.role !== 'dono' ? `<select data-role="${p.uid}"><option value="musico"${p.role === 'musico' ? ' selected' : ''}>músico</option><option value="editor"${p.role === 'editor' ? ' selected' : ''}>editor</option></select><button class="btn" data-rm="${p.uid}" type="button">Tirar</button>` : ''}</span>` : ''}</div>`).join('');
+      box.querySelectorAll('[data-est]').forEach(sel => sel.onchange = () => SALVE.setEstante(sel.dataset.est, sel.value).then(() => { toast('Estante trocada.'); if (sel.dataset.est === c.user?.uid) loadPart(panes[0]); }, () => toast('Não consegui trocar.')));
+      box.querySelectorAll('[data-lider]').forEach(cb => cb.onchange = () => {
+        if (cb.checked && !box.querySelector(`[data-est="${cb.dataset.lider}"]`).value) { cb.checked = false; toast('Escolha primeiro a estante da pessoa: o chefe de naipe anota na parte dele.'); return; }
+        SALVE.setLider(cb.dataset.lider, cb.checked).then(() => toast(cb.checked ? 'Agora é chefe de naipe.' : 'Não é mais chefe de naipe.'), () => { cb.checked = !cb.checked; toast('Não consegui mudar.'); });
+      });
       box.querySelectorAll('[data-role]').forEach(sel => sel.onchange = () => SALVE.setRole(sel.dataset.role, sel.value).then(() => toast('Papel trocado.'), () => toast('Não consegui trocar.')));
       box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { if (confirm('Tirar esta pessoa da banda?')) SALVE.removeMember(b.dataset.rm).then(() => { b.closest('.bitem').remove(); toast('Pessoa removida.'); }, () => toast('Não consegui remover.')); });
     }, () => { const box = m?.querySelector('#bMembers'); if (box) box.textContent = 'Não consegui carregar.'; });

@@ -592,12 +592,26 @@
       if (!re.test(plain)) continue;
       const ins = key && Partitura.INSTRUMENTOS.find(x => x.key === key);
       // the desk number at the end ('Violino II', 'Trompa 3', 'Flauta 1-2', 'Vl. I'); a key ('em Fá', 'in B') is not a number
-      const m = plain.replace(/\b(em|in|en)\s+\S+\s*$/, '').match(/(?:^|[\s.(-])((?:[1-9]|iv|i{1,3})(?:\s*(?:[-e,&/]|e)\s*(?:[1-9]|iv|i{1,3}))?)\s*\)?\s*$/);
+      const m = plain.replace(/\s*\([^)]*\)\s*$/, '').replace(/\b(em|in|en)\s+\S+\s*$/, '').match(/(?:^|[\s.(-])((?:[1-9]|iv|i{1,3})(?:\s*(?:[-e,&/]|e)\s*(?:[1-9]|iv|i{1,3}))?)\s*\)?\s*$/);
       const numero = m ? m[1].replace(/\s+/g, '').replace(/^(iv|i{1,3})$/, x => x.toUpperCase()) : '';
       return ins ? { key, nome: ins.nome, naipe: ins.naipe, ordem: ins.ordem, numero }
         : { key: null, nome: extra, naipe: 'teclados', ordem: 45, numero };
     }
     return null;
+  };
+
+  /* which desk a part is, the same in every song even when the part's key differs ('Violino II', 'Vl. 2' and 'Violin 2'
+     are all 'violino 2'; 'Grade' / 'Score' is the conductor's 'grade'). Used to open each musician's own part in every song
+     and to let a section leader write the section's notes. '' for an empty name. */
+  const ARABIC = { i: '1', ii: '2', iii: '3', iv: '4' };
+  Partitura.estante = function (nome) {
+    const n = String(nome || '').trim(); if (!n) return '';
+    if (/^(grade|score|full score|partitura geral|partitur|conductor|regente)\b/i.test(n.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return 'grade';
+    const r = Partitura.reconhecer(n);
+    const slug = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!r) return slug(n);
+    const num = r.numero.toLowerCase().replace(/iv|i{1,3}/g, x => ARABIC[x]).replace(/\s+/g, '').replace(/[e,&/]/g, '-');
+    return (r.key || slug(r.nome)) + (num ? ' ' + num : '');
   };
 
   /* the staves of a new score from a list of instrument keys, where a key can come more than once ('violino' twice =

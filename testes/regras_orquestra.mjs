@@ -1,0 +1,61 @@
+// Regras do Firestore da orquestra (estante de cada um e chefe de naipe), no emulador, sem tocar no projeto de verdade.
+// Rodar como o regras_firestore.mjs, a partir desta pasta (precisa de Java e Node):
+//   npm i --no-save firebase-tools @firebase/rules-unit-testing firebase
+//   npx firebase-tools emulators:exec --only firestore --project demo-salve "node regras_orquestra.mjs"
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import fs from 'fs';
+const env = await initializeTestEnvironment({ projectId: 'demo-salve', firestore: { rules: fs.readFileSync(new URL('../firebase/firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: 8089 } });
+await env.withSecurityRulesDisabled(async c => { const d = c.firestore();
+  await setDoc(doc(d, 'bands/O'), { name: 'Orquestra', owner: 'dono', createdAt: 1 });
+  await setDoc(doc(d, 'bands/O/members/dono'), { role: 'dono' });
+  await setDoc(doc(d, 'bands/O/members/ed'), { role: 'editor' });
+  await setDoc(doc(d, 'bands/O/members/spalla'), { role: 'musico', estante: 'violino 1', lider: true });
+  await setDoc(doc(d, 'bands/O/members/vl2'), { role: 'musico', estante: 'violino 2' });
+  await setDoc(doc(d, 'bands/O/members/semest'), { role: 'musico', lider: true });
+  // the song says which desk each part is; 'velha' was never opened by an editor (no map yet)
+  await setDoc(doc(d, 'bands/O/songs/sinf'), { title: 'Sinfonia', parts: [], naipes: { 'violino-i': 'violino 1', 'violino-ii': 'violino 2', grade: 'grade' } });
+  await setDoc(doc(d, 'bands/O/songs/velha'), { title: 'Velha', parts: [] });
+  await setDoc(doc(d, 'bands/O/ann/sinf__violino-ii__1'), { song: 'sinf', part: 'violino-ii', page: 1, strokes: [], notes: [], updated: 1 });
+  await setDoc(doc(d, 'bands/O/ann/sinf__violino-i__2'), { song: 'sinf', part: 'violino-i', page: 2, strokes: [], notes: [], updated: 1 }); });
+const db = u => env.authenticatedContext(u).firestore();
+let ok = 0, fail = 0; const t = async (n, p) => { try { await p; ok++; console.log('ok  ', n); } catch (e) { fail++; console.log('FAIL', n, e.message.split('\n')[0]); } };
+const ann = (song, part, page, extra = {}) => ({ song, part, page, strokes: [{ t: 'pen', c: '#d92b2b', w: 3, p: [1, 2, 3, 4] }], notes: [], updated: Date.now(), ...extra });
+
+// the desk and the section leader in the member entry
+await t('dono marca a estante de um músico', assertSucceeds(updateDoc(doc(db('dono'), 'bands/O/members/vl2'), { estante: 'viola' })));
+await t('dono marca o chefe de naipe', assertSucceeds(updateDoc(doc(db('dono'), 'bands/O/members/vl2'), { lider: true, estante: 'violino 2' })));
+await t('dono marca a própria estante (grade)', assertSucceeds(updateDoc(doc(db('dono'), 'bands/O/members/dono'), { estante: 'grade' })));
+await t('dono continua trocando o papel (editor/músico)', assertSucceeds(updateDoc(doc(db('dono'), 'bands/O/members/ed'), { role: 'musico' })));
+await t('dono NÃO vira outro em dono', assertFails(updateDoc(doc(db('dono'), 'bands/O/members/ed'), { role: 'dono' })));
+await t('dono NÃO muda o nome que a pessoa escreveu', assertFails(updateDoc(doc(db('dono'), 'bands/O/members/ed'), { name: 'Outro' })));
+await t('estante grande demais é recusada', assertFails(updateDoc(doc(db('dono'), 'bands/O/members/ed'), { estante: 'x'.repeat(61) })));
+await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), 'bands/O/members/vl2'), { role: 'musico', estante: 'violino 2' }); await setDoc(doc(c.firestore(), 'bands/O/members/ed'), { role: 'editor' }); });
+await t('músico escolhe a própria estante', assertSucceeds(updateDoc(doc(db('vl2'), 'bands/O/members/vl2'), { estante: 'viola' })));
+await t('músico NÃO se faz chefe de naipe', assertFails(updateDoc(doc(db('vl2'), 'bands/O/members/vl2'), { lider: true })));
+await t('músico NÃO muda a estante de outro', assertFails(updateDoc(doc(db('vl2'), 'bands/O/members/spalla'), { estante: 'viola' })));
+await t('músico NÃO muda o próprio papel', assertFails(updateDoc(doc(db('vl2'), 'bands/O/members/vl2'), { role: 'editor' })));
+await t('chefe de naipe NÃO troca a própria estante (só o dono)', assertFails(updateDoc(doc(db('spalla'), 'bands/O/members/spalla'), { estante: 'violino 2' })));
+await t('editor NÃO marca estante nem chefe (só o dono)', assertFails(updateDoc(doc(db('ed'), 'bands/O/members/vl2'), { lider: true })));
+await t('entrar por convite NÃO traz chefe de naipe junto', assertFails(setDoc(doc(db('novo'), 'bands/O/members/novo'), { role: 'musico', invite: 'X', lider: true })));
+
+// the section leader writes the shared notes ("Banda toda") of their own part only
+await t('spalla anota na parte do Violino I', assertSucceeds(setDoc(doc(db('spalla'), 'bands/O/ann/sinf__violino-i__1'), ann('sinf', 'violino-i', 1, { H: 1414 }))));
+await t('spalla muda a anotação do Violino I', assertSucceeds(setDoc(doc(db('spalla'), 'bands/O/ann/sinf__violino-i__2'), ann('sinf', 'violino-i', 2))));
+await t('spalla apaga a anotação do Violino I', assertSucceeds(deleteDoc(doc(db('spalla'), 'bands/O/ann/sinf__violino-i__2'))));
+await t('spalla NÃO anota no Violino II', assertFails(setDoc(doc(db('spalla'), 'bands/O/ann/sinf__violino-ii__1'), ann('sinf', 'violino-ii', 1))));
+await t('spalla NÃO apaga a do Violino II', assertFails(deleteDoc(doc(db('spalla'), 'bands/O/ann/sinf__violino-ii__1'))));
+await t('spalla NÃO anota na grade', assertFails(setDoc(doc(db('spalla'), 'bands/O/ann/sinf__grade__1'), ann('sinf', 'grade', 1))));
+await t('spalla NÃO disfarça: o nome do documento tem que ser o da parte', assertFails(setDoc(doc(db('spalla'), 'bands/O/ann/sinf__violino-ii__3'), ann('sinf', 'violino-i', 3))));
+await t('spalla NÃO anota em música sem o mapa das estantes', assertFails(setDoc(doc(db('spalla'), 'bands/O/ann/velha__violino-i__1'), ann('velha', 'violino-i', 1))));
+await t('spalla NÃO põe campo estranho', assertFails(setDoc(doc(db('spalla'), 'bands/O/ann/sinf__violino-i__4'), ann('sinf', 'violino-i', 4, { lixo: 1 }))));
+await t('spalla NÃO mexe na música', assertFails(updateDoc(doc(db('spalla'), 'bands/O/songs/sinf'), { naipes: { 'violino-ii': 'violino 1' } })));
+await t('músico comum (não chefe) NÃO anota na Banda toda', assertFails(setDoc(doc(db('vl2'), 'bands/O/ann/sinf__violino-ii__5'), ann('sinf', 'violino-ii', 5))));
+await t('chefe sem estante NÃO anota', assertFails(setDoc(doc(db('semest'), 'bands/O/ann/sinf__violino-i__5'), ann('sinf', 'violino-i', 5))));
+await t('quem é de fora NÃO anota', assertFails(setDoc(doc(db('fora'), 'bands/O/ann/sinf__violino-i__6'), ann('sinf', 'violino-i', 6))));
+await t('editor continua anotando em qualquer parte', assertSucceeds(setDoc(doc(db('ed'), 'bands/O/ann/sinf__violino-ii__1'), ann('sinf', 'violino-ii', 1))));
+await t('editor escreve o mapa das estantes da música', assertSucceeds(updateDoc(doc(db('ed'), 'bands/O/songs/velha'), { naipes: { 'violino-i': 'violino 1' } })));
+await t('depois do mapa, o spalla anota na música velha', assertSucceeds(setDoc(doc(db('spalla'), 'bands/O/ann/velha__violino-i__1'), ann('velha', 'violino-i', 1))));
+await env.cleanup();
+console.log(`\n${ok} ok, ${fail} falhas`);
+process.exit(fail ? 1 : 0);

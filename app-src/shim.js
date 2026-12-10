@@ -28,7 +28,7 @@ const dec = v => Array.isArray(v) ? v.map(dec)
   : v && typeof v === 'object' ? (Object.keys(v).length === 1 && Array.isArray(v.__a) ? dec(v.__a) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dec(x)]))) : v;
 
 /* ---------------- where the open band and show live ---------------- */
-const CTX = { user: null, band: null, bandName: '', show: null, showName: '', role: null, order: [] };
+const CTX = { user: null, band: null, bandName: '', show: null, showName: '', role: null, order: [], estante: '', lider: false };
 const LS = 'salve:last';
 const remember = () => { try { localStorage.setItem(LS, JSON.stringify({ band: CTX.band, show: CTX.show })); } catch {} };
 const recall = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch { return null; } };
@@ -232,6 +232,14 @@ async function members() {
   return s.docs.map(d => ({ uid: d.id, ...d.data() }));
 }
 async function setRole(uid, role) { await updateDoc(doc(fs, 'bands', CTX.band, 'members', uid), { role }); }
+// each person's desk in the band ('violino 2', 'trompete', 'grade' for the conductor): the app opens that part in every song.
+// The owner sets anyone's; each person may set their own (not a section leader: their desk is what they lead).
+async function setEstante(uid, estante) {
+  await updateDoc(doc(fs, 'bands', CTX.band, 'members', uid), { estante: String(estante || '').slice(0, 60) });
+  if (uid === CTX.user?.uid) CTX.estante = String(estante || '').slice(0, 60);
+}
+// section leader (spalla, chefe de naipe): writes the "Banda toda" notes of their own desk's part. Only the owner marks it.
+async function setLider(uid, lider) { await updateDoc(doc(fs, 'bands', CTX.band, 'members', uid), { lider: !!lider }); }
 async function removeMember(uid) { await deleteDoc(doc(fs, 'bands', CTX.band, 'members', uid)); }
 async function acceptInvite(band, c) {
   const inv = await getDoc(doc(fs, 'bands', band, 'invites', c));
@@ -269,6 +277,7 @@ async function open(band, show, listed) {
     err.fora = band; throw err;
   }
   CTX.band = band; CTX.bandName = b.data().name; CTX.role = m.data().role;
+  CTX.estante = typeof m.data().estante === 'string' ? m.data().estante : ''; CTX.lider = m.data().lider === true;
   // keep the list of bands ("Suas bandas") in step: the owner may have changed this person's role, or the band's name
   if (!listed || listed.role !== CTX.role || listed.name !== CTX.bandName) noteBand(band, CTX.bandName, CTX.role).catch(() => {});
   const shows = await listShows(band);
@@ -461,7 +470,7 @@ window.SALVE = {
   ctx: () => ({ ...CTX }),
   token: () => auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null),
   listShows, createShow: name => createShow(CTX.band, name), saveShow, deleteShow, library,
-  makeInvite, members, setRole, removeMember, myBands,
+  makeInvite, members, setRole, setEstante, setLider, removeMember, myBands,
   signupState, novosCadastros, novidades, novidadeVista, comunicados, listCodes, newCode, setCodeActive, setSignupOpen, upload: uploadFile, teamState, team, sugerir,
   switchTo: (band, show) => { CTX.band = band; CTX.show = show; remember(); location.reload(); },
   switchBand: () => { try { localStorage.removeItem(LS); sessionStorage.setItem('salve:pick', '1'); } catch {} location.reload(); },

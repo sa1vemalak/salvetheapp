@@ -33,8 +33,9 @@ async function banda(p) {
     const slug = s => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const player = nomes => ({ mixes: Object.fromEntries([['tudo', '/x.m4a'], ...nomes.map(n => ['so-' + slug(n), '/x.m4a'])]), instrumentos: nomes.map(n => ({ key: slug(n), name: n })), measures: [[1, 0]] });
     const metais = [['trumpet', 'Trompete'], ['tenor-sax', 'Sax Tenor'], ['trombone', 'Trombone'], ['base', 'Base']];
-    const col = () => ({ onSnapshot: cb => { setTimeout(() => cb({ docs: [], docChanges: () => [], metadata: {} }), 0); return () => {}; },
-      where() { return this; }, doc: () => ({ get: async () => ({ data: () => null, exists: false }), set: async () => {}, update: async () => {} }) });
+    window.__updates = [];
+    const col = nome => ({ onSnapshot: cb => { setTimeout(() => cb({ docs: [], docChanges: () => [], metadata: {} }), 0); return () => {}; },
+      where() { return this; }, doc: id => ({ get: async () => ({ data: () => null, exists: false }), set: async () => {}, update: async v => { window.__updates.push([nome, id, v]); } }) });
     window.SALVE = Object.assign(window.SALVE || {}, { ctx: () => ({ band: 'b', show: 's', role: 'dono', user: { uid: 'u' }, order: [] }) });
     S.canWrite = true; S.uid = 'u'; S.db = { collection: col };
     setSongs([
@@ -42,6 +43,8 @@ async function banda(p) {
         player: { mixes: { tudo: '/x.m4a', 'so-trumpet': '/x.m4a', 'so-tenor-sax': '/x.m4a', 'so-trombone': '/x.m4a', 'so-base': '/x.m4a' }, instrumentos: metais.map(([key, name]) => ({ key, name })), measures: [[1, 0]] } },
       { id: 'sinfonia', title: 'Sinfonia de teste', order: 2, parts: ORQ.map(n => ({ key: slug(n), name: n, src: '/x.pdf' })), player: player(ORQ) },
       { id: 'nova', title: 'Música nova', order: 3, parts: [] },
+      // the same orchestra, a score from another editor: other part names and keys
+      { id: 'sinf2', title: 'Abertura', order: 4, parts: ['Grade', 'Vl. 1', 'Vl. 2', 'Vla.', 'Vc.'].map((n, i) => ({ key: 'p' + i, name: n, src: '/x.pdf' })) },
     ]);
     document.querySelectorAll('.gate, .novidade').forEach(g => g.remove());
     document.querySelector('#home').hidden = true; document.body.classList.remove('at-home');
@@ -157,6 +160,61 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   await abrir(p, 'metais'); await p.waitForTimeout(300);
   const mix2 = await p.evaluate(() => ({ grupos: document.querySelectorAll('#pMix .mixgrp').length, botoes: [...document.querySelectorAll('#pMix .mixch')].map(x => x.textContent) }));
   confere('naipe de metais: os 4 botões de sempre, sem títulos', mix2.grupos === 0 && mix2.botoes.join() === 'Trompete,Sax Tenor,Trombone,Base', JSON.stringify(mix2));
+
+  console.log('Estante e chefe de naipe');
+  const ctxDe = extra => p.evaluate(extra => { localStorage.removeItem('estanteVista:b'); localStorage.removeItem('paneEst');
+    window.__t.S.paneEst = [null, null]; SALVE.ctx = () => ({ band: 'b', show: 's', role: 'musico', user: { uid: 'u' }, order: [], ...extra }); }, extra);
+  const parte = () => p.evaluate(() => { const pn = window.__t.panes[0]; return window.salveApp.currentSong().parts.find(x => x.key === pn.part)?.name; });
+  await p.evaluate(() => { window.__t.S.canWrite = false; });
+  await ctxDe({ estante: 'violino 2' });
+  await abrir(p, 'sinfonia');
+  confere('músico com estante Violino II: a música abre no Violino II', await parte() === 'Violino II', await parte());
+  await abrir(p, 'sinf2');
+  confere('na outra música (outro editor, "Vl. 2") abre a mesma estante', await parte() === 'Vl. 2', await parte());
+  await p.evaluate(() => [...document.querySelectorAll('#sideParts .chip')].find(b => b.textContent === 'Vla.').click()); await p.waitForTimeout(400);
+  await abrir(p, 'sinfonia');
+  confere('escolher a Viola numa música leva a Viola para as outras', await parte() === 'Viola', await parte());
+  await abrir(p, 'metais'); await abrir(p, 'sinfonia');
+  confere('passar por uma música sem viola não perde a escolha', await parte() === 'Viola', await parte());
+  await ctxDe({ estante: 'grade' }); await abrir(p, 'sinf2');
+  confere('regente (estante Grade) abre a grade', await parte() === 'Grade', await parte());
+  await ctxDe({ estante: 'violino 1', lider: true }); await abrir(p, 'sinfonia');
+  const trava = () => p.evaluate(() => document.body.classList.contains('readonly-common'));
+  confere('chefe de naipe do Violino I pode escrever na Banda toda da parte dele', await parte() === 'Violino I' && !(await trava()));
+  await p.evaluate(() => [...document.querySelectorAll('#sideParts .chip')].find(b => b.textContent === 'Violino II').click()); await p.waitForTimeout(400);
+  confere('…e não na do Violino II (o cadeado volta)', await trava());
+  await ctxDe({ estante: 'violino 1' }); await abrir(p, 'metais'); await abrir(p, 'sinfonia');
+  confere('músico que não é chefe não escreve na Banda toda', await trava());
+  await p.evaluate(() => { window.__t.S.canWrite = true; window.__updates.length = 0; }); await abrir(p, 'metais'); await abrir(p, 'sinf2');
+  const up = await p.evaluate(() => window.__updates.filter(u => u[0] === 'songs'));
+  confere('o app do dono grava na música qual estante é cada parte', up.length === 1 && up[0][1] === 'sinf2' && JSON.stringify(up[0][2]) ===
+    JSON.stringify({ naipes: { p0: 'grade', p1: 'violino 1', p2: 'violino 2', p3: 'viola', p4: 'violoncelo' } }), JSON.stringify(up));
+
+  // the band screen: the owner marks each person's desk and the section leaders; a musician picks their own desk
+  const pessoas = [{ uid: 'u', role: 'dono', name: 'Dono' }, { uid: 'a', role: 'musico', name: 'Ana', estante: 'violino 1', lider: true }, { uid: 'b2', role: 'musico', name: 'Bia' }];
+  const banda2 = extra => p.evaluate(([extra, pessoas]) => { window.__set = [];
+    Object.assign(SALVE, { ctx: () => ({ band: 'b', bandName: 'Orquestra', show: 's', user: { uid: 'u' }, order: [], ...extra }), listShows: async () => [], myBands: async () => [],
+      members: async () => pessoas, setEstante: async (u, e) => { window.__set.push(['estante', u, e]); }, setLider: async (u, l) => { window.__set.push(['lider', u, l]); } }); }, [extra, pessoas]);
+  await banda2({ role: 'dono' }); await p.click('#bandBtn'); await p.waitForSelector('.bandmodal [data-est="b2"]');
+  const tela2 = await p.evaluate(() => ({ est: document.querySelectorAll('.bandmodal [data-est]').length, lid: [...document.querySelectorAll('.bandmodal [data-lider]')].map(x => x.checked),
+    sua: !!document.querySelector('#bEstante'), opcoes: [...document.querySelector('.bandmodal [data-est="b2"]').options].map(o => o.textContent) }));
+  confere('dono vê a estante e o chefe de naipe de cada pessoa', tela2.est === 3 && tela2.lid.join() === 'false,true,false' && !tela2.sua, JSON.stringify(tela2));
+  confere('as estantes vêm das músicas da banda, com a Grade primeiro', tela2.opcoes[1] === 'Grade (regente)' && tela2.opcoes.includes('Violino II') && tela2.opcoes.includes('Trompete'), tela2.opcoes.join('|'));
+  await foto(p, 'ipad-4-estantes');
+  await p.click('.bandmodal [data-lider="b2"]'); await p.waitForTimeout(200);
+  confere('chefe de naipe só com estante escolhida', !(await p.$eval('.bandmodal [data-lider="b2"]', e => e.checked)) && !(await p.evaluate(() => window.__set.length)));
+  await p.selectOption('.bandmodal [data-est="b2"]', 'violino 2'); await p.check('.bandmodal [data-lider="b2"]'); await p.waitForTimeout(200);
+  confere('dono marca Bia no Violino II e chefe de naipe', JSON.stringify(await p.evaluate(() => window.__set)) === JSON.stringify([['estante', 'b2', 'violino 2'], ['lider', 'b2', true]]));
+  await p.click('.scrim:not(.novidade)', { position: { x: 5, y: 5 } }); await p.waitForTimeout(300);
+  await banda2({ role: 'musico', estante: '' }); await p.click('#bandBtn'); await p.waitForSelector('#bEstante');
+  confere('músico vê "Sua estante" e não mexe na dos outros', await p.evaluate(() => !document.querySelector('.bandmodal [data-est]') && !document.querySelector('#bEstante').disabled));
+  await p.selectOption('#bEstante', 'viola'); await p.waitForTimeout(200);
+  confere('músico escolhe a própria estante', JSON.stringify(await p.evaluate(() => window.__set)) === JSON.stringify([['estante', 'u', 'viola']]));
+  await foto(p, 'ipad-5-sua-estante');
+  await p.click('.scrim:not(.novidade)', { position: { x: 5, y: 5 } }); await p.waitForTimeout(300);
+  await banda2({ role: 'musico', estante: 'violino 1', lider: true }); await p.click('#bandBtn'); await p.waitForSelector('#bEstante');
+  confere('chefe de naipe não troca a própria estante (só o dono)', await p.$eval('#bEstante', e => e.disabled));
+  await p.click('.scrim:not(.novidade)', { position: { x: 5, y: 5 } });
   await ctx.close();
 
   console.log('Celular');

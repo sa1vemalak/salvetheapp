@@ -50,6 +50,17 @@ service cloud.firestore {
         d.createdAt > request.time.toMillis() - 600000 && d.createdAt < request.time.toMillis() + 600000 &&
         (!('bandName' in d) || (d.bandName is string && d.bandName.size() <= 80));
     }
+    function deskOk(d) {
+      return (!('estante' in d) || (d.estante is string && d.estante.size() <= 60)) && (!('lider' in d) || d.lider is bool);
+    }
+    // a section leader (spalla, chefe de naipe) writes the shared notes ("Banda toda") of their own desk's part only:
+    // the song says which desk each of its parts is (songs/{id}.naipes, written by the owner/editors' app)
+    function leads(b, k, d) {
+      let me = get(memberDoc(b)).data;
+      return member(b) && me.get('lider', false) == true && me.get('estante', '') is string && me.get('estante', '') != '' &&
+        d.song is string && d.part is string && d.page is int && k == d.song + '__' + d.part + '__' + string(d.page) &&
+        get(/databases/$(database)/documents/bands/$(b)/songs/$(d.song)).data.get('naipes', {}).get(d.part, '') == me.get('estante', '');
+    }
     function isValidCode(d) {
       return d.keys().hasAll(['ativo', 'limite', 'usados']) && d.keys().hasOnly(['ativo', 'limite', 'usados', 'nota', 'criadoEm', 'ultimaBanda']) &&
         d.ativo is bool && d.limite is int && d.limite >= 1 && d.limite <= 10000 && d.usados is int && d.usados >= 0 &&
@@ -80,9 +91,14 @@ service cloud.firestore {
            exists(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)) &&
            request.resource.data.role == get(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)).data.role &&
            inviteValid(get(/databases/$(database)/documents/bands/$(b)/invites/$(request.resource.data.invite)).data)));
-        // the owner changes only the role, never the name/e-mail the person wrote
-        allow update: if owner(b) && request.resource.data.role in ['editor', 'musico'] &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']);
+        // the owner changes the role, the desk ('estante': the part the person plays, 'grade' = conductor) and who leads
+        // a section ('lider'), never the name/e-mail the person wrote
+        allow update: if owner(b) &&
+          (request.resource.data.role == resource.data.role || request.resource.data.role in ['editor', 'musico']) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'estante', 'lider']) && deskOk(request.resource.data);
+        // each person chooses their own desk; a section leader does not (the desk is what they lead: only the owner moves it)
+        allow update: if signed() && uid == request.auth.uid && resource.data.get('lider', false) != true &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estante']) && deskOk(request.resource.data);
         allow delete: if owner(b) || (signed() && uid == request.auth.uid);
       }
       match /invites/{code} {
@@ -102,6 +118,12 @@ service cloud.firestore {
       match /{col}/{doc} {
         allow read: if member(b);
         allow write: if editor(b) && !(col in ['members', 'invites', 'shows', 'jobs', 'propostas', 'uso']);
+      }
+      match /ann/{k} {
+        allow create, update: if leads(b, k, request.resource.data) &&
+          request.resource.data.keys().hasOnly(['song', 'part', 'page', 'strokes', 'notes', 'H', 'updated']) &&
+          request.resource.data.strokes is list && request.resource.data.notes is list;
+        allow delete: if leads(b, k, resource.data);
       }
       // a musician's "Minha versão" sent to the band: any member sends their own; only the owner approves or
       // refuses it (approving applies the changes with the owner's own permissions, in the app)
