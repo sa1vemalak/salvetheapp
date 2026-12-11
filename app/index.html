@@ -1317,6 +1317,11 @@ body.nova .tabbar { display: grid; grid-template-columns: repeat(3, 1fr); positi
 .bt-menu .admbtn:not(.on), .bt-menu .eqbtn:not(.on) { display: none !important; }
 .bt-menu > .admbtn.on, .bt-menu > .eqbtn.on { display: flex !important; }
 /* Instalar o app: na aba Show, junto de "Adicionar música", em vez de flutuar por cima da lista */
+body.nova #instalarHome { display: none; }
+body.nova.pode-instalar:not(.inst-adiado) #instalarHome { display: inline-flex; }
+body.nova.at-home:not(:has(.gate:not([hidden]))) #instalarBtn { display: none !important; }
+/* na tela de entrar ele flutua no alto, onde não tampa campo nem botão */
+body.nova #instalarBtn { top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; }
 body.nova .hero-actions .instbtn { position: static; min-height: 52px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--line2); background: none; box-shadow: none; color: var(--fg); }
 body.nova .bt-menu > #instalarSide { display: none; } body.nova.pode-instalar .bt-menu > #instalarSide { display: flex; }
 .bt-menu .admbtn .ponto { position: static; margin-left: auto; }
@@ -5893,7 +5898,8 @@ const Nova = (() => {
   $('#sideRBtn').addEventListener('click', titulo);
   // os avisos dos robôs moram no sino da aba Show; a escolha da parte, no botão da parte no alto da música
   guardados.append($('#avisos'), $('#sidePartsH'), $('#sideParts'));
-  $('#home .hero-actions').append($('#instalarBtn'));
+  // Instalar o app: na aba Show é um botão junto de "Adicionar música"; o flutuante (#instalarBtn) fica só na tela de entrar
+  { const b = $('#instalarBtn').cloneNode(true); b.id = 'instalarHome'; b.onclick = () => $('#instalarBtn').click(); $('#home .hero-actions').append(b); }
   if (!$('#adminBtn .lbl')) $('#adminBtn').insertBefore(el('span', 'lbl', 'Painel de admin'), $('#adminPonto'));
 
   /* 2) embaixo da partitura: anterior, Anotar, Ouvir, ⋯, próxima */

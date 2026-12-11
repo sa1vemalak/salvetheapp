@@ -38,7 +38,7 @@ const IPAD_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605
 
   console.log('Computador');
   let { p, ctx } = await abre('pc', { viewport: { width: 1280, height: 800 } });
-  confere('no computador o botão não aparece', !(await visivel(p, '#instalarBtn')));
+  confere('no computador o botão não aparece', !(await visivel(p, '#instalarHome')));
   confere('no computador o item do menu não aparece', !(await visivel(p, '#instalarSide')));
   confere('o manifest tem nome, ícones e tela cheia', await p.evaluate(async () => { const m = await (await fetch('manifest.webmanifest')).json();
     return m.display === 'standalone' && m.name && m.icons.some(i => i.sizes === '192x192') && m.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'); }));
@@ -48,9 +48,14 @@ const IPAD_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605
 
   console.log('iPhone (Safari)');
   ({ p, ctx } = await abre('iphone', { ...devices['iPhone 13'] }));
-  confere('no iPhone o botão aparece', await visivel(p, '#instalarBtn'));
+  confere('no iPhone o botão aparece', await visivel(p, '#instalarHome'));
+  confere('na aba Show ele fica junto de "Adicionar música", sem flutuar por cima da lista', await p.$eval('#instalarHome', e => !!e.closest('#home .hero-actions') && getComputedStyle(e).position === 'static' && e.getBoundingClientRect().height >= 44));
+  confere('fora da tela de entrar o botão flutuante não aparece', !(await visivel(p, '#instalarBtn')));
+  await p.evaluate(() => { const g = document.createElement('div'); g.className = 'gate'; g.id = 'gateFalso'; document.body.append(g); });
+  confere('na tela de entrar o botão aparece, no alto (sem tampar o formulário)', await visivel(p, '#instalarBtn') && await p.$eval('#instalarBtn', e => e.getBoundingClientRect().top < 80));
+  await p.evaluate(() => document.querySelector('#gateFalso').remove());
   if (FOTOS) await p.screenshot({ path: path.join(FOTOS, 'iphone-1-botao.png') });
-  await p.click('#instalarBtn'); await p.waitForSelector('.modal.inst');
+  await p.click('#instalarHome'); await p.waitForSelector('.modal.inst');
   confere('título fala do iPhone', /iPhone/.test(await titulo(p)), await titulo(p));
   let ps = await passos(p);
   confere('passos: Compartilhar, Adicionar à Tela de Início, Adicionar, abrir pelo ícone', /Compartilhar/.test(ps[0]) && /Adicionar à Tela de Início/.test(ps[1]) && /Adicionar/.test(ps[2]) && /ícone/.test(ps[3]), ps.join(' | '));
@@ -61,36 +66,36 @@ const IPAD_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605
   await p.click('#iSis [data-k="android"]');
   confere('trocar para Android mostra os três pontinhos', /três pontinhos/.test((await passos(p))[0]));
   await p.click('#iDepois');
-  confere('"Agora não" esconde o botão flutuante', !(await visivel(p, '#instalarBtn')));
+  confere('"Agora não" esconde o botão flutuante', !(await visivel(p, '#instalarHome')));
   confere('o item do menu continua lá', await p.evaluate(() => document.body.classList.contains('pode-instalar')));
   await p.reload(); await p.waitForFunction(() => window.__t);
   await p.evaluate(() => { document.querySelectorAll('.gate').forEach(x => x.remove()); document.body.classList.add('at-home'); });
-  confere('"Agora não" vale depois de abrir de novo', !(await visivel(p, '#instalarBtn')));
+  confere('"Agora não" vale depois de abrir de novo', !(await visivel(p, '#instalarHome')));
   await ctx.close();
 
   console.log('iPhone já instalado (aberto pelo ícone)');
   ({ p, ctx } = await abre('iphone-inst', { ...devices['iPhone 13'] }, () => Object.defineProperty(navigator, 'standalone', { get: () => true })));
-  confere('aberto pelo ícone não mostra nada', !(await visivel(p, '#instalarBtn')) && !(await p.evaluate(() => document.body.classList.contains('pode-instalar'))));
+  confere('aberto pelo ícone não mostra nada', !(await visivel(p, '#instalarHome')) && !(await p.evaluate(() => document.body.classList.contains('pode-instalar'))));
   await ctx.close();
 
   console.log('iPad (Safari se passa por Mac)');
   ({ p, ctx } = await abre('ipad', { viewport: { width: 1180, height: 820 }, userAgent: IPAD_UA, hasTouch: true, isMobile: false },
     () => { Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }); Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }); }));
-  confere('no iPad o botão aparece', await visivel(p, '#instalarBtn'));
-  await p.click('#instalarBtn'); await p.waitForSelector('.modal.inst');
+  confere('no iPad o botão aparece', await visivel(p, '#instalarHome'));
+  await p.click('#instalarHome'); await p.waitForSelector('.modal.inst');
   confere('título fala do iPad', /iPad/.test(await titulo(p)), await titulo(p));
   confere('Compartilhar fica no alto, à direita', (await p.textContent('.modal.inst')).includes('no alto, à direita'));
   if (FOTOS) await p.screenshot({ path: path.join(FOTOS, 'ipad-passos.png') });
   await ctx.close();
   console.log('Mac de verdade (sem toque)');
   ({ p, ctx } = await abre('mac', { viewport: { width: 1440, height: 900 }, userAgent: IPAD_UA }, () => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' })));
-  confere('no Mac não aparece', !(await visivel(p, '#instalarBtn')));
+  confere('no Mac não aparece', !(await visivel(p, '#instalarHome')));
   await ctx.close();
 
   console.log('Android (Chrome)');
   ({ p, ctx } = await abre('android', { ...devices['Pixel 7'] }));
-  confere('no Android o botão aparece', await visivel(p, '#instalarBtn'));
-  await p.click('#instalarBtn'); await p.waitForSelector('.modal.inst');
+  confere('no Android o botão aparece', await visivel(p, '#instalarHome'));
+  await p.click('#instalarHome'); await p.waitForSelector('.modal.inst');
   ps = await passos(p);
   confere('passos: três pontinhos, Instalar app, Instalar, ícone', /três pontinhos/.test(ps[0]) && /Instalar app/.test(ps[1]) && /Instalar/.test(ps[2]) && /ícone/.test(ps[3]), ps.join(' | '));
   confere('no Android não pede login de novo', !(await p.textContent('.modal.inst')).includes('e-mail e senha'));
@@ -104,7 +109,7 @@ const IPAD_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605
 
   console.log('Android, dentro do Instagram');
   ({ p, ctx } = await abre('insta', { ...devices['Pixel 7'], userAgent: devices['Pixel 7'].userAgent.replace(')', '; wv)') + ' Instagram 300.0' }));
-  await p.click('#instalarBtn'); await p.waitForSelector('.modal.inst');
+  await p.click('#instalarHome'); await p.waitForSelector('.modal.inst');
   confere('pede para abrir no navegador primeiro', /navegador/.test(await titulo(p)) && !!(await p.$('#iCopia')));
   await ctx.close();
 
