@@ -410,6 +410,7 @@ body.at-home .palette { display: none; }
 .regpill .prox .sm { display: none; }
 /* the conductor's bar: two big page buttons; the bar number, sections and next song open under "Regendo" */
 .regpill .pgs { display: flex; align-items: center; gap: 8px; }
+.regpill button { touch-action: manipulation; }   /* two quick taps on Página › are two pages, never a zoom */
 .regpill .pg { min-height: 56px; padding: 0 22px; font-size: 18px; font-weight: 700; border: 1px solid var(--line2, var(--line)); }
 .regpill .pg.pgseg { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .regpill .pg.pgseg:hover { background: var(--fg); opacity: .9; }
@@ -3089,6 +3090,7 @@ const Player = (() => {
     S.db.collection('layout').doc(songId).get().then(snap => {
       if (P.layoutSig !== sig) return;
       P.layout = snap.exists ? snap.data() : null;
+      try { Regente.songs(); } catch {}   // the conductor's "pág. 2 de 5"
       followBar(P.lastBar, true, !!(S.logic?.active || S.logic?.following));
     }).catch(() => {});
   }
@@ -3767,7 +3769,7 @@ const Player = (() => {
     const song = currentSong(), pane = panes[0], part = song?.parts.find(p => p.key === pane?.part), lay = P.layout?.parts?.[pane?.part];
     if (!part || !lay?.boxes?.length || (lay.src && part.src !== lay.src)) return null;
     const pags = [...new Set(lay.boxes.map(x => x[2]))].sort((a, b) => a - b), aqui = n == null ? null : lay.boxes.filter(x => x[0] <= n).pop();
-    return { pg: aqui ? pags.indexOf(aqui[2]) + 1 : 1, total: pags.length };
+    return { pg: aqui ? pags.indexOf(aqui[2]) + 1 : 1, total: pags.length, inicio: !!aqui && aqui[0] === n && lay.boxes.find(x => x[2] === aqui[2]) === aqui };
   }
   return { sync, renderMode, showBar, regente, pagina, paginaDe, ultimo, pause, drive, unlock, lockCount, tocando: () => !audio.paused || !!(typeof M !== 'undefined' && M.counting) || !!P.want, open: () => { if (!P.open) setOpen(true); }, refollow: () => { if (S.logic?.active || S.logic?.following) followBar(P.lastBar, true, true); else if (pane0Ready()) followBar(P.lastBar, true); } };
 })();
@@ -5062,7 +5064,7 @@ const Regente = (() => {
     const tr = trechoEm(currentSong(), bar);
     try {
       await S.db.collection('regente').doc('agora').set({ song: S.songId, bar, by: quem(), nome: eu(), t: Date.now() });
-      const pi = bar != null && !tr ? Player.paginaDe(bar) : null, inicioPg = pi && Player.pagina(bar - 1 < 0 ? null : bar - 1, 1) === bar;
+      const pi = bar != null && !tr ? Player.paginaDe(bar) : null, inicioPg = !!pi?.inicio;
       toast(bar == null ? 'Música mandada para todos' : tr ? `${tr} (compasso ${bar}) mandado para todos` : inicioPg ? `Página ${pi.pg} mandada para todos` : `Compasso ${bar} mandado para todos`);
     } catch (e) {
       toast(!local() ? 'Não consegui mandar o compasso. Confira a internet.'
@@ -5168,7 +5170,7 @@ const Regente = (() => {
     let meus = (Array.isArray(song.trechos) ? song.trechos : []).filter(t => Number.isInteger(Number(t?.c)) && t.nome).map(t => ({ c: Number(t.c), nome: String(t.nome).slice(0, 40) }));
     const sugest = ['Intro', 'A', 'B', 'Verso', 'Refrão', 'Ponte', 'Solo', 'Final'];
     m.innerHTML = `<h3>Trechos de “${esc(song.title)}”</h3>
-      <p class="hint">Cada trecho vira um botão na barra Regendo, e o pedal pula de um para o outro. As letras de ensaio da partitura do app já entram sozinhas.</p>
+      <p class="hint">Cada trecho vira um botão na barra Regendo: toque nele para levar todos até lá. As letras de ensaio da partitura do app já entram sozinhas.</p>
       <div class="trlista"></div>
       <div class="trnovo"><input type="text" maxlength="40" placeholder="Nome (Refrão, B…)" aria-label="Nome do trecho">
         <input type="number" inputmode="numeric" min="0" placeholder="Compasso" aria-label="Compasso onde começa" value="${R.bar ?? ''}">
