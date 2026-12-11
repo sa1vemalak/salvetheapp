@@ -1308,7 +1308,7 @@ body.nova .tabbar { display: grid; grid-template-columns: repeat(3, 1fr); positi
 .bt-me b { display: block; font: 700 24px var(--f-display); }
 .bt-me small { display: block; color: var(--muted); }
 .bt-menu { border: 1px solid var(--line); border-radius: 18px; background: var(--raise); overflow: hidden; }
-.bt-menu > .iconbtn, .bt-menu > a, .bt-menu > button { display: flex; position: static !important; box-sizing: border-box; margin: 0; transform: none; align-items: center; justify-content: flex-start; gap: 14px; width: 100%; min-height: 56px; height: auto; padding: 0 16px;
+.bt-menu > .iconbtn, .bt-menu > a, .bt-menu > button { display: flex; position: relative !important; inset: auto !important; z-index: auto; box-sizing: border-box; margin: 0; transform: none; align-items: center; justify-content: flex-start; gap: 14px; width: 100%; min-height: 56px; height: auto; padding: 0 16px;
   border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; color: var(--fg); font: 400 16px var(--f-body); text-decoration: none; text-align: left; }
 .bt-menu > :last-child { border-bottom: 0; }
 .bt-menu > [hidden] { display: none !important; }
