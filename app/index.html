@@ -1400,7 +1400,9 @@ body.nova #homeAdd small { color: var(--muted); }
 body.nova .toast { top: auto; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px); text-align: center;
   border-radius: 16px; font-size: 14px; line-height: 1.35; animation: toastSobe .2s ease-out both; }
 @keyframes toastSobe { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+body.nova .toast { pointer-events: none; width: max-content; }
 body.nova:has(.regpill.reg) .toast { bottom: calc(220px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 360px) { body.nova:has(.regpill.reg) .toast { bottom: calc(280px + env(safe-area-inset-bottom, 0px)); } }
 @media (prefers-reduced-motion: reduce) { body.nova .toast { animation: none; } }
 
 /* 2. − e + do tamanho: saem da faixa vazia em cima da partitura (a partitura sobe ~52 px)
@@ -1414,6 +1416,10 @@ body.nova .panehead .zoom button { width: 44px; height: 44px; border: 0; border-
 body.nova .panehead .zoom button + span + button, body.nova .panehead .zoom button + button { border-top: 1px solid var(--line); }
 body.nova .panehead .zoom span { display: none; }
 body.nova.reading .panehead, body.nova.editing-score .panehead { display: none; }
+/* lado a lado: cada parte tem a sua escolha de parte no topo, então ali a faixa de cima continua como era */
+body.nova .stage.split .panehead { position: static; pointer-events: auto; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--chrome); }
+body.nova .stage.split .panehead .zoom { flex-direction: row; margin-left: auto; box-shadow: none; }
+body.nova .stage.split .panehead .zoom button + button { border-top: 0; border-left: 1px solid var(--line); }
 
 /* 3. Barra "Regendo": vira um painel firme colado nos botões de baixo, com a mesma cara do resto
       (antes flutuava no meio e tampava o alto da partitura). A partitura ganha espaço para rolar até o fim. */
@@ -1433,6 +1439,8 @@ body.nova .regpill.reg .x { width: 44px; min-width: 44px; border: 1px solid var(
 body.nova .regpill.reg .linha2 > button, body.nova .regpill.reg .trechos button { min-height: 44px; border-radius: 12px; font-size: 14px; }
 body.nova .regpill.reg .tred { font-size: 14px; padding: 0 12px; }
 body.nova:has(.regpill.reg) .scroller { padding-bottom: 150px; }
+/* com a paleta do Anotar aberta, a barra sai da frente (a paleta fica no mesmo lugar); volta ao fechar a paleta */
+body.nova:has(.palette:not(.closed)) .regpill.reg { display: none; }
 :root[data-theme="light"] body.nova .regpill.reg { box-shadow: 0 -8px 24px rgba(0,0,0,.1); }
 :root[data-theme="light"] body.nova .regpill.reg .meio small { color: #c0262d; }
 
@@ -1454,8 +1462,8 @@ body.nova .hero-actions > .instbtn { width: 100%; }
 body.nova .songrow .m .badge.work, body.nova .songrow .m .badge { background: none; border: 0; padding: 0; color: var(--muted); font: 500 12px var(--f-mono); }
 body.nova .songrow .m .badge.todo { color: #ffd36b; }
 :root[data-theme="light"] body.nova .songrow .m .badge.todo { color: #8a5a00; }
-/* música aberta: a barrinha não encosta mais no número */
-body.nova .songrow[aria-current="true"] { padding-left: 12px; border-radius: 12px; }
+/* música aberta: cantos arredondados, alinhada com as outras linhas */
+body.nova .songrow[aria-current="true"] { border-radius: 12px; }
 
 /* 6. Abas Banda e Você: o show aberto sem brilho, e-mail comprido não estoura */
 .bt-show.cur { box-shadow: none; border-color: var(--fg); }
@@ -1475,6 +1483,7 @@ body.nova .hero-actions > #homeAdd > span:last-child { order: -1; font-size: 20p
 body.nova .hero-actions > .instbtn { font-size: 15px; font-weight: 600; gap: 10px; }
 :root[data-theme="light"] body.nova .songrow .m .badge { background: none; border: 0; }
 body.nova:has(.regpill.reg) .panehead { bottom: 162px; }
+@media (max-width: 360px) { body.nova:has(.regpill.reg) .panehead { bottom: 222px; } }
 
 /* 9. Painel do Regente: cada escolha vira um cartão; das 3 formas de virar a página, só a escolhida mostra a explicação */
 .modal[aria-label="Regente"] .lgrow { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin: 0 0 8px; border: 1px solid var(--line2); border-radius: 16px; min-height: 44px; box-sizing: border-box; flex-shrink: 0; }
