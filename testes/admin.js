@@ -97,8 +97,8 @@ const foto = (p, n, full) => FOTOS ? p.screenshot({ path: path.join(FOTOS, n), f
       const v = await visivel(p, '#equipeBtn');
       if (!team) { confere(`${aparelho}: ${nome} não vê "Equipe do Salve"`, !v); await ctx.close(); continue; }
       // cada linha da aba Você recebe o próprio toque (o painel de admin não pode "roubar" o toque de Sair ou Sugerir)
-      confere(`${aparelho}: ${nome}: tocar em cada linha da aba Você acerta a própria linha`, await p.evaluate(() => [...document.querySelectorAll('#tabVoce .bt-menu > *')].filter(e => e.getClientRects().length).every(e => {
-        e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [0.15, 0.5, 0.85].every(f => { const t = document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2); return t && (t === e || e.contains(t)); }); })));
+      confere(`${aparelho}: ${nome}: tocar em cada linha da aba Você acerta a própria linha`, await p.evaluate(async () => { await Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().iterations !== Infinity).map(a => Promise.race([a.finished.catch(() => {}), new Promise(r => setTimeout(r, 1500))]))); return [...document.querySelectorAll('#tabVoce .bt-menu > *')].filter(e => e.getClientRects().length).every(e => {
+        e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [0.15, 0.5, 0.85].every(f => { const t = document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2); return t && (t === e || e.contains(t)); }); }); }));
       confere(`${aparelho}: ${nome} vê "Equipe do Salve" na aba Você`, v && (await p.textContent('#equipeBtn')).trim() === 'Equipe do Salve' && (await p.getAttribute('#equipeBtn', 'href')) === 'equipe.html');
       confere(`${aparelho}: a linha fica inteira na tela, com 44 px ou mais`, await p.evaluate(() => {
         const r = document.getElementById('equipeBtn').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 44; }));
