@@ -124,6 +124,9 @@ const casa = p => p.evaluate(() => document.body.classList.contains('at-home') &
     // voltar: a aba Show
     await p.click('#voltarBtn'); await p.waitForTimeout(500);
     confere('"voltar" abre a aba Show', await casa(p) && await visivel(p, '#tabbar') && (await p.getAttribute('#tabbar [data-aba="show"]', 'aria-current')) === 'page');
+    confere('o alto da aba Show não fica por cima da setlist', await p.evaluate(() => { const h = document.querySelector('#home .hero').getBoundingClientRect(), w = document.querySelector('#home .setwrap').getBoundingClientRect();
+      return innerWidth >= 860 ? true : h.bottom <= w.top + 1 && [...document.querySelectorAll('#home .hero > *')].every(e => e.getBoundingClientRect().bottom <= w.top + 1); }));
+    confere('nada solto por cima da tela inicial (Instalar fica junto dos botões do alto)', await p.evaluate(() => [...document.body.children].filter(e => e.getClientRects().length && getComputedStyle(e).position === 'fixed' && !/^(home|tabbar)$/.test(e.id) && !e.closest('#home')).every(e => !/instbtn|temabtn/.test(e.className))));
     confere('a setlist tem as 6 músicas, cada uma com ⋯', await p.$$eval('#setlist li .songdots', x => x.length) === 6);
     confere('as abas cabem na tela e têm 44 px', await naTela(p, '#tabbar button'));
     confere('nada das ferramentas aparece por cima da tela inicial', !(await visivel(p, '#dock')) && !(await visivel(p, '#readBtn')));
