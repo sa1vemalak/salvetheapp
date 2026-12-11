@@ -1309,6 +1309,8 @@ body.nova.at-home .instbtn { bottom: calc(88px + env(safe-area-inset-bottom, 0px
 body.nova .bt-menu > #instalarSide { display: none; } body.nova.pode-instalar .bt-menu > #instalarSide { display: flex; }
 .bt-menu .admbtn .ponto { position: static; margin-left: auto; }
 .bt-menu .red { color: #ff8a8a; }
+:root[data-theme="light"] .bt-menu .red, :root[data-theme="light"] .fmenu .mi.red, :root[data-theme="light"] .fmenu .mi.red svg, :root[data-theme="light"] .folha [data-rm] { color: #b3261e !important; }
+:root[data-theme="light"] body.nova .ngrupo .iconbtn.live::after { color: #17753f; }
 .bt-field select { width: 100%; min-height: 52px; border-radius: 14px; border: 1px solid var(--line2); background: var(--chrome); color: var(--fg); padding: 0 14px; font-size: 16px; }
 .tabpage .hint { color: var(--muted); font-size: 14px; }
 
@@ -1330,6 +1332,7 @@ body.nova .bt-menu > #instalarSide { display: none; } body.nova.pode-instalar .b
 .folha .fseg button small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
 .folha .fseg button[aria-pressed="true"] { background: var(--fg); color: var(--accent-ink); border-color: var(--fg); }
 .folha .fseg button[aria-pressed="true"] small { color: #55555c; }
+:root[data-theme="light"] .folha .fseg button[aria-pressed="true"] small { color: #c8c8cf; }
 .folha select, .folha input[type=text], .folha input:not([type]) { width: 100%; box-sizing: border-box; min-height: 52px; border-radius: 14px; border: 1px solid var(--line2); background: var(--chrome); color: var(--fg); padding: 0 14px; font-size: 16px; margin-bottom: 14px; }
 .folha .bt-big { margin-top: 4px; }
 .folha .fok { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 16px; background: rgba(255,255,255,.07); margin-bottom: 14px; }
@@ -1488,7 +1491,7 @@ body.nova #homeAdd small { color: var(--muted); }
         <button class="iconbtn" id="notesBtn" title="Notas do ensaio">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg><span class="lbl">Notas do ensaio</span></button>
         <button class="iconbtn" id="versBtn" title="Versões desta música (histórico)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/></svg><span class="lbl">Versões (histórico)</span></button>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/></svg><span class="lbl">Versões antigas</span></button>
         <button class="iconbtn" id="regenBtn" hidden title="Gerar de novo o áudio de estudo desta música">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg><span class="lbl">Refazer o áudio de estudo</span></button>
       </div>
@@ -1662,7 +1665,7 @@ const Estante = (() => {
   }
   const esc = t => String(t ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   // semGrade: a musician choosing their own desk does not get the conductor's (only the owner gives it)
-  const select = (atual, attrs, semGrade) => `<select ${attrs}><option value="">Sem estante</option>${opcoes(atual).filter(([v]) => !semGrade || v !== 'grade' || atual === 'grade').map(([v, n]) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  const select = (atual, attrs, semGrade) => `<select ${attrs}><option value="">Nenhuma parte</option>${opcoes(atual).filter(([v]) => !semGrade || v !== 'grade' || atual === 'grade').map(([v, n]) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   // a desk set (or changed) by the owner or by the person: the first pane opens it once; a part picked by hand wins after that
   function aplicar() {
     const c = ctx(); if (!c.band || !c.estante) return;
@@ -2407,7 +2410,7 @@ const Band = (() => {
       const dentro = order.map(id => lib.find(x => x.id === id)), fora = lib.filter(x => !order.includes(x.id));
       box.innerHTML = `<p class="flede">As músicas na ordem do palco.</p>
         <div class="flist">${dentro.map((x, i) => `<div class="frow"><span><small>${String(i + 1).padStart(2, '0')}</small>${escH(x.title)}</span><span class="ford"><button type="button" data-up="${i}" aria-label="Subir ${escH(x.title)}" ${i ? '' : 'disabled'}>${I.sobe}</button><button type="button" data-down="${i}" aria-label="Descer ${escH(x.title)}" ${i < dentro.length - 1 ? '' : 'disabled'}>${I.desce}</button><button type="button" data-out="${x.id}" aria-label="Tirar ${escH(x.title)} do show">${I.x}</button></span></div>`).join('') || '<div class="frow"><span class="hint">Nenhuma música no show ainda.</span></div>'}</div>
-        ${fora.length ? `<p class="fq">Outras músicas da banda (toque para pôr no fim)</p><div class="flist">${fora.map(x => `<div class="frow"><span>${escH(x.title)}</span><button class="btn" type="button" data-in="${x.id}">+ Pôr</button></div>`).join('')}</div>` : ''}
+        ${fora.length ? `<p class="fq">Outras músicas da banda (toque para pôr no fim do show)</p><div class="flist">${fora.map(x => `<div class="frow"><span>${escH(x.title)}</span><button class="btn" type="button" data-in="${x.id}">+ Adicionar</button></div>`).join('')}</div>` : ''}
         <p class="hint" style="margin:0 2px 12px">Depois, marque onde cada música começa no projeto da DAW: ⋯ da música › Seguir a DAW › “Marcar os inícios das músicas”.</p>
         <button class="btn primary bt-big" id="sSave" type="button">Salvar</button>`;
       box.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const i = +b.dataset.up; [order[i - 1], order[i]] = [order[i], order[i - 1]]; draw(); });
@@ -2442,12 +2445,12 @@ const Band = (() => {
   async function baixarShow() {
     try {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(await dadosDoShow())], { type: 'application/json' })); a.download = 'dados.json'; a.click();
-      toast('Arquivo dados.json baixado.');
+      toast('Dados do show baixados (dados.json).');
     } catch { toast('Não consegui baixar os dados.'); }
   }
   function semInternet() {
     const box = el('div');
-    box.innerHTML = `<p class="flede">Um computador na mesma rede vira o servidor do show. Coloque o arquivo <b>dados.json</b> na pasta do modo local, no lugar do antigo, e abra o “Atualizar salvetheapp”.</p>
+    box.innerHTML = `<p class="flede">Para tocar num lugar sem internet, um computador no palco passa as partituras para os celulares e iPads pelo Wi-Fi. O passo a passo mostra como. Mudou o show? Baixe os dados de novo e troque o arquivo (dados.json) na pasta do computador do palco.</p>
       <button class="btn primary bt-big" id="bGuiaRede" type="button">Ver o passo a passo</button><button class="btn bt-big" id="bExport" type="button">Baixar os dados deste show</button>`;
     box.querySelector('#bGuiaRede').onclick = () => { Folha.fecha(); Guia.show('rede', { admin: true }); };
     box.querySelector('#bExport').onclick = baixarShow;
@@ -4466,7 +4469,7 @@ const Guia = (() => {
       { t: `Abra o ${atual}`, d: `Dentro da pasta, dê dois cliques em <b>${atual}</b>. Uma janela de texto abre e baixa o app, as partituras e os áudios (na primeira vez são uns 700 MB). ${aviso}`,
         ok: 'aparece <b>Pronto. Agora pode usar sem internet.</b> Pode fechar a janela.' },
       { t: 'Mudou alguma partitura ou o show?', tag: 'antes de cada show',
-        d: `Com internet, ${admin ? 'baixe de novo só os dados (botão <b>Baixar só os dados</b> aqui embaixo, ou em <b>Banda › Modo local</b>), troque o <b>dados.json</b> da pasta pelo novo e' : 'peça para quem edita a banda baixar os dados novos e'} abra o <b>${atual}</b> de novo. Ele só baixa o que mudou.` },
+        d: `Com internet, ${admin ? 'baixe de novo só os dados (botão <b>Baixar só os dados</b> aqui embaixo, ou em <b>Banda › ⋯ › Tocar sem internet</b>), troque o <b>dados.json</b> da pasta pelo novo e' : 'peça para quem edita a banda baixar os dados novos e'} abra o <b>${atual}</b> de novo. Ele só baixa o que mudou.` },
     ];
     const show = [
       { t: 'Ligue o roteador', d: 'Qualquer roteador Wi-Fi serve e não precisa de cabo de internet. Use a rede <b>principal</b> dele, não a de convidados.' },
@@ -4566,7 +4569,7 @@ echo; read -n 1 -s -r -p "  Aperte uma tecla para fechar."
         { name: dir + 'Atualizar salvetheapp.command', data: sh('atualizar'), mode: 0o755 }, { name: dir + 'Abrir salvetheapp.command', data: sh(''), mode: 0o755 },
         { name: dir + 'Atualizar salvetheapp.bat', data: bat('atualizar') }, { name: dir + 'Abrir salvetheapp.bat', data: bat('') },
         { name: dir + 'LEIA-ME.txt', data: toTxt(redeGuide(mac, g.kit), mac ? 'no Mac' : 'no Windows') }];
-      if (g.kit) { try { files.push({ name: dir + 'dados.json', data: JSON.stringify(await dadosDoShow()) }); } catch { toast('O programa vai sem os dados do show. Baixe os dados em Banda › Modo local.'); } }
+      if (g.kit) { try { files.push({ name: dir + 'dados.json', data: JSON.stringify(await dadosDoShow()) }); } catch { toast('O programa vai sem os dados do show. Baixe os dados em Banda › ⋯ › Tocar sem internet.'); } }
       save('salvetheapp-modo-local.zip', zip(files));
       toast('Programa baixado. Abra o .zip e siga os passos.');
     } catch { toast(location.hostname.endsWith('web.app') || location.hostname.endsWith('firebaseapp.com') || location.hostname.endsWith('salvetheapp.com.br') ? 'Não consegui montar o programa. Tente de novo.' : 'Baixe o programa abrindo o app pela internet (salvetheapp.com.br).'); }
@@ -4611,7 +4614,7 @@ echo; read -n 1 -s -r -p "  Aperte uma tecla para fechar."
       m.querySelector('#gTxt').onclick = () => { save(g.file, toTxt(g, mac ? 'no Mac' : 'no Windows'), 'text/plain;charset=utf-8'); toast('Arquivo ' + g.file + ' baixado.'); };
       const k = m.querySelector('#gKit'); if (k) k.onclick = () => kit(g, mac);
       const dd = m.querySelector('#gDados'); if (dd) dd.onclick = async () => {
-        try { save('dados.json', JSON.stringify(await dadosDoShow()), 'application/json'); toast('Arquivo dados.json baixado. Troque o da pasta do modo local por ele.'); }
+        try { save('dados.json', JSON.stringify(await dadosDoShow()), 'application/json'); toast('Dados do show baixados (dados.json). Troque o arquivo da pasta do computador do palco por este.'); }
         catch { toast('Não consegui baixar os dados.'); }
       };
     }
@@ -5796,6 +5799,7 @@ const Folha = (() => {
     const a = atual; atual = null;
     try { a.onClose && a.onClose(); } catch {}
     a.scrim.remove(); a.box.remove();
+    if (a.de && a.de.isConnected && !atual) try { a.de.focus({ preventScroll: true }); } catch {}   // o foco volta ao botão que abriu
   }
   function abre(titulo, corpo, { voltar, onClose } = {}) {
     fecha();
@@ -5808,7 +5812,10 @@ const Folha = (() => {
     top.append(v, el('h3', '', titulo), x);
     box.append(top, ...[].concat(corpo));
     document.body.append(scrim, box);
-    atual = { scrim, box, onClose };
+    const de = document.activeElement;
+    atual = { scrim, box, onClose, de };
+    // o foco entra na folha (teclado e leitor de tela)
+    requestAnimationFrame(() => { const f = box.querySelector('.fmenu button, .folha-top ~ * button:not([disabled]), .folha-top ~ * select, .folha-top .fx:not(.vazio)'); if (f && atual && atual.box === box) f.focus({ preventScroll: true }); });
     return box;
   }
   // itens: { t: texto, ic: svg, fn, red, sub } ou um texto (vira um título pequeno); itens falsos ficam de fora
@@ -5918,7 +5925,7 @@ const Nova = (() => {
   new MutationObserver(contaAvisos).observe($('#avisosList'), { childList: true }); contaAvisos();
   $('#sinoBtn').onclick = () => {
     const w = el('div', 'favisos');
-    if (!$('#avisosList .aviso')) w.append(el('p', 'flede', 'Nenhum aviso agora. Quando o Malak, o Mestrinho ou o Caio terminarem alguma coisa, aparece aqui.'));
+    if (!$('#avisosList .aviso')) w.append(el('p', 'flede', Avisos.ensaio() ? 'O Ensaio está ligado: os avisos ficam guardados. Toque em Ensaio para ver.' : 'Nenhum aviso agora. Quando o Malak, o Mestrinho ou o Caio terminarem alguma coisa, aparece aqui.'));
     w.append($('#avisos'));
     Folha.abre('Avisos', w, { onClose: () => guardados.append($('#avisos')) });
   };
@@ -5933,7 +5940,7 @@ const Nova = (() => {
   }
   const visivel = id => { const b = $(id); return b && !b.hidden; };
   function menuMusica(s) {
-    const c = window.SALVE ? SALVE.ctx() : null, editor = !!S.canWrite, order = (c && c.order) || [], i = order.indexOf(s.id);
+    const c = window.SALVE ? SALVE.ctx() : null, editor = !!S.canWrite, order = ((c && c.order) || []).filter(id => S.songs.some(x => x.id === id)), i = order.indexOf(s.id);
     const mexe = async novo => { try { await SALVE.saveShow(c.show, { order: novo }); } catch { toast('Não consegui mudar o show.'); } };
     Folha.menu(s.title, [
       { t: 'Abrir', ic: IC.abrir, fn: () => abreEFaz(s) },
@@ -5955,6 +5962,8 @@ const Nova = (() => {
 
   /* 7) aba Você: a sua parte nesta banda, este aparelho (tema, instalar) e o resto (sugerir, equipe, admin, sair) */
   function voce() {
+    // os botões de sempre moram aqui depois da 1ª visita: guarda antes de redesenhar, senão o innerHTML apaga
+    guardados.append(...['#temaSide', '#instalarSide', '#sugerirSide', '#equipeBtn', '#adminBtn'].map(x => $(x)).filter(Boolean));
     const box = $('#tabVoce'), c = (window.SALVE && SALVE.ctx && SALVE.ctx()) || {}, u = c.user || {};
     const nome = u.displayName || (u.email || '').split('@')[0] || 'Você';
     box.innerHTML = `<div class="bt-me"><span class="av"></span><div><b></b><small></small></div></div><div id="vParte"></div>

@@ -149,7 +149,7 @@ const casa = p => p.evaluate(() => document.body.classList.contains('at-home') &
     await p.click('.folha #avisosList .aviso:has-text("Malak") .ok'); await p.waitForTimeout(400);
     confere('"Ok" tira o aviso e o sino conta 2', await p.$$eval('.folha #avisosList .aviso', x => x.length) === 2 && (await p.textContent('#sinoN')) === '2');
     await p.click('.folha #ensaioBtn'); await p.waitForTimeout(1300);
-    confere('Ensaio guarda os avisos', await p.$$eval('.folha #avisosList .aviso', x => x.length) === 0);
+    confere('Ensaio guarda os avisos e mostra só o número', await p.$$eval('.folha #avisosList .aviso', x => x.length) === 0 && await p.$eval('#ensaioBadge', e => !e.hidden && e.textContent === '2'));
     await p.click('.folha #ensaioBtn'); await p.waitForTimeout(1300);
     confere('desligar o Ensaio traz os avisos de volta', await p.$$eval('.folha #avisosList .aviso', x => x.length) === 2);
     await p.click('.folha .fx:not(.vazio)'); await p.waitForTimeout(200);
@@ -166,6 +166,8 @@ const casa = p => p.evaluate(() => document.body.classList.contains('at-home') &
     await p.click('#temaSide');
     confere('e volta para o escuro', await p.evaluate(() => !document.documentElement.dataset.theme));
     confere('na tela inicial o botão solto do tema não aparece (ficou na aba Você)', !(await visivel(p, '#temaBtn')));
+    await p.click('#tabbar [data-aba="show"]'); await p.click('#tabbar [data-aba="banda"]'); await p.click('#tabbar [data-aba="voce"]'); await p.waitForTimeout(200);
+    confere('voltar à aba Você de novo: tema e sugerir continuam lá', await visivel(p, '#tabVoce #temaSide') && await visivel(p, '#tabVoce #sugerirSide') && !/null/.test(await p.textContent('#tabVoce')));
     await p.click('#tabbar [data-aba="show"]'); await p.waitForTimeout(200);
     confere('aba Show de volta', await visivel(p, '#setlist') && !(await visivel(p, '#tabVoce')));
     await ctx.close();
