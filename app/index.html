@@ -5600,7 +5600,8 @@ const Regente = (() => {
     const L = linha(currentSong()), a = C.a, agora = Date.now(); if (!L) return;
     if (agora - C.enviado < 500) { C.flush = setTimeout(enviarBatida, 500 - (agora - C.enviado) + 10); return; }
     C.enviado = agora; C.pendente = false; C.env = { song: a.song, idx: a.idx, t: a.t, ritmo: a.ritmo };
-    mandar(L.m[a.idx][0], { idx: a.idx, ritmo: a.ritmo, ate: null, quieto: true });
+    const k = idxEm(L, posAgora(a, L, agora));   // the bar the band is in now (the tap may have been a moment ago)
+    mandar(L.m[k][0], { idx: k, ritmo: a.ritmo, ate: null, quieto: true });
   }
   // the pedal while counting: "the band is at the top of the page" (the nearest page top: the one that just turned or the next)
   function corrigirPagina() {
@@ -5676,7 +5677,14 @@ const Regente = (() => {
     // where the band is in the line at the moment of the message (seconds; the count may be in the middle of the bar)
     if (doc.idx != null && C.a) {
       const L = linha(currentSong());
-      if (L && doc.idx < L.m.length) doc.pos = Math.round(Math.min(Math.max(posAgora(C.a, L, doc.t), L.m[doc.idx][1]), fimDe(L, doc.idx) - 0.001) * 1000) / 1000;
+      if (L && doc.idx < L.m.length) {
+        const p = Math.min(Math.max(posAgora(C.a, L, doc.t), L.m[doc.idx][1]), fimDe(L, doc.idx) - 0.001);
+        const inicio = Math.round(doc.t - (p - L.m[doc.idx][1]) / (C.a.ritmo || 1) * 1000);
+        // the bar began less than 2 s ago: t = the top of the bar (as the app before "pos" understands it);
+        // a long bar: t = now and pos says where in the bar the band is
+        if (doc.t - inicio < 2000) { doc.t = inicio; doc.pos = L.m[doc.idx][1]; }
+        else doc.pos = Math.round(p * 1000) / 1000;
+      }
     }
     R.bar = bar; R.confirmar = 0; paintPill(); if (bar != null && !o.quieto) Player.regente(bar);
     const tr = trechoEm(currentSong(), bar), pi = bar != null && !tr ? Player.paginaDe(bar) : null, inicioPg = !!pi?.inicio;
@@ -5684,6 +5692,7 @@ const Regente = (() => {
   }
   async function gravar(doc, aviso) {
     try {
+      if (doc.pos != null) R.mandeiPos = true;
       await S.db.collection('regente').doc('agora').set(doc);
       if (aviso) toast(aviso);
     } catch (e) {
@@ -5850,10 +5859,12 @@ const Regente = (() => {
   }
   /* ----- quem segue ----- */
   function ouvir(v) {
-    if (!v || !v.t || v.t === R.visto) return;
-    const primeira = !R.visto, antes = R.ultimo; R.visto = v.t; R.ultimo = v; paintPanel();
+    // the same message again (the connection came back) is skipped; a new tempo in the same bar is not the same message
+    const chave = v && [v.t, v.song, v.bar, v.idx, v.ritmo, v.pos].join('|');
+    if (!v || !v.t || chave === R.visto) return;
+    const primeira = !R.visto, antes = R.ultimo; R.visto = chave; R.ultimo = v; paintPanel();
     // modo local com o programa antigo: ele guarda o compasso mas joga fora a contagem, e os outros não viram sozinhos
-    if (v.by && v.by === quem() && local() && C.a && v.bar != null && v.idx == null && !R.avisouZip) {
+    if (v.by && v.by === quem() && local() && C.a && v.bar != null && (v.idx == null || (R.mandeiPos && v.pos == null)) && !R.avisouZip) {
       R.avisouZip = true; toast('Para as páginas de todos virarem sozinhas sem internet, baixe o .zip de novo em Seguir a DAW › Tocar sem internet. Só precisa fazer isso uma vez.');
     }
     if (v.by && v.by === quem()) return;                      // o que eu mesmo mandei

@@ -243,16 +243,18 @@ const onde = p => p.evaluate(() => {
   docs = (await enviados(reg)).slice(n1);
   u = docs[docs.length - 1];
   confere('alguns toques dão o andamento (metade do áudio: ritmo ~0,5) e ele vai para todos', u && Math.abs(u.ritmo - 0.5) < 0.06 && u.ate == null, JSON.stringify(docs.map(d => [d.bar, d.idx, d.ritmo])));
+  confere('compassos curtos: o comando leva t = começo do compasso (o app de antes entende igual) e pos = esse começo', docs.every(d => d.pos === d.idx * 0.5), JSON.stringify(docs.map(d => [d.idx, d.pos])));
   let nSo = (await enviados(reg)).length;
   await espera(2200);   // nobody taps: the count goes on by itself (1 bar per second now)
   r = await onde(reg); s = await onde(sax);
   confere('sem bater mais, a contagem segue sozinha no andamento pego (compasso 3 ou 4)', r.bar >= 3 && r.bar <= 4, JSON.stringify(r));
   confere('o Sax segue junto, sem o regente mandar nada', Math.abs(s.bar - r.bar) <= 1 && (await enviados(reg)).length === nSo, JSON.stringify([s, (await enviados(reg)).length - nSo, await sax.evaluate(() => window.__t.Regente.conta), await reg.evaluate(() => window.__t.Regente.conta), (await enviados(reg)).slice(-3)]));
   const antesMud = r.bar;
-  await bate(4, 125);   // the conductor speeds up: back to the audio's tempo
-  await reg.click('.regpill.reg .tempo'); await espera(130);
+  await bate(6, 125);   // the conductor speeds up: back to the audio's tempo
   await espera(500); u = await ultimo(reg);
   confere('bater de novo noutro andamento muda o de todos (ritmo ~1)', u && Math.abs(u.ritmo - 1) < 0.12, JSON.stringify(u));
+  const nT = (await enviados(reg)).length; await reg.click('.regpill.reg .tempo'); await espera(100);
+  confere('● Tempo também é batida (um toque só, no tempo, não muda o andamento)', (await ultimo(reg)).ritmo === u.ritmo || (await enviados(reg)).length === nT);
   await espera(600);   // the last change goes out (at most twice a second)
   nSo = (await enviados(reg)).length;
   await espera(1500);   // 3 bars at the new tempo
