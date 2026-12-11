@@ -293,6 +293,16 @@ async function open(band, show, listed) {
   CTX.show = sh ? sh.id : null; CTX.showName = sh ? sh.name : ''; CTX.order = sh ? (sh.order || []) : [];
   remember();
   marcarAcesso();
+  // the owner may change this person's role or part (or take them out) while the app is open: tell the page, which reopens
+  // the band, so the buttons and the part match at once and not only on the next start
+  const papel = (x, f) => window.dispatchEvent(new CustomEvent('salve:papel', { detail: { fora: !!f, role: x.role, estante: x.estante } }));
+  onSnapshot(doc(fs, 'bands', band, 'members', CTX.user.uid), s => {
+    if (!s.exists()) { if (!s.metadata.fromCache) papel({}, true); return; }
+    const d = s.data(), est = typeof d.estante === 'string' ? d.estante : '';
+    // this person's own change (choosing their part on this device) is not news: it is already on screen
+    if (s.metadata.hasPendingWrites) { CTX.estante = est; CTX.lider = d.lider === true; return; }
+    if (d.role !== CTX.role || est !== CTX.estante || (d.lider === true) !== CTX.lider) papel({ role: d.role, estante: est });
+  }, e => { if (fora(e)) papel({}, true); });
   // keep the song list in step with the show (songs added, removed or reordered)
   if (CTX.show) onSnapshot(doc(fs, 'bands', band, 'shows', CTX.show), s => {
     if (!s.exists()) return;

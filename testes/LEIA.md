@@ -27,6 +27,9 @@
   conferências automáticas ficam no nova.js). Usa fixos /tmp/emu/fb.js (fb.js do emulador), /tmp/pagina.pdf e a porta 8795.
 - `node testes/nova.js`: a interface nova (abas Show, Banda e Você; a música em tela toda com anterior, Anotar, Ouvir, ⋯ e próxima embaixo; o ⋯ de cada música; o sino dos avisos dos robôs com Ok e Ensaio; a parte no alto; tema claro na aba Você), no iPad
   e no celular. `FOTOS=pasta` salva os prints.
+- `node testes/modo_local_banda.js`: o "Atualizar" do modo local (sem internet) baixa também as partituras, áudios e a partitura
+  editável da banda (que ficam no armazenamento online), o dados.json passa a apontar para as cópias do computador, só baixa o que
+  falta, apaga as cópias velhas e avisa quando algum arquivo não veio. Sem Firebase (servidor falso).
 - `node testes/convite.js`: aba Banda › "+ Convidar alguém" (Toca / Toca e edita, a parte) copia a mensagem pronta (banda,
   quem convidou, link). O código de acesso para quem testa com banda própria fica no painel de admin.
 - `node testes/papel_por_banda.js`: a mesma pessoa é dona da banda A e só músico da banda B: cada banda abre com o papel dela e

@@ -172,6 +172,8 @@ const Editor = (() => {
   const DURS = [[4, '𝅝', 'Semibreve'], [2, '𝅗𝅥', 'Mínima'], [1, '♩', 'Semínima'], [0.5, '♪', 'Colcheia'], [0.25, '𝅘𝅥𝅯', 'Semicolcheia']];
   function paintBar() {
     const bar = st.wrap.querySelector('.ed-tools'), info = st.wrap.querySelector('.ed-info');
+    // who only plays sees the score but cannot change the band's copy (the database would refuse the save)
+    if (st.ro) { info.textContent = 'Só o dono e quem toca e edita mudam a partitura da banda. Aqui você só vê.'; return; }
     const save = st.wrap.querySelector('.ed-save'); save.disabled = !st.dirty; save.textContent = st.dirty ? `Salvar versão (${st.dirty})` : 'Salvo';
     st.wrap.querySelector('.ed-undo').disabled = !st.undo.length; st.wrap.querySelector('.ed-redo').disabled = !st.redo.length;
     // the bar is always on screen (as in the first version); with nothing selected its buttons wait, greyed out
@@ -217,7 +219,7 @@ const Editor = (() => {
     return partitura;
   }
   async function save() {
-    if (!st.dirty) return;
+    if (!st.dirty || st.ro) return;
     const btn = st.wrap.querySelector('.ed-save'); btn.disabled = true; btn.textContent = 'Salvando…';
     try {
       const pv = await salvarPartitura(st.song, st.P.toString());
@@ -326,6 +328,8 @@ const Editor = (() => {
         </div></footer>`;
     document.body.append(scrim); document.body.classList.add('editing-score');
     st.wrap = scrim; st.song = song; st.sel = null; st.undo = []; st.redo = []; st.dirty = 0; st.changed.clear(); st.view = -1;
+    st.ro = !app().S.canWrite;
+    if (st.ro) { scrim.querySelectorAll('.ed-tools, .ed-save, .ed-undo, .ed-redo').forEach(x => { x.hidden = true; }); scrim.setAttribute('aria-label', 'Ver partitura'); }
     const shut = () => { if (st.dirty && !confirm('Sair sem salvar as mudanças?')) return; scrim.remove(); document.body.classList.remove('editing-score'); st.wrap = null; };
     scrim.querySelector('.ed-close').onclick = shut;
     scrim.querySelector('.ed-save').onclick = save;
@@ -344,6 +348,7 @@ const Editor = (() => {
     tools.querySelector('.ed-dyn').onchange = e => { const v = e.target.value; e.target.value = ''; if (v) dynamic(v === '-' ? null : v); };
     scrim.querySelector('.ed-pages').addEventListener('click', e => {
       let g = e.target.closest('g.note, g.rest, g.chord, g.mRest');
+      if (st.ro) return;
       if (!g) { st.sel = null; paintMarks(); paintBar(); return; }
       const outer = g.closest('g.chord') || g;
       const a = st.map.get(outer.id) || st.map.get(g.id);
@@ -352,6 +357,7 @@ const Editor = (() => {
     });
     scrim.addEventListener('keydown', e => {
       if (e.target.closest('input, select, textarea')) return;
+      if (st.ro) { if (e.key === 'Escape') shut(); return; }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
       else if (st.sel && e.key === 'ArrowUp') { e.preventDefault(); shiftPitch(e.shiftKey ? 12 : 1); }
       else if (st.sel && e.key === 'ArrowDown') { e.preventDefault(); shiftPitch(e.shiftKey ? -12 : -1); }

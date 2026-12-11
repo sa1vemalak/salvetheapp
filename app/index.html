@@ -1648,6 +1648,18 @@ function toast(msg) {
   let t = $('.toast'); if (!t) { t = el('div', 'toast'); document.body.append(t); }
   t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200);
 }
+// the owner changed this person's role or part, or took them out of the band: reopen so the buttons and the part match
+let papelMudou = false;
+addEventListener('salve:papel', e => {
+  if (papelMudou) return; papelMudou = true;
+  const d = e.detail || {}, antes = (window.SALVE && SALVE.ctx && SALVE.ctx()) || {};
+  toast(d.fora ? 'Você não faz mais parte desta banda. Abrindo de novo…'
+    : d.role !== antes.role ? `Agora você ${d.role === 'dono' ? 'é o dono' : d.role === 'editor' ? 'toca e edita' : 'só toca'} nesta banda. Abrindo de novo…`
+    : d.estante !== antes.estante ? 'O dono mudou a sua parte nesta banda. Abrindo de novo…' : 'O dono mudou quem é chefe de naipe. Abrindo de novo…');
+  // someone typing (a note, a message) finishes first: the reopen waits for the box to close, at most 30 s
+  const t0 = Date.now(), abrir = () => (document.activeElement?.matches?.('input[type=text], input:not([type]), textarea') && Date.now() - t0 < 30e3) ? setTimeout(abrir, 2000) : location.reload();
+  setTimeout(abrir, 2500);
+});
 
 /* ---------- PDF loading ---------- */
 const pdfCache = new Map();
@@ -2471,12 +2483,12 @@ const Band = (() => {
   async function baixarShow() {
     try {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(await dadosDoShow())], { type: 'application/json' })); a.download = 'dados.json'; a.click();
-      toast('Dados do show baixados (dados.json).');
+      toast('Dados do show baixados (dados.json). Troque o arquivo na pasta do computador do palco e, com internet, abra o Atualizar salvetheapp.');
     } catch { toast('Não consegui baixar os dados.'); }
   }
   function semInternet() {
     const box = el('div');
-    box.innerHTML = `<p class="flede">Para tocar num lugar sem internet, um computador no palco passa as partituras para os celulares e iPads pelo Wi-Fi. O passo a passo mostra como. Mudou o show? Baixe os dados de novo e troque o arquivo (dados.json) na pasta do computador do palco.</p>
+    box.innerHTML = `<p class="flede">Para tocar num lugar sem internet, um computador no palco passa as partituras para os celulares e iPads pelo Wi-Fi. O passo a passo mostra como. Mudou o show? Baixe os dados de novo, troque o arquivo (dados.json) na pasta do computador do palco e, com internet, abra o Atualizar salvetheapp.</p>
       <button class="btn primary bt-big" id="bGuiaRede" type="button">Ver o passo a passo</button><button class="btn bt-big" id="bExport" type="button">Baixar os dados deste show</button>`;
     box.querySelector('#bGuiaRede').onclick = () => { Folha.fecha(); Guia.show('rede', { admin: true }); };
     box.querySelector('#bExport').onclick = baixarShow;
@@ -4658,7 +4670,7 @@ echo; read -n 1 -s -r -p "  Aperte uma tecla para fechar."
       m.querySelector('#gTxt').onclick = () => { save(g.file, toTxt(g, mac ? 'no Mac' : 'no Windows'), 'text/plain;charset=utf-8'); toast('Arquivo ' + g.file + ' baixado.'); };
       const k = m.querySelector('#gKit'); if (k) k.onclick = () => kit(g, mac);
       const dd = m.querySelector('#gDados'); if (dd) dd.onclick = async () => {
-        try { save('dados.json', JSON.stringify(await dadosDoShow()), 'application/json'); toast('Dados do show baixados (dados.json). Troque o arquivo da pasta do computador do palco por este.'); }
+        try { save('dados.json', JSON.stringify(await dadosDoShow()), 'application/json'); toast('Dados do show baixados (dados.json). Troque o arquivo na pasta do computador do palco e, com internet, abra o Atualizar salvetheapp.'); }
         catch { toast('Não consegui baixar os dados.'); }
       };
     }
@@ -5693,6 +5705,8 @@ const Regente = (() => {
   async function gravar(doc, aviso) {
     try {
       if (doc.pos != null) R.mandeiPos = true;
+      // remember what THIS device sent: the same account on another device (the owner's phone and iPad) still follows it
+      (R.meus || (R.meus = [])).push(doc.t); if (R.meus.length > 50) R.meus.shift();
       await S.db.collection('regente').doc('agora').set(doc);
       if (aviso) toast(aviso);
     } catch (e) {
@@ -5867,7 +5881,7 @@ const Regente = (() => {
     if (v.by && v.by === quem() && local() && C.a && v.bar != null && (v.idx == null || (R.mandeiPos && v.pos == null)) && !R.avisouZip) {
       R.avisouZip = true; toast('Para as páginas de todos virarem sozinhas sem internet, baixe o .zip de novo em Seguir a DAW › Tocar sem internet. Só precisa fazer isso uma vez.');
     }
-    if (v.by && v.by === quem()) return;                      // o que eu mesmo mandei
+    if (v.by && v.by === quem() && (R.meus || []).includes(v.t)) return;   // o que este aparelho mesmo mandou
     if (!R.seguir || S.regendo) { if (C.a && !S.regendo) { C.a = null; pararTimer(); } return; }
     if (primeira && Date.now() - v.t > 10 * 60e3) return;     // ao abrir o app: só um comando recente
     // the beats of the same song keep coming every bar: a musician who opened another song by himself stays there
