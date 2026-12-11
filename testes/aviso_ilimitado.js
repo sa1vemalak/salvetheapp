@@ -4,7 +4,7 @@
 //    "sem limite"; a função avisosConta liga/tira/testa só os aparelhos da própria pessoa; "Avisar todos" (comunicado)
 //    grava o aviso e manda para todos os aparelhos ligados; só o admin manda.
 // 2. app (index.html): o aviso aparece uma vez ao abrir (Boa notícia / Aviso do salvetheapp), "só quem instalou" só aparece
-//    aberto pelo ícone, nada abre com o Ensaio ligado, Ok marca como visto; a tela da banda tem "Avisos no celular" para o dono.
+//    aberto pelo ícone, nada abre com o Ensaio ligado, Ok marca como visto; o ⋯ da banda tem "Avisos no celular" para o dono.
 // 3. painel de admin › Avisar todos: texto pronto da queda, escolher quem recebe, mandar, lista e apagar.
 // 4. sw.js: tocar num aviso do app traz o app aberto para a frente sem recarregar.
 //   node testes/aviso_ilimitado.js            (FOTOS=pasta para salvar os prints)
@@ -242,9 +242,9 @@ async function navegador() {
   confere('Android já ligado: mostra ligado, teste e desligar', /Ligado neste aparelho/.test(lig) && /Desligar neste aparelho/.test(lig), lig);
   await p.context().close();
 
-  console.log('Tela da banda: Avisos no celular só para o dono');
+  console.log("Banda (⋯): Avisos no celular só para o dono");
   const ib = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
-  confere('tela da banda tem "Avisos no celular" só para o dono', /\$\{owner \? `<div class="bsec" id="bAvisos"><b>Avisos no celular<\/b><\/div>` : ''\}/.test(ib) && /AvisoConta\.card\(bAv\)/.test(ib));
+  confere('o ⋯ da banda tem "Avisos no celular" só para o dono', /c\.role === 'dono' && window\.AvisoConta && \{ t: 'Avisos no celular'/.test(ib) && /Folha\.abre\('Avisos no celular', b, \{ voltar: menuBanda \}\); AvisoConta\.card\(b\)/.test(ib));
 
   console.log('Painel de admin › Avisar todos');
   for (const [nome, disp] of [['iPhone', devices['iPhone 13']], ['iPad', devices['iPad (gen 7) landscape'] || devices['iPad Pro 11 landscape']]]) {

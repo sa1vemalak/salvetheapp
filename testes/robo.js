@@ -17,7 +17,7 @@ const out = __dirname + '/../shots/';
   await step('setlist mostra o robô trabalhando', async () => { await p.waitForSelector('.songrow:has-text("robô")', { timeout: 60000 }); console.log('      ->', (await p.textContent('.songrow')).replace(/\s+/g, ' ')); await p.screenshot({ path: out + 'robo-setlist.png' }); });
   await step('abrir a música e o player mostra o progresso', async () => {
     await p.click('.songrow'); await p.waitForTimeout(1500);
-    if ((await p.getAttribute('#playerBtn', 'aria-pressed')) !== 'true') await p.click('#playerBtn');
+    if ((await p.getAttribute('#dockOuvir', 'aria-pressed')) !== 'true') await p.click('#dockOuvir');
     await p.waitForSelector('.robo-bar', { timeout: 20000 }); await p.screenshot({ path: out + 'robo-progresso.png' }); });
   await step('robô termina e o player aparece com os instrumentos', async () => {
     await p.waitForSelector('#pMix .mixch', { timeout: 15 * 60e3 }); await p.waitForFunction(() => !document.querySelector('#pControls').hidden, null, { timeout: 60000 });

@@ -16,21 +16,21 @@
   o músico vê o nome do trecho, a barra no celular e o modo local (sem internet) com o `servidor.js` de verdade. `FOTOS=pasta` salva os prints.
 - `node testes/daw.js`: Ferramentas › Seguir a DAW › os guias da DAW (cada DAW, Mac e Windows, o .txt) e da rede local (o .zip
   do modo local com programa, atalhos e dados). `FOTOS=pasta` salva os prints e os .txt.
-- `node testes/laterais.js`: o menu à esquerda, as ferramentas à direita e a partitura no meio, no iPad e no celular
-  (gavetas), e os avisos dos robôs com o botão Ensaio. `FOTOS=pasta` salva os prints.
-- `node testes/convite.js`: "Link para músico/editor" copia a mensagem pronta (banda, quem convidou, link) e o código de acesso
-  copia o convite para testar o app que salva músicos.
+- `node testes/nova.js`: a interface nova (abas Show, Banda e Você; a música em tela toda com anterior, Anotar, Ouvir, ⋯ e próxima embaixo; o ⋯ de cada música; o sino dos avisos dos robôs com Ok e Ensaio; a parte no alto; tema claro na aba Você), no iPad
+  e no celular. `FOTOS=pasta` salva os prints.
+- `node testes/convite.js`: aba Banda › "+ Convidar alguém" (Toca / Toca e edita, a parte) copia a mensagem pronta (banda,
+  quem convidou, link). O código de acesso para quem testa com banda própria fica no painel de admin.
 - `node testes/papel_por_banda.js`: a mesma pessoa é dona da banda A e só músico da banda B: cada banda abre com o papel dela e
   lembra a sua própria aba de anotações ("Só eu" / "Banda toda"); o músico começa em "Só eu" e não vê, ao abrir, o aviso "Só o dono e os editores
   mexem aqui". O lado do banco de dados (poder de dono só na A, papel trocado pelo dono, banda de onde a pessoa foi tirada
   sai da lista "Suas bandas") roda no emulador: `papel_por_banda_regras.mjs`, como o `regras_firestore.mjs`.
 - `node testes/instalar.js`: no celular e no tablet (iPhone, iPad, Android) aparece "Instalar o app" com o passo a passo para pôr
   o ícone na tela de início; no computador e quando já abriu pelo ícone, não aparece. `FOTOS=pasta` salva os prints.
-- `node testes/sugestoes.js`: "Sugerir melhoria" (menu e tela inicial) manda ideia ou problema com a tela, o aparelho, os
+- `node testes/sugestoes.js`: "Sugerir melhoria" (aba Você e o ⋯ da música) manda ideia ou problema com a tela, o aparelho, os
   últimos erros e o print opcional; a página da equipe mostra ao dono as sugestões em grupos com o parecer do júri.
   `FOTOS=pasta` salva os prints.
-- `node testes/admin.js`: o ícone pequeno do painel de admin na tela inicial só para o dono (com o número de cadastros novos), o
-  ícone "Equipe do Salve" só para quem o dono marcou, e a página admin.html: resumo, cadastros novos, pessoas e frequência,
+- `node testes/admin.js`: "Painel de admin" na aba Você só para o dono (com o número de cadastros novos), "Equipe do
+  Salve" na aba Você só para quem o dono marcou, e a página admin.html: resumo, cadastros novos, pessoas e frequência,
   quem entra na Equipe do Salve (marcar/desmarcar), bandas e custo, sugestões, códigos e planilhas. `FOTOS=pasta` salva os prints.
 - `node testes/beta.js` (depois de `cd server/functions && npm ci`): a página pública de pedido de acesso ao teste
   (salvetheapp.com.br/beta) no celular e no iPad, a função `pedidoBeta` (confere os dados, barra robôs, não repete a mesma
@@ -42,7 +42,7 @@
 - `node testes/aviso_ilimitado.js` (depois de `cd server/functions && npm ci`): liberar uma banda do limite no painel avisa o dono da
   banda (aviso dentro do app + notificação nos aparelhos que ele ligou, só quando muda para sem limite); a função `avisosConta`
   (cada um liga/tira/testa só os seus aparelhos); "Avisar todos" no painel (ex.: "o app já voltou", só para quem instalou o ícone);
-  o aviso que aparece ao abrir o app (uma vez, nada com o Ensaio ligado) e "Avisos no celular" na tela da banda. `FOTOS=pasta` salva os prints.
+  o aviso que aparece ao abrir o app (uma vez, nada com o Ensaio ligado) e "Avisos no celular" no ⋯ da aba Banda. `FOTOS=pasta` salva os prints.
 - `node testes/painel.js` (depois de `cd server/functions && npm ci`): a função `painel` só responde ao admin (401/403 para os outros)
   e junta cadastros, frequência, custo por banda e sugestões; as ações mexem só no "visto", no limite e em quem entra na Equipe do Salve (equipe/{uid}).
 - `node testes/juri.js`: o júri das sugestões (três avaliadores, a maioria decide, bug confirmado vai para a correção

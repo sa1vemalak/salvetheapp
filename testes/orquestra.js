@@ -55,7 +55,9 @@ async function banda(p) {
     window.__sets = [];
     const col = nome => ({ onSnapshot: cb => { if (nome === 'regente') window.__reg = cb; setTimeout(() => cb({ docs: [], docChanges: () => [], metadata: {} }), 0); return () => {}; },
       where() { return this; }, doc: id => ({ get: async () => ({ data: () => null, exists: false }), set: async v => { window.__sets.push([nome, id, v]); }, update: async v => { window.__updates.push([nome, id, v]); } }) });
-    window.SALVE = Object.assign(window.SALVE || {}, { ctx: () => ({ band: 'b', show: 's', role: 'dono', user: { uid: 'u' }, order: [] }) });
+    // sem os avisos reais do salvetheapp (comunicados) abrindo no meio do teste
+    window.SALVE = Object.assign(window.SALVE || {}, { ctx: () => ({ band: 'b', show: 's', role: 'dono', user: { uid: 'u' }, order: [] }), comunicados: async () => [], novidades: async () => [] });
+    document.querySelectorAll('.novidade').forEach(x => x.remove());
     S.canWrite = true; S.uid = 'u'; S.db = { collection: col };
     setSongs([
       { id: 'metais', title: 'Música dos metais', order: 1, parts: metais.map(([key, name]) => ({ key, name, src: '/x.pdf' })),
@@ -298,7 +300,7 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   await p.waitForTimeout(200);
 
   console.log('Ouvir');
-  await abrir(p, 'sinfonia'); await p.click('#playerBtn'); await p.waitForTimeout(400);
+  await abrir(p, 'sinfonia'); await p.click('#dockOuvir'); await p.waitForTimeout(400);
   const mix = await p.evaluate(() => ({ grupos: [...document.querySelectorAll('#pMix .mixgrp')].map(x => x.textContent), botoes: document.querySelectorAll('#pMix .mixch').length }));
   confere('orquestra: instrumentos do Ouvir separados por naipe', mix.grupos.join('|') === 'Madeiras|Metais|Percussão|Cordas' && mix.botoes === 17, JSON.stringify(mix));
   await foto(p, 'ipad-3-ouvir-orquestra');
@@ -359,26 +361,35 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   const banda2 = extra => p.evaluate(([extra, pessoas]) => { window.__set = [];
     Object.assign(SALVE, { ctx: () => ({ band: 'b', bandName: 'Orquestra', show: 's', user: { uid: 'u' }, order: [], ...extra }), listShows: async () => [], myBands: async () => [],
       members: async () => pessoas, setEstante: async (u, e) => { window.__set.push(['estante', u, e]); }, setLider: async (u, l) => { window.__set.push(['lider', u, l]); } }); }, [extra, pessoas]);
-  await banda2({ role: 'dono' }); await p.click('#bandBtn'); await p.waitForSelector('.bandmodal [data-est="b2"]');
-  const tela2 = await p.evaluate(() => ({ est: document.querySelectorAll('.bandmodal [data-est]').length, lid: [...document.querySelectorAll('.bandmodal [data-lider]')].map(x => x.checked),
-    sua: !!document.querySelector('#bEstante'), opcoes: [...document.querySelector('.bandmodal [data-est="b2"]').options].map(o => o.textContent) }));
-  confere('dono vê a estante e o chefe de naipe de cada pessoa', tela2.est === 3 && tela2.lid.join() === 'false,true,false' && !tela2.sua, JSON.stringify(tela2));
-  confere('as estantes vêm das músicas da banda, com a Grade primeiro', tela2.opcoes[1] === 'Grade (regente)' && tela2.opcoes.includes('Violino II') && tela2.opcoes.includes('Trompete'), tela2.opcoes.join('|'));
+  // aba Banda (interface nova): o dono abre os três pontinhos de cada pessoa; o músico escolhe a própria parte na aba Você
+  const abaBanda = async () => { await p.evaluate(() => document.querySelector('#bandBtn').click()); await p.waitForSelector('#bMembers .bt-row'); await p.waitForTimeout(200); };
+  const fecha = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(200); };
+  await banda2({ role: 'dono' }); await abaBanda();
+  const pontinhos = await p.$$eval('#bMembers [data-pessoa]', xs => xs.map(x => x.dataset.pessoa));
+  await p.click('#bMembers [data-pessoa="a"]'); await p.waitForSelector('.folha [data-lider="a"]');
+  const ana = await p.evaluate(() => ({ lid: document.querySelector('.folha [data-lider="a"]').checked, est: document.querySelector('.folha [data-est="a"]').value }));
+  await fecha();
+  await p.click('#bMembers [data-pessoa="b2"]'); await p.waitForSelector('.folha [data-est="b2"]');
+  const opcoes = await p.$$eval('.folha [data-est="b2"] option', xs => xs.map(o => o.textContent));
+  confere('dono vê os três pontinhos de cada pessoa, com a estante e o chefe de naipe', pontinhos.join() === 'u,a,b2' && ana.lid === true && ana.est === 'violino 1', JSON.stringify({ pontinhos, ana }));
+  confere('as estantes vêm das músicas da banda, com a Grade primeiro', opcoes[1] === 'Grade (regente)' && opcoes.includes('Violino II') && opcoes.includes('Trompete'), opcoes.join('|'));
   await foto(p, 'ipad-4-estantes');
-  await p.click('.bandmodal [data-lider="b2"]'); await p.waitForTimeout(200);
-  confere('chefe de naipe só com estante escolhida', !(await p.$eval('.bandmodal [data-lider="b2"]', e => e.checked)) && !(await p.evaluate(() => window.__set.length)));
-  await p.selectOption('.bandmodal [data-est="b2"]', 'violino 2'); await p.check('.bandmodal [data-lider="b2"]'); await p.waitForTimeout(200);
+  await p.click('.folha [data-lider="b2"]'); await p.waitForTimeout(200);
+  confere('chefe de naipe só com estante escolhida', !(await p.$eval('.folha [data-lider="b2"]', e => e.checked)) && !(await p.evaluate(() => window.__set.length)));
+  await p.selectOption('.folha [data-est="b2"]', 'violino 2'); await p.check('.folha [data-lider="b2"]'); await p.waitForTimeout(200);
   confere('dono marca Bia no Violino II e chefe de naipe', JSON.stringify(await p.evaluate(() => window.__set)) === JSON.stringify([['estante', 'b2', 'violino 2'], ['lider', 'b2', true]]));
-  await p.click('.scrim:not(.novidade)', { position: { x: 5, y: 5 } }); await p.waitForTimeout(300);
-  await banda2({ role: 'musico', estante: '' }); await p.click('#bandBtn'); await p.waitForSelector('#bEstante');
-  confere('músico vê "Sua estante" e não mexe na dos outros', await p.evaluate(() => !document.querySelector('.bandmodal [data-est]') && !document.querySelector('#bEstante').disabled));
+  await fecha();
+  const abaVoce = async () => { await p.evaluate(() => document.querySelector('#tabbar [data-aba="voce"]').click()); await p.waitForSelector('#bEstante'); };
+  await banda2({ role: 'musico', estante: '' }); await abaBanda();
+  const semPontinhos = await p.evaluate(() => !document.querySelector('#bMembers [data-pessoa]'));
+  await abaVoce();
+  confere('músico vê "Sua parte" na aba Você e não mexe na dos outros', semPontinhos && !(await p.$eval('#bEstante', e => e.disabled)));
   await p.selectOption('#bEstante', 'viola'); await p.waitForTimeout(200);
   confere('músico escolhe a própria estante', JSON.stringify(await p.evaluate(() => window.__set)) === JSON.stringify([['estante', 'u', 'viola']]));
   await foto(p, 'ipad-5-sua-estante');
-  await p.click('.scrim:not(.novidade)', { position: { x: 5, y: 5 } }); await p.waitForTimeout(300);
-  await banda2({ role: 'musico', estante: 'violino 1', lider: true }); await p.click('#bandBtn'); await p.waitForSelector('#bEstante');
+  await banda2({ role: 'musico', estante: 'violino 1', lider: true }); await p.evaluate(() => document.querySelector('#tabbar [data-aba="show"]').click()); await abaVoce();
   confere('chefe de naipe não troca a própria estante (só o dono)', await p.$eval('#bEstante', e => e.disabled));
-  await p.click('.scrim:not(.novidade)', { position: { x: 5, y: 5 } }); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('#tabbar [data-aba="show"]').click());
 
   console.log('Regente manda o compasso');
   // o que chega do banco: o documento regente/agora deste show
@@ -387,7 +398,7 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   await ctxDe({ estante: 'violino 2' });
   await p.evaluate(() => { window.__t.S.canWrite = false; window.__t.S.uid = 'u'; window.__t.Regente.init(); });
   await abrir(p, 'metais');
-  confere('o botão Regente aparece na lateral', await p.isVisible('#regBtn'));
+  confere('o botão Regente aparece nas ferramentas (⋯)', await p.$eval('#regBtn', e => !e.hidden));
   await manda({ song: 'sinfonia', bar: 12, by: 'r', nome: 'Regente', t: Date.now() - 20 * 60e3 });
   confere('ao abrir o app, um compasso antigo (20 min) não mexe na tela', (await p.evaluate(() => window.salveApp.currentSong().id)) === 'metais');
   await manda({ song: 'sinfonia', bar: 45, by: 'r', nome: 'Regente', t: Date.now() }); await p.waitForTimeout(1200);
@@ -398,7 +409,7 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   await foto(p, 'ipad-6-segue-regente');
   await manda({ song: 'sinfonia', bar: 46, by: 'u', nome: 'Eu', t: Date.now() + 1 }); await p.waitForTimeout(200);
   confere('o que o próprio aparelho mandou não volta para ele', /compasso 45/.test(await aviso()));
-  await p.click('#regBtn'); await p.waitForSelector('#rgSeguir');
+  await p.click('#dockMais'); await p.waitForTimeout(400); await p.click('#regBtn'); await p.waitForSelector('#rgSeguir');
   confere('músico sem a Grade não vê "Reger"', !(await p.$('#rgReger')) && await p.$eval('#rgSeguir', e => e.checked));
   confere('o painel diz o último compasso mandado', /Sinfonia de teste, compasso 46/.test(await p.textContent('#rgState')), await p.textContent('#rgState'));
   await p.uncheck('#rgSeguir'); await p.click('#rgClose');
@@ -407,7 +418,7 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   await p.evaluate(() => localStorage.setItem('seguirRegente', 'true'));
   // quem toca da Grade rege
   await ctxDe({ estante: 'grade' }); await p.evaluate(() => { window.__sets.length = 0; });
-  await p.click('#regBtn'); await p.waitForSelector('#rgReger');
+  await p.click('#dockMais'); await p.waitForTimeout(400); await p.click('#regBtn'); await p.waitForSelector('#rgReger');
   await p.click('#rgReger'); await p.waitForSelector('.regpill:not(.ouvir)');
   confere('regente (Grade) liga "Reger": aparece a barra Regendo', await p.isVisible('.regpill:not(.ouvir) .pg.pgseg'));
   await p.evaluate(() => window.__t.Regente.mandar(88)); await p.waitForTimeout(200);   // como tocar no compasso 88 da partitura
