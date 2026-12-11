@@ -77,10 +77,30 @@ async function baixarArquivos() {
   const keep = new Set(man.files.map(f => path.join(SITE, f.to || f.path)));
   const walk = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]) : [];
   walk(SITE).filter(f => !keep.has(f)).forEach(f => fs.unlinkSync(f));
+  // the program itself (this file) also gets the new version: new things for the show (the conductor's commands)
+  // arrive with "Atualizar", without downloading the .zip again
+  try {
+    const novo = await get(`${ORIGIN}/local/servidor.js?${Date.now()}`);
+    const compila = t => { try { new (require('vm').Script)(t.replace(/^#!.*/, ''), { filename: 'servidor.js' }); return true; } catch { return false; } };
+    if (novo.startsWith('#!/usr/bin/env node') && novo.includes('salvetheapp, modo local') && novo !== fs.readFileSync(__filename, 'utf8') && compila(novo)) {
+      fs.writeFileSync(__filename + '.novo', novo); fs.renameSync(__filename + '.novo', __filename);
+      console.log('\n  o programa do modo local também foi atualizado (se ele estiver aberto, feche e abra de novo).');
+    }
+  } catch { /* the old program keeps working */ }
   console.log(`\nPronto. Versão ${man.version}. Agora pode usar sem internet.`);
 }
 
 /* ---------------- servidor local (no internet needed) ---------------- */
+// the conductor's command, as any device of the band's network may send it: only these fields, with sane values
+function regente(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+  const song = d.song, bar = d.bar == null ? null : d.bar, t = d.t;
+  if (typeof song !== 'string' || !song || song.length > 120) return null;
+  if (bar !== null && !(Number.isInteger(bar) && bar >= 0 && bar <= 100000)) return null;
+  if (!Number.isFinite(t) || t <= 0) return null;
+  const txt = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+  return { song, bar, by: txt(d.by, 64), nome: txt(d.nome, 80), t: Math.round(t) };
+}
 function ips() {
   return Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
 }
@@ -93,10 +113,11 @@ function serve() {
     process.exit(1);
   }
   const db = JSON.parse(fs.readFileSync(DATA, 'utf8'));
+  delete db.regente;   // the conductor's last bar is only for the show that is happening
   const clients = new Set();
   let saveT = null;
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => {
-    const keep = JSON.parse(JSON.stringify(db)); if (keep.logic) { delete keep.logic.live; delete keep.logic.debug; }
+    const keep = JSON.parse(JSON.stringify(db)); if (keep.logic) { delete keep.logic.live; delete keep.logic.debug; } delete keep.regente;
     fs.writeFile(DATA, JSON.stringify(keep), () => {});
   }, 2000); };
   const broadcast = m => { const line = `data: ${JSON.stringify(m)}\n\n`; clients.forEach(res => res.write(line)); };
@@ -112,18 +133,20 @@ function serve() {
       return;
     }
     if (p === '/api/doc' && req.method === 'POST') {
-      // only the Mac itself may change things
+      // only the Mac itself may change things; the other devices of the band's network only send the conductor's bar
+      // (Regente: song + bar, nothing else, never saved in dados.json)
       const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
-      if (!local) { res.writeHead(403); return res.end(); }
-      let body = ''; req.on('data', c => { body += c; if (body.length > 5e6) req.destroy(); });
+      let body = ''; req.on('data', c => { body += c; if (body.length > (local ? 5e6 : 4e3)) req.destroy(); });
       req.on('end', () => {
         try {
-          const { col, id, data } = JSON.parse(body);
+          let { col, id, data } = JSON.parse(body);
           if (typeof col !== 'string' || typeof id !== 'string') throw new Error('bad');
+          if (col === 'regente') { if (id !== 'agora' || !(data = regente(data))) throw new Error('bad'); }
+          else if (!local) { res.writeHead(403); return res.end(); }
           db[col] = db[col] || {};
           if (data === null) delete db[col][id]; else db[col][id] = data;
           broadcast({ col, id, data });
-          if (!(col === 'logic' && (id === 'live' || id === 'debug'))) save();
+          if (!(col === 'logic' && (id === 'live' || id === 'debug')) && col !== 'regente') save();
           res.writeHead(200); res.end('{}');
         } catch { res.writeHead(400); res.end(); }
       });
