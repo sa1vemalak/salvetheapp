@@ -61,7 +61,7 @@ async function banda(p, papel) {
       { id: 'trechos', title: 'Música com trechos', order: 1, parts: parte, partitura: { xml: '/trechos.musicxml' }, trechos: [{ c: 9, nome: 'Refrão' }, { c: 1, nome: 'Intro' }] },
       { id: 'pagina', title: 'Música com páginas', order: 2, parts: parte, player: { mixes: { tudo: '/x.m4a' }, measures: [[1, 0]] } },
       { id: 'simples', title: 'Música sem mapa', order: 3, parts: parte },
-      { id: 'capa', title: 'Música com capa', order: 4, parts: parte },
+      { id: 'capa', title: 'Música com capa', order: 4, parts: parte, trechos: [{ c: 2, nome: 'B' }] },
     ]);
     document.querySelectorAll('.gate, .novidade').forEach(g => g.remove());
     document.querySelector('#home').hidden = true; document.body.classList.remove('at-home');
@@ -107,7 +107,7 @@ const musica = p => p.evaluate(() => window.salveApp.currentSong().id);
   confere('pedal (←) volta para o trecho anterior (A, 5)', (await ultimo(p)).bar === 5);
   await tecla(p, 'PageDown'); await tecla(p, 'PageDown');
   confere('depois do último trecho (sem mapa) o pedal segue compasso a compasso (10)', (await ultimo(p)).bar === 10, JSON.stringify(await ultimo(p)));
-  await p.fill('.regpill.reg input', '16'); await p.click('.regpill.reg .ok'); await p.waitForTimeout(150);
+  await p.evaluate(() => window.__t.Regente.mandar(16)); await p.waitForTimeout(150);
   await tecla(p, 'PageDown'); await p.waitForTimeout(200);
   confere('no último compasso (16, da partitura) o pedal não derruba a música: pede para apertar de novo', await musica(p) === 'trechos' && /Aperte de novo/.test(await p.textContent('.toast')));
   await tecla(p, 'PageDown'); await p.waitForTimeout(300);
@@ -118,12 +118,12 @@ const musica = p => p.evaluate(() => window.salveApp.currentSong().id);
   const nAntes = (await enviados(p)).length;
   await tecla(p, 'ArrowLeft');
   confere('no começo da música, voltar não manda nada', (await enviados(p)).length === nAntes);
-  confere('sem trechos a barra diz que o pedal vira a página', /pedal vira a página/.test(await p.textContent('.regpill.reg .trechos')));
+  confere('sem trechos a barra diz como marcar', /toque em \+ para marcar/.test(await p.textContent('.regpill.reg .trechos')));
   await tecla(p, 'ArrowRight');
   confere('pedal vai para o 1º compasso da página 2 (9)', (await ultimo(p)).bar === 9, JSON.stringify(await ultimo(p)));
   await tecla(p, ' ');
   confere('espaço: página 3 (17)', (await ultimo(p)).bar === 17);
-  await p.fill('.regpill.reg input', '12'); await p.click('.regpill.reg .ok'); await p.waitForTimeout(150);
+  await p.evaluate(() => window.__t.Regente.mandar(12)); await p.waitForTimeout(150);
   await tecla(p, 'ArrowUp');
   confere('no meio da página, voltar vai para o alto dela (12 → 9)', (await ultimo(p)).bar === 9, JSON.stringify(await ultimo(p)));
   await tecla(p, 'ArrowUp');
@@ -156,10 +156,10 @@ const musica = p => p.evaluate(() => window.salveApp.currentSong().id);
   await tecla(p, 'ArrowRight');
   confere('escrevendo em outro campo, as setas não mandam nada', (await enviados(p)).length === n);
   await p.evaluate(() => document.querySelector('#outro').remove());
-  await p.focus('.regpill.reg input'); await tecla(p, 'PageDown');
-  confere('com o número do compasso em foco, o PageDown do pedal ainda funciona', (await enviados(p)).length === n + 1);
+  await p.focus('.regpill.reg .prox'); await tecla(p, 'PageDown');
+  confere('com um botão da barra em foco, o PageDown do pedal ainda funciona (e não aperta o botão)', (await enviados(p)).length === n + 1 && await musica(p) === 'simples');
   await p.evaluate(() => document.querySelector('#regBtn').click()); await p.waitForSelector('#rgReger');
-  confere('o painel do Regente explica o pedal', /Pedal de virar página/.test(await p.textContent('.modal')));
+  confere('o painel do Regente explica o pedal', /Página › passam a página de todos/.test(await p.textContent('.modal')) && /Pedal de virar página/.test(await p.textContent('.modal')));
   n = (await enviados(p)).length; await tecla(p, 'ArrowRight');
   confere('com uma janela aberta o pedal não manda nada', (await enviados(p)).length === n);
   await p.click('#rgClose');
@@ -168,15 +168,32 @@ const musica = p => p.evaluate(() => window.salveApp.currentSong().id);
 
   console.log('Páginas sem caixas e anacruse');
   await p.evaluate(() => window.__t.Regente.setReger(true)); await abrir(p, 'capa'); await p.waitForTimeout(300);
+  const onde = () => p.textContent('.regpill.reg .onde');
+  confere('no começo de uma música com o mapa a barra diz "pág. 1 de 2"', await onde() === 'pág. 1 de 2', await onde());
+  n = (await enviados(p)).length; await p.click('.regpill.reg .pg.ant'); await p.waitForTimeout(150);
+  confere('‹ Página no começo da música não manda nada', (await enviados(p)).length === n);
+  await p.click('.regpill.reg .pg.pgseg'); await p.waitForTimeout(150);
+  confere('Página › (botão grande) vai para a 1ª página com compassos: "pág. 1 de 2" e aviso "Página 1 mandada"', (await ultimo(p)).bar === 1 && await onde() === 'pág. 1 de 2' && /Página 1 mandada para todos/.test(await p.textContent('.toast')), await onde());
+  await p.click('.regpill.reg .pg.pgseg'); await p.waitForTimeout(150);
+  confere('Página › de novo: pula a página sem compassos, compasso 3, "pág. 2 de 2"', (await ultimo(p)).bar === 3 && await onde() === 'pág. 2 de 2', await onde());
+  await p.click('.regpill.reg .pg.pgseg'); await p.waitForTimeout(150);
+  confere('Página › na última página da última música não troca nada e avisa', (await ultimo(p)).bar === 3 && /Fim da última música/.test(await p.textContent('.toast')));
+  await p.click('.regpill.reg .pg.ant'); await p.click('.regpill.reg .pg.ant'); await p.waitForTimeout(150);
+  confere('‹ Página volta (1) e a barra diz "pág. 1 de 2"', (await ultimo(p)).bar === 1 && await onde() === 'pág. 1 de 2', await onde());
+  n = (await enviados(p)).length; await p.focus('.regpill.reg .pg.pgseg'); await tecla(p, ' '); await p.waitForTimeout(150);
+  confere('espaço do pedal com Página › em foco manda uma vez só', (await enviados(p)).length === n + 1 && (await ultimo(p)).bar === 3);
+  await abrir(p, 'simples');
+  confere('sem o mapa e sem compasso mandado a barra diz "início"; depois "compasso N"', await onde() === 'início' && (await p.click('.regpill.reg .pg.pgseg'), await p.waitForTimeout(150), await onde()) === 'compasso 1', await onde());
+  await abrir(p, 'capa');
   await tecla(p, 'ArrowRight');
   confere('música com capa: o 1º toque vai para a 1ª página com compassos (compasso 1)', (await ultimo(p)).bar === 1, JSON.stringify(await ultimo(p)));
   await tecla(p, 'ArrowRight');
-  confere('página sem compassos (desenho) é pulada: da página 2 vai para a 4 (compasso 3)', (await ultimo(p)).bar === 3 && await musica(p) === 'capa', JSON.stringify(await ultimo(p)));
+  confere('com o mapa, Página › vira a página mesmo com trechos, e pula a página sem compassos: da página 2 vai para a 4 (compasso 3)', (await ultimo(p)).bar === 3 && await musica(p) === 'capa', JSON.stringify(await ultimo(p)));
   await tecla(p, 'ArrowLeft');
   n = (await enviados(p)).length; await tecla(p, 'ArrowLeft');
   confere('no começo da primeira página com compassos, voltar não manda nada', (await enviados(p)).length === n && (await ultimo(p)).bar === 1);
   await abrir(p, 'pagina'); await p.waitForTimeout(300);
-  await p.fill('.regpill.reg input', '0'); await p.click('.regpill.reg .ok'); await p.waitForTimeout(300);
+  await p.evaluate(() => window.__t.Regente.mandar(0)); await p.waitForTimeout(300);
   confere('compasso 0 (anacruse) marca o primeiro compasso da parte', await p.evaluate(() => !!document.querySelector('.follow')) && (await ultimo(p)).bar === 0);
   await p.click('.regpill.reg .x');
 
@@ -268,14 +285,14 @@ const musica = p => p.evaluate(() => window.salveApp.currentSong().id);
     confere('no modo local um iPad da rede pode reger', !!(await ipadA.$('#rgReger')) && /Sem internet/.test(await ipadA.textContent('.modal')));
     await ipadA.click('#rgReger'); await ipadA.waitForSelector('.regpill.reg');
     await ipadA.evaluate(() => { const s = document.querySelector('#song'); s.value = 'dois'; s.dispatchEvent(new Event('change')); }); await ipadA.waitForTimeout(400);
-    await ipadA.fill('.regpill.reg input', '7'); await ipadA.click('.regpill.reg .ok');
+    await ipadA.click('.regpill.reg .pg.pgseg');
     await ipadB.waitForSelector('.regpill.ouvir', { timeout: 5000 }).catch(() => {});
     const av = await ipadB.textContent('.regpill.ouvir').catch(() => '');
-    confere('o outro iPad vai para a mesma música e compasso, sem internet', await ipadB.evaluate(() => window.salveApp.currentSong().id) === 'dois' && /compasso 7/.test(av), av);
+    confere('o outro iPad vai para a mesma música e compasso, sem internet', await ipadB.evaluate(() => window.salveApp.currentSong().id) === 'dois' && /compasso 1\b/.test(av), av);
     confere('o regente vê "mandado para todos"', /mandado para todos/.test(await ipadA.textContent('.toast')));
     await foto(ipadB, 'local-ipad-segue');
     await ipadA.waitForTimeout(2500);
-    confere('o comando do regente não fica guardado no dados.json', JSON.parse(fs.readFileSync(path.join(dir, 'dados.json'), 'utf8')).regente?.agora?.bar !== 7);
+    confere('o comando do regente não fica guardado no dados.json', JSON.parse(fs.readFileSync(path.join(dir, 'dados.json'), 'utf8')).regente?.agora?.bar === 99);
     proc.kill(); fs.rmSync(dir, { recursive: true, force: true });
   }
 
