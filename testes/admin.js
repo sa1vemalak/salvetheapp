@@ -1,6 +1,6 @@
 // Teste do painel de admin na tela (rápido, sem Firebase): o ícone pequeno no canto da tela inicial só aparece para o
 // dono do app (com o número de cadastros novos); a página admin.html mostra resumo, cadastros novos (marcar como visto),
-// pessoas e frequência, quem entra na Equipe do Salve (e o ícone dela na tela inicial), bandas e custo, sugestões, códigos de acesso e relatórios em planilha, no iPad e no celular.
+// pessoas e frequência, quem entra na Equipe do Salve (e a linha dela na aba Você), bandas e custo, sugestões, códigos de acesso e relatórios em planilha, no iPad e no celular.
 //   node testes/admin.js            (FOTOS=pasta para salvar os prints)
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -65,26 +65,27 @@ const foto = (p, n, full) => FOTOS ? p.screenshot({ path: path.join(FOTOS, n), f
   const b = await chromium.launch(), erros = [];
   const visivel = (p, sel) => p.$eval(sel, e => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0).catch(() => false);
 
-  console.log('Tela inicial: o ícone do painel');
+  // interface nova (dez/2026): o painel de admin e a Equipe do Salve ficam na aba Você, numa linha cada (antes eram ícones no canto)
+  const abaVoce = p => p.evaluate(() => document.querySelector('#tabbar [data-aba="voce"]').click());
+  console.log('Aba Você: o painel de admin');
   for (const [nome, resp] of [['não admin', null], ['dono', { admin: true, novos: 2 }]]) {
     const ctx = await b.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2 }); const p = await ctx.newPage(); p.on('pageerror', e => erros.push('home: ' + e.stack));
     await p.goto(url); await p.waitForFunction(() => window.__t, null, { timeout: 15000 });
     await p.evaluate(async r => { document.querySelectorAll('.modal,.scrim,.gate').forEach(x => x.remove()); document.body.classList.add('at-home'); document.getElementById('home').hidden = false;
       window.SALVE = window.SALVE || {}; window.SALVE.novosCadastros = async () => r; await window.__t.AdminIcone.ver(); }, resp);
-    await p.waitForTimeout(150);
-    if (!resp) confere('quem não é admin não vê o ícone', !(await visivel(p, '#adminBtn')));
+    await abaVoce(p); await p.waitForTimeout(150);
+    confere(`${nome}: nenhum ícone solto no canto da tela inicial`, await p.evaluate(() => !document.querySelector('body > #adminBtn')));
+    if (!resp) confere('quem não é admin não vê "Painel de admin"', !(await visivel(p, '#adminBtn')));
     else {
-      confere('o dono vê o ícone pequeno no canto de baixo', await visivel(p, '#adminBtn') && await p.$eval('#adminBtn', e => { const r = e.getBoundingClientRect(); return r.width <= 40 && r.bottom > innerHeight - 30 && r.right > innerWidth - 30; }));
+      confere('o dono vê "Painel de admin" na aba Você', await visivel(p, '#tabVoce #adminBtn') && /Painel de admin/.test(await p.textContent('#adminBtn')));
       confere('com o número de cadastros novos', (await p.textContent('#adminPonto')) === '2' && await visivel(p, '#adminPonto'));
       confere('leva para admin.html', (await p.getAttribute('#adminBtn', 'href')) === 'admin.html');
-      await foto(p, 'ipad-0-icone-tela-inicial.png');
-      const clip = await p.$eval('#adminBtn', e => { const r = e.getBoundingClientRect(); return { x: r.x - 140, y: r.y - 80, width: 200, height: 120 }; });
-      if (FOTOS) await p.screenshot({ path: path.join(FOTOS, 'icone-zoom.png'), clip });
+      await foto(p, 'ipad-0-aba-voce-admin.png');
     }
     await ctx.close();
   }
 
-  console.log('Tela inicial: o ícone "Equipe do Salve"');
+  console.log('Aba Você: "Equipe do Salve"');
   for (const [nome, team, adm] of [['fora da equipe', false, null], ['marcado na equipe (Caio Brandão)', true, null], ['dono', true, { admin: true, novos: 0 }]]) {
     for (const [aparelho, opc] of [['iPad', { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2 }], ['celular', devices['iPhone 13']]]) {
       const ctx = await b.newContext(opc); const p = await ctx.newPage(); p.on('pageerror', e => erros.push('home equipe: ' + e.stack));
@@ -92,15 +93,12 @@ const foto = (p, n, full) => FOTOS ? p.screenshot({ path: path.join(FOTOS, n), f
       await p.evaluate(async ([team, adm]) => { document.querySelectorAll('.modal,.scrim,.gate').forEach(x => x.remove()); document.body.classList.add('at-home'); document.getElementById('home').hidden = false;
         window.SALVE = window.SALVE || {}; window.SALVE.novosCadastros = async () => adm; window.SALVE.teamState = async () => ({ team, admin: !!adm });
         await window.__t.AdminIcone.ver(); await window.__t.EquipeIcone.ver(); }, [team, adm]);
-      await p.waitForTimeout(150);
+      await abaVoce(p); await p.waitForTimeout(150);
       const v = await visivel(p, '#equipeBtn');
-      if (!team) { confere(`${aparelho}: ${nome} não vê o ícone`, !v); await ctx.close(); continue; }
-      confere(`${aparelho}: ${nome} vê o ícone "Equipe do Salve"`, v && (await p.textContent('#equipeBtn')).trim() === 'Equipe do Salve' && (await p.getAttribute('#equipeBtn', 'href')) === 'equipe.html');
-      confere(`${aparelho}: o ícone fica inteiro na tela e não cobre os outros`, await p.evaluate(() => {
-        const r = document.getElementById('equipeBtn').getBoundingClientRect(), dentro = r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
-        const toca = id => { const e = document.getElementById(id); if (!e || getComputedStyle(e).display === 'none') return false; const o = e.getBoundingClientRect();
-          return !(o.right <= r.left || o.left >= r.right || o.bottom <= r.top || o.top >= r.bottom); };
-        return dentro && !toca('adminBtn') && !toca('temaBtn'); }));
+      if (!team) { confere(`${aparelho}: ${nome} não vê "Equipe do Salve"`, !v); await ctx.close(); continue; }
+      confere(`${aparelho}: ${nome} vê "Equipe do Salve" na aba Você`, v && (await p.textContent('#equipeBtn')).trim() === 'Equipe do Salve' && (await p.getAttribute('#equipeBtn', 'href')) === 'equipe.html');
+      confere(`${aparelho}: a linha fica inteira na tela, com 44 px ou mais`, await p.evaluate(() => {
+        const r = document.getElementById('equipeBtn').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 44; }));
       await foto(p, `equipe-${aparelho === 'iPad' ? 'ipad' : 'celular'}-${adm ? 'dono' : 'parceiro'}.png`);
       await ctx.close();
     }

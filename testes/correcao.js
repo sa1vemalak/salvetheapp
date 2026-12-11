@@ -18,7 +18,7 @@ const out = __dirname + '/../shots/';
     await p.waitForSelector('#doAdd', { state: 'detached', timeout: 60000 }); });
   await step('robô gera o áudio', async () => {
     await p.click('.songrow'); await p.waitForTimeout(1000);
-    if ((await p.getAttribute('#playerBtn', 'aria-pressed')) !== 'true') await p.click('#playerBtn');
+    if ((await p.getAttribute('#dockOuvir', 'aria-pressed')) !== 'true') await p.click('#dockOuvir');
     await p.waitForFunction(() => !document.querySelector('#pControls').hidden, null, { timeout: 15 * 60e3 }); });
   const song = () => p.evaluate(async () => (await (await window.claude.use('db')).collection('songs').doc('teste-do-robo').get()).data());
   const lidoAntes = (await song()).player.lido;

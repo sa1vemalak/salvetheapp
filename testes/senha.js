@@ -18,15 +18,15 @@ const out = __dirname + '/../shots/';
     await p.fill('input[aria-label="Nome da banda"]', 'ZZ Banda Um'); await p.click('text=Criar banda');
     await p.waitForSelector('.gate', { state: 'detached', timeout: 20000 }); await p.waitForTimeout(1500); });
   await step('Banda › Criar outra banda abre a escolha', async () => {
-    await p.click('#homeBand'); await p.click('#bNewBand');
+    await p.click('#tabbar [data-aba="banda"]'); await p.click('#bMenu'); await p.click('.folha .mi:has-text("Criar outra banda")');
     await p.waitForSelector('text=Suas bandas', { timeout: 20000 }); await p.screenshot({ path: out + 'outra-banda.png' }); });
   await step('criar segunda banda', async () => {
     await p.fill('input[aria-label="Nome da banda"]', 'ZZ Banda Dois'); await p.click('text=Criar banda');
     await p.waitForSelector('.gate', { state: 'detached', timeout: 20000 }); await p.waitForTimeout(1000);
     console.log('      -> aberta:', await p.evaluate(() => SALVE.ctx().bandName || SALVE.ctx().band)); });
   await step('trocar de banda lista as duas', async () => {
-    await p.click('#homeBand'); await p.click('#bOther'); await p.waitForSelector('text=Suas bandas');
-    console.log('      ->', (await p.$$eval('.gate-item b', e => e.map(x => x.textContent))).join(' | ')); });
+    await p.click('#tabbar [data-aba="banda"]'); await p.click('#bTrocar'); await p.waitForSelector('.folha .fmenu');
+    console.log('      ->', (await p.$$eval('.folha .mi > span', e => e.map(x => x.textContent))).join(' | ')); await p.click('.folha .fx:not(.vazio)'); });
   await step('sair e entrar de novo com a senha', async () => {
     await p.click('.gate-foot .gate-link'); await p.waitForSelector('.gate-tabs', { timeout: 15000 });
     await p.fill('input[type=email]', mail); await p.fill('input[type=password]', 'teste12345'); await p.click('.gate-btn.primary');

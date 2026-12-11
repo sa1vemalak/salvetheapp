@@ -34,7 +34,7 @@ const out = __dirname + '/../shots/';
     await p.reload(); await p.waitForTimeout(3000); });
   await step('abrir o Caio e perguntar', async () => {
     await p.click('.home button:has-text("Música A")'); await p.waitForTimeout(800);
-    await p.click('#caioBtn'); await p.waitForSelector('.caio-hints'); await p.screenshot({ path: out + 'caio-vazio.png' });
+    await p.click('#dockMais'); await p.click('#caioBtn'); await p.waitForSelector('.caio-hints'); await p.screenshot({ path: out + 'caio-vazio.png' });
     await p.fill('#caioTxt', 'faz uns ajustes de teste'); await p.click('#caioGo');
     await p.waitForSelector('.caio-prop', { timeout: 15000 });
     console.log('      -> enviado:', JSON.stringify(sent).slice(0, 160)); await p.screenshot({ path: out + 'caio-proposta.png' }); });

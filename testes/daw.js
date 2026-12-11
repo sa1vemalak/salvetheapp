@@ -41,7 +41,9 @@ async function banda(p) {
     const props = [{ id: 'p1', status: 'aberta', autor: 'lu', nome: 'Lu', musica: 'ceu', parte: 'trumpet', criadoEm: agora - 1e5 }];
     const col = nome => ({ onSnapshot: cb => { setTimeout(() => cb({ docs: (nome === 'jobs' ? jobs : nome === 'propostas' ? props : []).map(d => ({ id: d.id, data: () => d })), docChanges: () => [], metadata: {} }), 0); return () => {}; },
       where() { return this; }, doc: () => ({ get: async () => ({ data: () => null, exists: false }), set: async () => {}, update: async () => {} }) });
-    window.SALVE = Object.assign(window.SALVE || {}, { ctx: () => ({ band: 'b', show: 's', role: 'dono', user: { uid: 'u' }, order: [] }) });
+    // sem os avisos reais do salvetheapp (comunicados) abrindo no meio do teste
+    window.SALVE = Object.assign(window.SALVE || {}, { ctx: () => ({ band: 'b', show: 's', role: 'dono', user: { uid: 'u' }, order: [] }), comunicados: async () => [], novidades: async () => [] });
+    document.querySelectorAll('.novidade').forEach(x => x.remove());
     S.canWrite = true; S.uid = 'u'; S.db = { collection: col };
     setSongs(['Céu Azul', 'Teu Popô', 'Era uma Vez', 'Paris', 'Sobre Nós', 'Capricorniana'].map((title, i) =>
       ({ id: ['ceu', 'popo', 'era', 'paris', 'sobre', 'capri'][i], title, order: i + 1, parts: partes })));

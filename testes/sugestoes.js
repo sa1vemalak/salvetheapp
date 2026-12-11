@@ -41,8 +41,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR
 
   console.log('Computador: pelo menu');
   let { p, ctx } = await abre('pc', { viewport: { width: 1280, height: 800 } });
-  confere('a tela inicial tem "Sugerir melhoria"', await visivel(p, '#homeSugerir'));
-  await p.click('#homeSugerir'); await p.waitForSelector('.modal.sug');
+  await p.click('#tabbar [data-aba="voce"]');
+  confere('a aba Você tem "Sugerir melhoria"', await visivel(p, '#tabVoce #sugerirSide'));
+  await p.click('#sugerirSide'); await p.waitForSelector('.modal.sug');
   confere('abre já em "Ideia de melhoria"', await p.$eval('#sgTipo [data-k="melhoria"]', e => e.getAttribute('aria-pressed') === 'true'));
   confere('a dica de problema fica escondida na ideia', !(await visivel(p, '#sgPassos')));
   confere('mostra o que vai junto (tela e aparelho)', /Tela inicial/.test(await p.textContent('.sug .vai')) && /tela 1280×800/.test(await p.textContent('.sug .vai')), await p.textContent('.sug .vai'));
@@ -63,8 +64,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR
   confere('a janela fecha e agradece', !(await p.$('.modal.sug')) && /Obrigado/.test(await p.textContent('.toast')));
   // fora da tela inicial (na partitura), pelo menu da esquerda
   await p.evaluate(() => { document.body.classList.remove('at-home'); document.getElementById('home').hidden = true; });
-  confere('o menu tem "Sugerir melhoria"', await visivel(p, '#sugerirSide'));
-  await p.click('#sugerirSide'); await p.waitForSelector('.modal.sug');
+  await p.click('#sideRBtn'); await p.waitForTimeout(300);
+  confere('o ⋯ da música tem "Sugerir melhoria"', await visivel(p, '#sugerirAqui'));
+  await p.click('#sugerirAqui'); await p.waitForSelector('.modal.sug');
   confere('na partitura, "vai junto" diz Partitura', /Partitura/.test(await p.textContent('.sug .vai')), await p.textContent('.sug .vai'));
   confere('abre de novo limpo (sem o print de antes)', !(await p.$('#sgFotoV img')) && (await p.inputValue('#sgTexto')) === '');
   await p.keyboard.press('Escape');
@@ -72,7 +74,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR
   // a JavaScript error on the page goes with the next report
   await p.evaluate(() => setTimeout(() => { throw new Error('quebrou de propósito'); }));
   await p.waitForTimeout(100);
-  await p.click('#sugerirSide'); await p.fill('#sgTexto', 'Ideia: mostrar as letras de ensaio maiores'); await p.click('#sgEnvia');
+  await p.click('#sideRBtn'); await p.waitForTimeout(300); await p.click('#sugerirAqui'); await p.fill('#sgTexto', 'Ideia: mostrar as letras de ensaio maiores'); await p.click('#sgEnvia');
   await p.waitForFunction(() => window.__enviadas.length === 2);
   const e2 = (await p.evaluate(() => window.__enviadas))[1];
   confere('ideia vai como melhoria, sem print', e2.tipo === 'melhoria' && !e2.foto);

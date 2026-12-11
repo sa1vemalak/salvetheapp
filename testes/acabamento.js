@@ -41,7 +41,9 @@ async function banda(p) {
     const props = [{ id: 'p1', status: 'aberta', autor: 'lu', nome: 'Lu', musica: 'ceu', parte: 'trumpet', criadoEm: agora - 1e5 }];
     const col = nome => ({ onSnapshot: cb => { setTimeout(() => cb({ docs: (nome === 'jobs' ? jobs : nome === 'propostas' ? props : []).map(d => ({ id: d.id, data: () => d })), docChanges: () => [], metadata: {} }), 0); return () => {}; },
       where() { return this; }, doc: () => ({ get: async () => ({ data: () => null, exists: false }), set: async () => {}, update: async () => {} }) });
-    window.SALVE = Object.assign(window.SALVE || {}, { ctx: () => ({ band: 'b', show: 's', role: 'dono', user: { uid: 'u' }, order: [] }) });
+    // sem os avisos reais do salvetheapp (comunicados) abrindo no meio da medida
+    window.SALVE = Object.assign(window.SALVE || {}, { ctx: () => ({ band: 'b', show: 's', role: 'dono', user: { uid: 'u' }, order: [] }), comunicados: async () => [], novidades: async () => [] });
+    document.querySelectorAll('.novidade').forEach(x => x.remove());
     S.canWrite = true; S.uid = 'u'; S.db = { collection: col };
     setSongs(['Céu Azul', 'Teu Popô', 'Era uma Vez', 'Paris', 'Sobre Nós', 'Capricorniana'].map((title, i) =>
       ({ id: ['ceu', 'popo', 'era', 'paris', 'sobre', 'capri'][i], title, order: i + 1, parts: partes })));
@@ -90,8 +92,9 @@ const medir = (p, onde) => p.evaluate((onde) => {
       if (tema === 'claro') await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
       await banda(p);
       const telas = [];
-      if (disp === 'celular') { await p.click('#sideRBtn'); await p.waitForTimeout(600); telas.push(['ferramentas', await medir(p)]); await p.click('#playerBtn'); await p.waitForTimeout(600); telas.push(['player', await medir(p)]); }
-      else { await p.click('#playerBtn'); await p.waitForTimeout(400); telas.push(['player', await medir(p)]); }
+      telas.push(['música', await medir(p)]);
+      await p.click('#dockMais'); await p.waitForTimeout(600); telas.push(['ferramentas (⋯)', await medir(p)]);
+      await p.click('#playerBtn'); await p.waitForTimeout(600); telas.push(['player', await medir(p)]);
       if (FOTOS) await p.screenshot({ path: path.join(FOTOS, `${disp}-${tema}.png`) });
       for (const [t, m] of telas) {
         const peq = m.pequenos.filter(x => !PODE.test(x.txt) && !zoomOk(x));
