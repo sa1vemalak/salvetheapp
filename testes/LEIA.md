@@ -16,6 +16,9 @@
   o músico vê o nome do trecho, a barra no celular e o modo local (sem internet) com o `servidor.js` de verdade. `FOTOS=pasta` salva os prints.
 - `node testes/daw.js`: Ferramentas › Seguir a DAW › os guias da DAW (cada DAW, Mac e Windows, o .txt) e da rede local (o .zip
   do modo local com programa, atalhos e dados). `FOTOS=pasta` salva os prints e os .txt.
+- `node testes/nova_real.js` (FULL, com os emuladores do Firebase; preparo no começo do arquivo): o app de verdade, de ponta a ponta,
+  com conta, banda e músicas novas, tirando um print de cada tela da interface nova no iPhone ou no iPad (só prints, para olhar; as
+  conferências automáticas ficam no nova.js). Usa fixos /tmp/emu/fb.js (fb.js do emulador), /tmp/pagina.pdf e a porta 8795.
 - `node testes/nova.js`: a interface nova (abas Show, Banda e Você; a música em tela toda com anterior, Anotar, Ouvir, ⋯ e próxima embaixo; o ⋯ de cada música; o sino dos avisos dos robôs com Ok e Ensaio; a parte no alto; tema claro na aba Você), no iPad
   e no celular. `FOTOS=pasta` salva os prints.
 - `node testes/convite.js`: aba Banda › "+ Convidar alguém" (Toca / Toca e edita, a parte) copia a mensagem pronta (banda,

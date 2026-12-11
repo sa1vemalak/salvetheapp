@@ -101,6 +101,8 @@ const casa = p => p.evaluate(() => document.body.classList.contains('at-home') &
     // o ⋯ da música: todas as ferramentas, por grupo
     await p.click('#dockMais'); await p.waitForTimeout(500);
     confere('o ⋯ abre as ferramentas da música', await p.evaluate(() => document.body.classList.contains('abreR')) && await visivel(p, '#sideR'));
+    confere('Regente diz "seguindo" (e "regendo" quando rege)', await p.evaluate(() => { const b = document.querySelector('#regBtn'), was = [b.hidden, b.getAttribute('aria-pressed'), b.className]; b.hidden = false; b.setAttribute('aria-pressed', 'true'); b.classList.remove('live');
+      const a = getComputedStyle(b, '::after').content; b.classList.add('live'); const c = getComputedStyle(b, '::after').content; b.hidden = was[0]; b.setAttribute('aria-pressed', was[1]); b.className = was[2]; return a === '"seguindo"' && c === '"regendo"'; }));
     confere('o título diz a música e a parte', (await p.textContent('#sideR .side-title')) === 'Céu Azul · Trombone');
     const grupos = await p.$$eval('#sideR .ngrupo', gs => gs.filter(g => !g.hidden).map(g => g.querySelector('.side-h').textContent));
     confere('grupos Tocar, Mudar a partitura, Ver (e Ajuda)', grupos.slice(0, 3).join('|') === 'Tocar|Mudar a partitura|Ver', grupos.join('|'));
@@ -124,6 +126,9 @@ const casa = p => p.evaluate(() => document.body.classList.contains('at-home') &
     // voltar: a aba Show
     await p.click('#voltarBtn'); await p.waitForTimeout(500);
     confere('"voltar" abre a aba Show', await casa(p) && await visivel(p, '#tabbar') && (await p.getAttribute('#tabbar [data-aba="show"]', 'aria-current')) === 'page');
+    confere('o alto da aba Show não fica por cima da setlist', await p.evaluate(() => { const h = document.querySelector('#home .hero').getBoundingClientRect(), w = document.querySelector('#home .setwrap').getBoundingClientRect();
+      return innerWidth >= 860 ? true : h.bottom <= w.top + 1 && [...document.querySelectorAll('#home .hero > *')].every(e => e.getBoundingClientRect().bottom <= w.top + 1); }));
+    confere('nada solto por cima da tela inicial (tema e Instalar não flutuam)', await p.evaluate(() => { document.body.classList.add('pode-instalar'); const r = ['#instalarBtn', '#temaBtn'].every(id => getComputedStyle(document.querySelector(id)).display === 'none') && getComputedStyle(document.querySelector('#instalarHome')).position === 'static'; document.body.classList.remove('pode-instalar'); return r; }));
     confere('a setlist tem as 6 músicas, cada uma com ⋯', await p.$$eval('#setlist li .songdots', x => x.length) === 6);
     confere('as abas cabem na tela e têm 44 px', await naTela(p, '#tabbar button'));
     confere('nada das ferramentas aparece por cima da tela inicial', !(await visivel(p, '#dock')) && !(await visivel(p, '#readBtn')));
