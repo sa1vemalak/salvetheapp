@@ -409,13 +409,13 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   await ctxDe({ estante: 'grade' }); await p.evaluate(() => { window.__sets.length = 0; });
   await p.click('#regBtn'); await p.waitForSelector('#rgReger');
   await p.click('#rgReger'); await p.waitForSelector('.regpill:not(.ouvir)');
-  confere('regente (Grade) liga "Reger": aparece a barra Regendo', await p.isVisible('.regpill:not(.ouvir) input'));
-  await p.fill('.regpill:not(.ouvir) input', '88'); await p.click('.regpill:not(.ouvir) .ok'); await p.waitForTimeout(200);
+  confere('regente (Grade) liga "Reger": aparece a barra Regendo', await p.isVisible('.regpill:not(.ouvir) .pg.pgseg'));
+  await p.evaluate(() => window.__t.Regente.mandar(88)); await p.waitForTimeout(200);   // como tocar no compasso 88 da partitura
   let env = await p.evaluate(() => window.__sets.filter(x => x[0] === 'regente'));
   confere('Mandar grava música, compasso, quem e quando', env.length === 1 && env[0][1] === 'agora' && env[0][2].song === 'sinfonia' && env[0][2].bar === 88 && env[0][2].by === 'u' && typeof env[0][2].t === 'number', JSON.stringify(env));
-  await p.click('.regpill:not(.ouvir) [data-d="1"]'); await p.waitForTimeout(200);
+  await p.click('.regpill:not(.ouvir) .pg.ant'); await p.waitForTimeout(200);
   env = await p.evaluate(() => window.__sets.filter(x => x[0] === 'regente').map(x => x[2].bar));
-  confere('› manda o próximo compasso (89)', env.join() === '88,89', env.join());
+  confere('‹ Página sem o mapa de compassos volta um compasso (87)', env.join() === '88,87', env.join());
   const tam = await p.evaluate(() => [...document.querySelectorAll('.regpill:not(.ouvir) button')].every(b => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }));
   confere('botões da barra Regendo com 44 px', tam);
   await foto(p, 'ipad-7-regendo');
