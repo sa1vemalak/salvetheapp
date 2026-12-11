@@ -97,6 +97,9 @@ await t('idx negativo é recusado', assertFails(setDoc(doc(db('maestro'), 'bands
 await t('idx quebrado é recusado', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: 1.5 }))));
 await t('ritmo absurdo (9) é recusado', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: 1, ritmo: 9 }))));
 await t('ritmo em texto é recusado', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: 1, ritmo: '1' }))));
+await t('regente manda onde a banda está no meio do compasso (pos)', assertSucceeds(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: 3, ritmo: 0.5, pos: 7.375 }))));
+await t('pos negativo é recusado', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: 3, pos: -1 }))));
+await t('pos em texto é recusado', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: 3, pos: '7' }))));
 await t('ate grande demais é recusado', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: 1, ate: 999999 }))));
 await t('músico que não está na Grade NÃO manda contagem', assertFails(setDoc(doc(db('vl2'), 'bands/O/shows/S/regente/agora'), reg('vl2', { idx: 1, ritmo: 1 }))));
 await t('regente NÃO manda com a hora errada (1 h no futuro)', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { t: Date.now() + 3600e3 }))));
