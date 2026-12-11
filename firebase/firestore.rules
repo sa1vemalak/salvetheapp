@@ -149,7 +149,7 @@ service cloud.firestore {
         match /regente/{d} {
           allow read: if member(b);
           allow create, update: if d == 'agora' && (editor(b) || conductor(b)) &&
-            request.resource.data.keys().hasOnly(['song', 'bar', 'by', 'nome', 't', 'idx', 'ritmo', 'ate']) &&
+            request.resource.data.keys().hasOnly(['song', 'bar', 'by', 'nome', 't', 'idx', 'ritmo', 'ate', 'pos']) &&
             request.resource.data.keys().hasAll(['song', 'by', 't']) &&
             request.resource.data.song is string && request.resource.data.song.size() > 0 && request.resource.data.song.size() <= 120 &&
             (!('bar' in request.resource.data) || request.resource.data.bar == null ||
@@ -163,7 +163,9 @@ service cloud.firestore {
             (!('ritmo' in request.resource.data) || request.resource.data.ritmo == null ||
              (request.resource.data.ritmo is number && request.resource.data.ritmo >= 0.1 && request.resource.data.ritmo <= 5)) &&
             (!('ate' in request.resource.data) || request.resource.data.ate == null ||
-             (request.resource.data.ate is int && request.resource.data.ate >= 0 && request.resource.data.ate <= 20000));
+             (request.resource.data.ate is int && request.resource.data.ate >= 0 && request.resource.data.ate <= 20000)) &&
+            (!('pos' in request.resource.data) || request.resource.data.pos == null ||
+             (request.resource.data.pos is number && request.resource.data.pos >= 0 && request.resource.data.pos <= 100000));
           allow delete: if editor(b) || conductor(b);
         }
       }

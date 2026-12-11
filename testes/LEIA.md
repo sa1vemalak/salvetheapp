@@ -17,7 +17,7 @@
 - `node testes/regente_conta.js`: a página de todos vira sozinha, pelo compasso. Um aparelho rege lendo a Base (8 compassos por
   página) e outro segue lendo o Sax (5 por página): o regente dá o início (pedal ou ▶ Começar) e cada um vira a própria página.
   Confere a linha do tempo da partitura (andamento, anacruse, repetição com casa 1 e 2), a correção do regente (pedal = começo da
-  página mais perto) que ensina o andamento da banda, a batida do regente (pedal, ● Tempo, nota MIDI e MIDI Clock; fermata),
+  página mais perto) que ensina o andamento da banda, a batida do regente (alguns toques no pedal, ● Tempo, nota MIDI ou MIDI Clock dão o andamento e o app segue sozinho; bater de novo noutro andamento muda o de todos),
   relógios diferentes, música sem andamento, ■ Parar, a barra no celular e o `servidor.js` do modo local. As regras do banco para
   a contagem estão no `regras_orquestra.mjs`. `FOTOS=pasta` salva os prints.
 - `node testes/daw.js`: Ferramentas › Seguir a DAW › os guias da DAW (cada DAW, Mac e Windows, o .txt) e da rede local (o .zip

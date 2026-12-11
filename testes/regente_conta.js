@@ -237,29 +237,36 @@ const onde = p => p.evaluate(() => {
   const bate = async (vezes, ms) => { for (let i = 0; i < vezes; i++) { await reg.keyboard.press('ArrowRight'); await espera(ms); } };
   await bate(1, 250);
   u = await ultimo(reg);
-  confere('o 1º toque é o 1º tempo: manda o início e "até o compasso 2"', u && u.idx === 0 && u.ate === 1 && u.bar === 1, JSON.stringify(u));
+  confere('o 1º toque é o 1º tempo: manda o início (compasso 1)', u && u.idx === 0 && u.ate == null && u.bar === 1, JSON.stringify(u));
   confere('na batida aparece ● Tempo', await reg.isVisible('.regpill.reg .tempo'));
-  await bate(15, 250);   // 4 bars
-  let docs = (await enviados(reg)).slice(n1);
+  await bate(3, 250);   // 4 taps, half the speed of the audio
+  docs = (await enviados(reg)).slice(n1);
   u = docs[docs.length - 1];
-  confere('a cada compasso (1º tempo) o regente manda onde a banda está', docs.length >= 3 && docs.slice(1).every(d => d.idx != null && d.ate > d.idx), JSON.stringify(docs.map(d => [d.bar, d.idx, d.ate, d.ritmo])));
-  confere('o andamento do regente vem das batidas (metade do áudio: ritmo ~0,5)', u && Math.abs(u.ritmo - 0.5) < 0.06, JSON.stringify(u));
+  confere('alguns toques dão o andamento (metade do áudio: ritmo ~0,5) e ele vai para todos', u && Math.abs(u.ritmo - 0.5) < 0.06 && u.ate == null, JSON.stringify(docs.map(d => [d.bar, d.idx, d.ritmo])));
+  confere('compassos curtos: o comando leva t = começo do compasso (o app de antes entende igual) e pos = esse começo', docs.every(d => d.pos === d.idx * 0.5), JSON.stringify(docs.map(d => [d.idx, d.pos])));
+  let nSo = (await enviados(reg)).length;
+  await espera(2200);   // nobody taps: the count goes on by itself (1 bar per second now)
   r = await onde(reg); s = await onde(sax);
-  confere('regente e Sax no compasso 4', r.bar === 4 && s.bar === 4, JSON.stringify([r, s]));
-  await espera(2500);   // a fermata: nobody beats
+  confere('sem bater mais, a contagem segue sozinha no andamento pego (compasso 3 ou 4)', r.bar >= 3 && r.bar <= 4, JSON.stringify(r));
+  confere('o Sax segue junto, sem o regente mandar nada', Math.abs(s.bar - r.bar) <= 1 && (await enviados(reg)).length === nSo, JSON.stringify([s, (await enviados(reg)).length - nSo, await sax.evaluate(() => window.__t.Regente.conta), await reg.evaluate(() => window.__t.Regente.conta), (await enviados(reg)).slice(-3)]));
+  const antesMud = r.bar;
+  await bate(6, 125);   // the conductor speeds up: back to the audio's tempo
+  await espera(500); u = await ultimo(reg);
+  confere('bater de novo noutro andamento muda o de todos (ritmo ~1)', u && Math.abs(u.ritmo - 1) < 0.12, JSON.stringify(u));
+  const nT = (await enviados(reg)).length; await reg.click('.regpill.reg .tempo'); await espera(100);
+  confere('● Tempo também é batida (um toque só, no tempo, não muda o andamento)', (await ultimo(reg)).ritmo === u.ritmo || (await enviados(reg)).length === nT);
+  await espera(600);   // the last change goes out (at most twice a second)
+  nSo = (await enviados(reg)).length;
+  await espera(1500);   // 3 bars at the new tempo
   r = await onde(reg); s = await onde(sax);
-  confere('fermata: sem batida, todos esperam (o regente no compasso 4, o Sax não passa do 5)', r.bar === 4 && s.bar >= 4 && s.bar <= 5, JSON.stringify([r, s]));
-  await bate(4, 120);   // faster now
-  await reg.click('.regpill.reg .tempo'); await espera(150);
-  r = await onde(reg);
-  confere('acelerou: ● Tempo também é batida e o compasso 6 chega', r.bar === 6, JSON.stringify(r));
-  await espera(400);
-  confere('o Sax chega no 6 também', (await onde(sax)).bar === 6, JSON.stringify([await onde(sax), (await enviados(reg)).slice(-4).map(d => [d.bar, d.idx, d.ate, d.ritmo, d.t % 100000]), await sax.evaluate(() => window.__t.Regente.conta)]));
+  confere('no andamento novo a contagem anda mais rápido, sozinha', r.bar >= antesMud + 3, JSON.stringify([antesMud, r]));
+  confere('…e o Sax continua junto', Math.abs(s.bar - r.bar) <= 1 && (await enviados(reg)).length === nSo, JSON.stringify([r, s, (await enviados(reg)).length - nSo, await sax.evaluate(() => window.__t.Regente.conta), await reg.evaluate(() => window.__t.Regente.conta), (await enviados(reg)).slice(-3).map(d => [d.bar, d.idx, d.pos, d.ritmo, d.t % 100000])]));
+  await reg.evaluate(() => window.__t.Regente.mandar(1)); await espera(100);
   await reg.click('.regpill.reg .pg.pgseg'); await espera(200);
   u = await ultimo(reg);
-  confere('Página › na batida vai para a página seguinte da Base (compasso 9)', u.bar === 9 && u.idx === 8 && u.ate === 9, JSON.stringify(u));
-  await reg.keyboard.press('ArrowRight'); await espera(100);
-  confere('…e a batida continua dali (2º tempo do compasso 9)', (await onde(reg)).bar === 9);
+  confere('Página › na batida vai para a página seguinte da Base (compasso 9)', u.bar === 9 && u.idx === 8, JSON.stringify(u));
+  await espera(300);
+  confere('…e a contagem continua dali', (await onde(reg)).bar >= 9);
 
   console.log('Pulsos MIDI (Chrome/Edge)');
   await reg.evaluate(() => {
@@ -275,9 +282,9 @@ const onde = p => p.evaluate(() => {
   await reg.click('#rgMidi'); await reg.waitForTimeout(200);
   confere('Ligar MIDI mostra de onde vem', /Pedal MIDI/.test(await reg.textContent('#rgMidiTxt')));
   await reg.click('#rgClose');
-  for (let i = 0; i < 8; i++) { await reg.evaluate(() => window.__midi([0x90, 60, 100])); await reg.evaluate(() => window.__midi([0x80, 60, 0])); await espera(125); }
+  for (let i = 0; i < 6; i++) { await reg.evaluate(() => window.__midi([0x90, 60, 100])); await reg.evaluate(() => window.__midi([0x80, 60, 0])); await espera(125); }
   r = await onde(reg);
-  confere('8 notas MIDI = 8 tempos: compasso 2', r.bar === 2, JSON.stringify(r));
+  confere('6 notas MIDI = 6 tempos: compasso 2', r.bar === 2, JSON.stringify(r));
   await reg.evaluate(() => window.__t.Regente.pararConta(true)); await abrir(reg, 'aovivo');
   await reg.evaluate(() => { window.__midi([0xFA]); for (let i = 0; i < 24 * 5; i++) window.__midi([0xF8]); });
   await espera(250); r = await onde(reg);
@@ -304,9 +311,10 @@ const onde = p => p.evaluate(() => {
   await abrir(reg, 'cinco');
   n1 = (await enviados(reg)).length;
   for (let i = 0; i < 6; i++) { await reg.keyboard.press('ArrowRight'); await espera(130); }
-  await espera(600);   // a bar shorter than half a second goes out a moment later
+  await espera(900);
   docs = (await enviados(reg)).slice(n1);
-  confere('em 5/8 (2,5 semínimas) os tempos não caem no começo do compasso, mas cada compasso novo é mandado (1, 2, 3)', docs.map(d => d.bar).join() === '1,2,3', JSON.stringify(docs.map(d => [d.bar, d.idx, d.ate])));
+  r = await onde(reg);
+  confere('em 5/8 (2,5 semínimas por compasso) os toques dão o andamento e a contagem segue sozinha', docs.length >= 2 && docs.every(d => d.idx != null) && Math.abs(docs[docs.length - 1].ritmo - 1.54) < 0.2 && r.bar >= 4, JSON.stringify([docs.map(d => [d.bar, d.idx, d.ritmo]), r]));
   await reg.evaluate(() => window.__t.Regente.pararConta(true));
 
   console.log('Só quando eu mandar');
@@ -350,13 +358,14 @@ const onde = p => p.evaluate(() => {
     const lan = Object.values(os.networkInterfaces()).flat().find(i => i && i.family === 'IPv4' && !i.internal)?.address || '127.0.0.1';
     const post = corpo => new Promise(okk => { const rq = http.request({ host: lan, port: porta, path: '/api/doc', method: 'POST', headers: { 'Content-Type': 'application/json' } }, rs => { rs.resume(); okk(rs.statusCode); }); rq.on('error', () => okk(0)); rq.end(JSON.stringify(corpo)); });
     const le = () => new Promise(okk => http.get({ host: '127.0.0.1', port: porta, path: '/api/data' }, rs => { let t = ''; rs.on('data', c => t += c); rs.on('end', () => { try { okk(JSON.parse(t)); } catch { okk(null); } }); }).on('error', () => okk(null)));
-    const st = await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 9, idx: 8, ritmo: 0.94, ate: 9, by: 'a', t: Date.now() } });
+    const st = await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 9, idx: 8, ritmo: 0.94, ate: 9, pos: 4.25, by: 'a', t: Date.now() } });
     const tudo = await le();
     const ag = tudo?.regente?.agora;
-    confere('da rede, o comando com a contagem é aceito e guardado com idx, ritmo e ate', st === 200 && ag && ag.idx === 8 && ag.ritmo === 0.94 && ag.ate === 9, JSON.stringify([st, ag]));
+    confere('da rede, o comando com a contagem é aceito e guardado com idx, ritmo e ate', st === 200 && ag && ag.idx === 8 && ag.ritmo === 0.94 && ag.ate === 9 && ag.pos === 4.25, JSON.stringify([st, ag]));
     confere('contagem com valores errados é recusada', await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 9, idx: -1, by: 'a', t: Date.now() } }) === 400 &&
       await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 9, ritmo: 9, by: 'a', t: Date.now() } }) === 400 &&
-      await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 9, ate: 'x', by: 'a', t: Date.now() } }) === 400);
+      await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 9, ate: 'x', by: 'a', t: Date.now() } }) === 400 &&
+      await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 9, pos: -1, by: 'a', t: Date.now() } }) === 400);
     proc.kill(); fs.rmSync(dir, { recursive: true, force: true });
   }
 

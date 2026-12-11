@@ -5412,9 +5412,10 @@ function linhaDaPartitura(texto) {
    na linha do tempo da música (linhaDaPartitura / áudio de estudo); cada um vira a PRÓPRIA página quando a sua parte chega
    no fim dela, porque o que todos seguem é o compasso. No modo "andamento" o app conta no andamento da música e cada
    correção do regente (pedal = começo da página mais perto, compasso, trecho) acerta todos e ensina o andamento real da
-   banda; no modo "batida" cada toque do pedal, de ● Tempo ou pulso MIDI (nota ou MIDI Clock) é um tempo: o app segue o
-   andamento do regente e espera no último tempo (fermata). O documento leva idx (o compasso na linha do tempo, contando as
-   repetições), ritmo (segundos da música por segundo de verdade) e ate (até onde os outros podem andar sem novo aviso). */
+   banda; no modo "batida" alguns toques do pedal, de ● Tempo ou pulsos MIDI (nota ou MIDI Clock) dão o andamento e o app
+   segue sozinho nele; bater de novo noutro andamento muda o de todos (os outros só recebem quando o andamento ou o tempo
+   mudam de verdade). O documento leva idx (o compasso na linha do tempo, contando as
+   repetições), pos (o segundo da música em que a banda estava na hora t), ritmo (segundos da música por segundo de verdade) e ate (até onde os outros podem andar sem novo aviso). */
 const Regente = (() => {
   const btn = $('#regBtn');
   const R = { seguir: ls.get('seguirRegente', true), ultimo: null, visto: 0, pill: null, ouvirPill: null, ouvirT: 0, bar: null, panel: null, unsub: null, xml: {}, max: {}, confirmar: 0 };
@@ -5531,7 +5532,9 @@ const Regente = (() => {
         const k = indice(L, a.bar, a.idx); if (k < 0) { C.a = null; return pararTimer(); }
         if (a.ate != null) a.ate += k - a.idx; a.idx = k;
       }
-      a.bar = null;
+      // the message says where in the bar the band was (pos): count from the top of the bar
+      if (a.pos != null && a.idx < L.m.length) a.t -= Math.max(0, Math.min(a.pos, fimDe(L, a.idx)) - L.m[a.idx][1]) / a.ritmo * 1000;
+      a.bar = null; a.pos = null;
     }
     if (!(a.idx < L.m.length) || (a.ate != null && a.ate > L.m.length)) { C.a = null; return pararTimer(); }
     const pos = posAgora(a, L, Date.now());
@@ -5555,36 +5558,40 @@ const Regente = (() => {
     if (k < 0 && R.bar === 0) k = 0;
     if (k < 0) return toast(`O compasso ${R.bar} não aparece nesta música (confira as repetições). Escolha outro trecho ou volte ao começo.`);
     const agora = Date.now(), batida = C.modo === 'batida';
-    C.a = { song: S.songId, idx: k, t: agora, ritmo: 1, ate: null, lim: batida ? segDeQ(L, cumQ(L)[k] + 1) - 0.03 : null };
-    C.q = cumQ(L)[k]; C.batidas = [agora]; C.enviado = agora; C.kEnviado = k; C.acabou = false;
-    mandar(L.m[k][0], { idx: k, ritmo: 1, ate: batida ? Math.min(L.m.length, k + 1) : null, t: agora,
-      aviso: batida ? 'Valendo! Cada toque no pedal (ou em ● Tempo) é um tempo.' : 'Valendo! As páginas de todos viram sozinhas. O pedal corrige.' });
+    C.a = { song: S.songId, idx: k, t: agora, ritmo: 1, ate: null, lim: null };
+    C.q = cumQ(L)[k]; C.batidas = [agora]; C.enviado = agora; C.env = { song: S.songId, idx: k, t: agora, ritmo: 1 }; C.acabou = false;
+    mandar(L.m[k][0], { idx: k, ritmo: 1, ate: null,
+      aviso: batida ? 'Valendo! Bata alguns tempos no pedal (ou em ● Tempo): o app pega o andamento e segue sozinho.' : 'Valendo! As páginas de todos viram sozinhas. O pedal corrige.' });
     ligarTimer();
   }
-  // modo batida: one beat now (the pedal, ● Tempo, a MIDI note or 24 MIDI clocks)
-  function batida() {
+  // modo batida: the conductor's taps (the pedal, ● Tempo, a MIDI note or 24 MIDI clocks) give the tempo, and the count
+  // goes on by itself at that tempo; tapping again at another tempo changes it for everyone
+  function qDeSeg(L, seg) { const i = idxEm(L, seg), c = cumQ(L); return c[i] + Math.max(0, seg - L.m[i][1]) / Math.max(1e-6, fimDe(L, i) - L.m[i][1]) * (L.beats[i] || 4); }
+  function batida(relogio) {
     const song = currentSong(); if (!song || !S.regendo) return;
     const L = linha(song); if (!L) return toast(semLinha(song));
     if (C.acabou) { C.acabou = false; return proximaMusica(); }
     if (!contando()) return comecar();
-    const agora = Date.now(), c = cumQ(L);
-    // after a long hold (a fermata) the next beat starts the tempo again: the hold itself is not the tempo
-    const bt = C.batidas, nAnt = bt.length - 1;
-    if (nAnt >= 1 && agora - bt[nAnt] > 1.8 * (bt[nAnt] - bt[0]) / nAnt) C.batidas = [];
-    C.q += 1; C.batidas.push(agora); if (C.batidas.length > 5) C.batidas.shift();
+    const agora = Date.now(), c = cumQ(L), bt = C.batidas, n = bt.length - 1;
+    // a tap right after the others is the next beat; after a pause (the count went on alone) it is the nearest beat
+    const media = n >= 1 ? (bt[n] - bt[0]) / n : null, gap = n >= 0 ? agora - bt[n] : Infinity;
+    if (!relogio && n >= 0 && gap <= 120) return;   // a double press of the pedal
+    const seguida = n >= 0 && (relogio || gap < (media ? media * 1.6 : 2000));   // the MIDI clock never skips a beat
+    if (seguida) C.q += 1;
+    else { C.batidas = []; C.q = Math.max(cumQ(L)[0], Math.round(qDeSeg(L, posAgora(C.a, L, agora)))); }
+    C.batidas.push(agora); if (C.batidas.length > 5) C.batidas.shift();
     if (C.q >= c[c.length - 1] - 1e-6) { C.a = null; pararTimer(); C.acabou = true; R.bar = L.m[L.m.length - 1][0]; paintPill(); return; }
-    const pos = segDeQ(L, C.q);
-    // the conductor's tempo, from the last few beats (a long hold, like a fermata, only counts once)
+    const pos = segDeQ(L, C.q), nb = C.batidas.length - 1;
+    // the tempo: from the taps in a row (at least 2); a single tap only puts the count back on the beat
     let ritmo = C.a.ritmo;
-    const nb = C.batidas.length - 1, real = (agora - C.batidas[0]) / 1000;
-    if (nb >= 1 && real > 0.05) ritmo = Math.max(0.2, Math.min(4, (pos - segDeQ(L, C.q - nb)) / real));
+    if (nb >= 1) { const real = (agora - C.batidas[0]) / 1000; if (real > 0.05) ritmo = Math.max(0.2, Math.min(4, (pos - segDeQ(L, C.q - nb)) / real)); }
     ritmo = Math.round(ritmo * 1000) / 1000;
     const k = idxEm(L, pos), tBar = Math.round(agora - (pos - L.m[k][1]) / ritmo * 1000);
-    C.a = { song: S.songId, idx: k, t: tBar, ritmo, ate: null, lim: segDeQ(L, C.q + 1) - 0.03 };
+    C.a = { song: S.songId, idx: k, t: tBar, ritmo, ate: null, lim: null };
     if (!C.timer) ligarTimer();
-    // the others hear it on the bar's first beat, at most about twice a second (a bar too short for that goes on the
-    // next beat); in between they go on counting and wait at the bar line given in "ate"
-    if (Math.abs(c[k] - C.q) < 1e-6 || k !== C.kEnviado) C.pendente = true;
+    // the others only hear it when the tempo or the beat changed for real (they count by themselves in between)
+    const e = C.env, prevista = e && e.song === S.songId && e.idx < L.m.length ? L.m[e.idx][1] + (agora - e.t) / 1000 * e.ritmo : null;
+    if (!e || prevista == null || Math.abs(ritmo / e.ritmo - 1) > 0.015 || Math.abs(prevista - pos) / ritmo > 0.06) C.pendente = true;
     enviarBatida();
   }
   function enviarBatida() {
@@ -5592,9 +5599,9 @@ const Regente = (() => {
     if (!C.pendente || !contando() || !S.regendo) return;
     const L = linha(currentSong()), a = C.a, agora = Date.now(); if (!L) return;
     if (agora - C.enviado < 500) { C.flush = setTimeout(enviarBatida, 500 - (agora - C.enviado) + 10); return; }
-    const barSeg = (fimDe(L, a.idx) - L.m[a.idx][1]) / a.ritmo;
-    C.enviado = agora; C.pendente = false; C.kEnviado = a.idx;
-    mandar(L.m[a.idx][0], { idx: a.idx, ritmo: a.ritmo, ate: Math.min(L.m.length, a.idx + 1 + (barSeg < 0.5 ? Math.ceil(0.5 / Math.max(0.05, barSeg)) : 0)), t: a.t, quieto: true });
+    C.enviado = agora; C.pendente = false; C.env = { song: a.song, idx: a.idx, t: a.t, ritmo: a.ritmo };
+    const k = idxEm(L, posAgora(a, L, agora));   // the bar the band is in now (the tap may have been a moment ago)
+    mandar(L.m[k][0], { idx: k, ritmo: a.ritmo, ate: null, quieto: true });
   }
   // the pedal while counting: "the band is at the top of the page" (the nearest page top: the one that just turned or the next)
   function corrigirPagina() {
@@ -5622,7 +5629,7 @@ const Regente = (() => {
     if (st === 0xFC) { C.relogio = false; if (contando()) pararConta(true); return; }
     // at the end of the song the clock stops counting (relogio off): it only counts again after a new Start, so it never
     // takes the band to the next song nor starts it by itself
-    if (st === 0xF8) { if (C.relogio && C.acabou) C.relogio = false; if (C.relogio) { if (C.clocks % 24 === 0) batida(); C.clocks++; } return; }
+    if (st === 0xF8) { if (C.relogio && C.acabou) C.relogio = false; if (C.relogio) { if (C.clocks % 24 === 0) batida(true); C.clocks++; } return; }
     if ((st & 0xF0) === 0x90 && d.length >= 3 && d[2] > 0) {
       const agora = performance.now(); if (agora - (C.ultNota || 0) < 90) return;   // a chord or a pad bouncing: one beat
       C.ultNota = agora; batida();
@@ -5649,7 +5656,7 @@ const Regente = (() => {
     const bar = n == null ? null : Math.max(0, Math.min(100000, Math.round(+n) || 0));
     const doc = { song: S.songId, bar, by: quem(), nome: eu(), t: Date.now() };
     if (bar == null) { if (C.a) { C.a = null; pararTimer(); } C.acabou = false; }
-    else if (o.idx != null) Object.assign(doc, { idx: o.idx, ritmo: o.ritmo, ate: o.ate ?? null, t: o.t });
+    else if (o.idx != null) Object.assign(doc, { idx: o.idx, ritmo: o.ritmo, ate: o.ate ?? null });
     else if (contando()) {
       // a correction while counting: the band is at the top of this bar now (and that teaches the band's real tempo)
       const L = linha(currentSong()), k = o.k ?? (L ? indice(L, bar, C.i) : -1);
@@ -5661,11 +5668,23 @@ const Regente = (() => {
           if (r > 0.6 && r < 1.6 && Math.abs(r / a.ritmo - 1) < 0.25) ritmo = Math.round((a.ritmo * 0.4 + r * 0.6) * 1000) / 1000;
         }
         const batida = C.modo === 'batida';
-        C.a = { song: S.songId, idx: k, t: agora, ritmo, ate: null, lim: batida ? segDeQ(L, cumQ(L)[k] + 1) - 0.03 : null };
-        if (batida) { C.q = cumQ(L)[k]; C.batidas = [agora]; C.enviado = agora; C.kEnviado = k; }
-        Object.assign(doc, { idx: k, ritmo, ate: batida ? Math.min(L.m.length, k + 1) : null });
+        C.a = { song: S.songId, idx: k, t: agora, ritmo, ate: null, lim: null };
+        if (batida) { C.q = cumQ(L)[k]; C.batidas = [agora]; C.enviado = agora; C.env = { song: S.songId, idx: k, t: agora, ritmo }; }
+        Object.assign(doc, { idx: k, ritmo, ate: null });
         C.acabou = false; ligarTimer();
       } else if (C.a) { C.a = null; pararTimer(); }   // a bar outside the line: the count stops here
+    }
+    // where the band is in the line at the moment of the message (seconds; the count may be in the middle of the bar)
+    if (doc.idx != null && C.a) {
+      const L = linha(currentSong());
+      if (L && doc.idx < L.m.length) {
+        const p = Math.min(Math.max(posAgora(C.a, L, doc.t), L.m[doc.idx][1]), fimDe(L, doc.idx) - 0.001);
+        const inicio = Math.round(doc.t - (p - L.m[doc.idx][1]) / (C.a.ritmo || 1) * 1000);
+        // the bar began less than 2 s ago: t = the top of the bar (as the app before "pos" understands it);
+        // a long bar: t = now and pos says where in the bar the band is
+        if (doc.t - inicio < 2000) { doc.t = inicio; doc.pos = L.m[doc.idx][1]; }
+        else doc.pos = Math.round(p * 1000) / 1000;
+      }
     }
     R.bar = bar; R.confirmar = 0; paintPill(); if (bar != null && !o.quieto) Player.regente(bar);
     const tr = trechoEm(currentSong(), bar), pi = bar != null && !tr ? Player.paginaDe(bar) : null, inicioPg = !!pi?.inicio;
@@ -5673,6 +5692,7 @@ const Regente = (() => {
   }
   async function gravar(doc, aviso) {
     try {
+      if (doc.pos != null) R.mandeiPos = true;
       await S.db.collection('regente').doc('agora').set(doc);
       if (aviso) toast(aviso);
     } catch (e) {
@@ -5839,10 +5859,12 @@ const Regente = (() => {
   }
   /* ----- quem segue ----- */
   function ouvir(v) {
-    if (!v || !v.t || v.t === R.visto) return;
-    const primeira = !R.visto, antes = R.ultimo; R.visto = v.t; R.ultimo = v; paintPanel();
+    // the same message again (the connection came back) is skipped; a new tempo in the same bar is not the same message
+    const chave = v && [v.t, v.song, v.bar, v.idx, v.ritmo, v.pos].join('|');
+    if (!v || !v.t || chave === R.visto) return;
+    const primeira = !R.visto, antes = R.ultimo; R.visto = chave; R.ultimo = v; paintPanel();
     // modo local com o programa antigo: ele guarda o compasso mas joga fora a contagem, e os outros não viram sozinhos
-    if (v.by && v.by === quem() && local() && C.a && v.bar != null && v.idx == null && !R.avisouZip) {
+    if (v.by && v.by === quem() && local() && C.a && v.bar != null && (v.idx == null || (R.mandeiPos && v.pos == null)) && !R.avisouZip) {
       R.avisouZip = true; toast('Para as páginas de todos virarem sozinhas sem internet, baixe o .zip de novo em Seguir a DAW › Tocar sem internet. Só precisa fazer isso uma vez.');
     }
     if (v.by && v.by === quem()) return;                      // o que eu mesmo mandei
@@ -5867,7 +5889,7 @@ const Regente = (() => {
       // the clocks of two devices may disagree: if the message seems to come from the future or too late, count from now
       const agora = Date.now(), atraso = agora - v.t;
       const t = atraso > -1500 && (primeira || atraso < 2500) ? v.t : agora;
-      C.a = { song: v.song, idx: v.idx, bar: v.bar, t, ritmo: +v.ritmo > 0 ? +v.ritmo : 1, ate: Number.isInteger(v.ate) ? v.ate : null, lim: null };
+      C.a = { song: v.song, idx: v.idx, bar: v.bar, pos: Number.isFinite(v.pos) ? v.pos : null, t, ritmo: +v.ritmo > 0 ? +v.ritmo : 1, ate: Number.isInteger(v.ate) ? v.ate : null, lim: null };
       if (!C.timer) ligarTimer(); else tick();
     } else if (C.a) { C.a = null; pararTimer(); }
     if (!rotina) mostrarAviso(v);
@@ -5907,7 +5929,7 @@ const Regente = (() => {
       <p class="hint rgpedal">Os botões grandes ‹ Página e Página › passam a página de todos (cada um na sua parte). Pedal de virar página (Bluetooth) ou teclado fazem o mesmo: → ou ↓ avança, ← ou ↑ volta. No fim da música, aperte duas vezes para levar todos à próxima música do show (com a contagem, uma vez depois de “Fim da música”).${local() ? ' Sem internet: funciona com todos os aparelhos na rede do computador do modo local.' : ''}</p>
       <fieldset class="rgmodo"><legend><b>Virar a página de todos</b></legend>
         <label class="lgrow"><input type="radio" name="rgModo" value="andamento"> <span><b>Sozinha, no andamento da música</b><br><small>Toque em ▶ Começar (ou no pedal) quando a banda começar. O app conta os compassos e cada um vê a página virar na sua parte, mesmo com páginas de tamanhos diferentes. Se a banda adiantar ou atrasar, aperte o pedal no começo da página (ou toque no compasso onde a banda está): todos acertam e o app aprende o andamento da banda.</small></span></label>
-        <label class="lgrow"><input type="radio" name="rgModo" value="batida"> <span><b>Na batida do regente</b><br><small>Cada toque no pedal (ou em ● Tempo) é um tempo, ou o app recebe os pulsos MIDI (nota ou MIDI Clock). Se o regente acelera, todos vão juntos; numa fermata, todos esperam o próximo tempo.</small></span></label>
+        <label class="lgrow"><input type="radio" name="rgModo" value="batida"> <span><b>Na batida do regente</b><br><small>Bata alguns tempos no pedal (ou em ● Tempo), ou mande pulsos MIDI (nota ou MIDI Clock): o app pega o andamento e segue sozinho, virando a página de todos. Para mudar o andamento no meio da música, é só bater de novo alguns tempos no andamento novo.</small></span></label>
         <div class="rgmidi"><button class="btn" type="button" id="rgMidi">Ligar MIDI</button> <small id="rgMidiTxt"></small></div>
         <label class="lgrow"><input type="radio" name="rgModo" value="manual"> <span><b>Só quando eu mandar</b><br><small>A página só vira quando o regente aperta o pedal ou os botões de página.</small></span></label>
       </fieldset>` : ''}
