@@ -149,14 +149,21 @@ service cloud.firestore {
         match /regente/{d} {
           allow read: if member(b);
           allow create, update: if d == 'agora' && (editor(b) || conductor(b)) &&
-            request.resource.data.keys().hasOnly(['song', 'bar', 'by', 'nome', 't']) &&
+            request.resource.data.keys().hasOnly(['song', 'bar', 'by', 'nome', 't', 'idx', 'ritmo', 'ate']) &&
             request.resource.data.keys().hasAll(['song', 'by', 't']) &&
             request.resource.data.song is string && request.resource.data.song.size() > 0 && request.resource.data.song.size() <= 120 &&
             (!('bar' in request.resource.data) || request.resource.data.bar == null ||
              (request.resource.data.bar is int && request.resource.data.bar >= 0 && request.resource.data.bar <= 100000)) &&
             request.resource.data.by == request.auth.uid && request.resource.data.t is int &&
             request.resource.data.t > request.time.toMillis() - 600000 && request.resource.data.t < request.time.toMillis() + 600000 &&
-            (!('nome' in request.resource.data) || (request.resource.data.nome is string && request.resource.data.nome.size() <= 80));
+            (!('nome' in request.resource.data) || (request.resource.data.nome is string && request.resource.data.nome.size() <= 80)) &&
+            // the count (the pages turn by themselves): where the band is in the song's time line, its tempo and how far to go
+            (!('idx' in request.resource.data) || request.resource.data.idx == null ||
+             (request.resource.data.idx is int && request.resource.data.idx >= 0 && request.resource.data.idx <= 20000)) &&
+            (!('ritmo' in request.resource.data) || request.resource.data.ritmo == null ||
+             (request.resource.data.ritmo is number && request.resource.data.ritmo >= 0.1 && request.resource.data.ritmo <= 5)) &&
+            (!('ate' in request.resource.data) || request.resource.data.ate == null ||
+             (request.resource.data.ate is int && request.resource.data.ate >= 0 && request.resource.data.ate <= 20000));
           allow delete: if editor(b) || conductor(b);
         }
       }

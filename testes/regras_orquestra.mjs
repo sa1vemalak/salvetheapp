@@ -89,6 +89,16 @@ await t('regente NÃO põe campo estranho', assertFails(setDoc(doc(db('maestro')
 await t('compasso tem que ser número inteiro', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { bar: '45' }))));
 await t('música vazia é recusada', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { song: '' }))));
 await t('regente NÃO muda o show', assertFails(updateDoc(doc(db('maestro'), 'bands/O/shows/S'), { name: 'Outro' })));
+// the count (the pages turn by themselves): where the band is in the time line, its tempo and how far to go
+await t('regente manda a contagem (idx, ritmo, ate)', assertSucceeds(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: 44, ritmo: 0.94, ate: 45 }))));
+await t('contagem parada (idx, ritmo e ate vazios)', assertSucceeds(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: null, ritmo: null, ate: null }))));
+await t('ritmo inteiro (1) também vale', assertSucceeds(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: 0, ritmo: 1 }))));
+await t('idx negativo é recusado', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: -1 }))));
+await t('idx quebrado é recusado', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: 1.5 }))));
+await t('ritmo absurdo (9) é recusado', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: 1, ritmo: 9 }))));
+await t('ritmo em texto é recusado', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: 1, ritmo: '1' }))));
+await t('ate grande demais é recusado', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { idx: 1, ate: 999999 }))));
+await t('músico que não está na Grade NÃO manda contagem', assertFails(setDoc(doc(db('vl2'), 'bands/O/shows/S/regente/agora'), reg('vl2', { idx: 1, ritmo: 1 }))));
 await t('regente NÃO manda com a hora errada (1 h no futuro)', assertFails(setDoc(doc(db('maestro'), 'bands/O/shows/S/regente/agora'), reg('maestro', { t: Date.now() + 3600e3 }))));
 await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), 'bands/O/members/vl2'), { role: 'musico', estante: 'violino 2' }); });
 await t('músico NÃO se dá a Grade (só o dono escolhe quem rege)', assertFails(updateDoc(doc(db('vl2'), 'bands/O/members/vl2'), { estante: 'grade' })));
