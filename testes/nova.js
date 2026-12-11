@@ -108,6 +108,8 @@ const casa = p => p.evaluate(() => document.body.classList.contains('at-home') &
     confere('grupos Tocar, Mudar a partitura, Ver (e Ajuda)', grupos.slice(0, 3).join('|') === 'Tocar|Mudar a partitura|Ver', grupos.join('|'));
     confere('nenhuma ferramenta sumiu', await p.evaluate(() => ['#playerBtn', '#annotTile', '#logicBtn', '#editScoreBtn', '#caioBtn', '#splitBtn', '#readBtn', '#notesBtn', '#versBtn']
       .every(id => { const e = document.querySelector(id); return e && e.closest('#sideR .ngrupo'); })));
+    confere('tocar em cada ferramenta acerta a própria ferramenta', await p.evaluate(async () => { await Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().iterations !== Infinity).map(a => Promise.race([a.finished.catch(() => {}), new Promise(r => setTimeout(r, 1500))]))); return [...document.querySelectorAll('#sideR .ngrupo .iconbtn')].filter(e => e.getClientRects().length).every(e => {
+      e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [0.15, 0.5, 0.85].every(f => { const t = document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2); return t && (t === e || e.contains(t)); }); }); }));
     confere('as ferramentas cabem na tela e têm 44 px', await naTela(p, '#sideR .ngrupo .iconbtn'));
     await foto(p, disp + '-3-ferramentas');
     await p.click('#playerBtn'); await p.waitForTimeout(500);
@@ -163,6 +165,8 @@ const casa = p => p.evaluate(() => document.body.classList.contains('at-home') &
     // aba Você: tema e o resto
     await p.click('#tabbar [data-aba="voce"]'); await p.waitForTimeout(300);
     confere('aba Você: tema, sugerir', await visivel(p, '#tabVoce #temaSide') && await visivel(p, '#tabVoce #sugerirSide'));
+    confere('aba Você: tocar em cada linha acerta a própria linha', await p.evaluate(async () => { await Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().iterations !== Infinity).map(a => Promise.race([a.finished.catch(() => {}), new Promise(r => setTimeout(r, 1500))]))); return [...document.querySelectorAll('#tabVoce .bt-menu > *')].filter(e => e.getClientRects().length).every(e => {
+      e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [0.15, 0.5, 0.85].every(f => { const t = document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2); return t && (t === e || e.contains(t)); }); }); }));
     confere('aba Você: tudo cabe na tela e tem 44 px', await naTela(p, '#tabVoce button, #tabVoce a'));
     await foto(p, disp + '-8-aba-voce');
     await p.click('#temaSide');
