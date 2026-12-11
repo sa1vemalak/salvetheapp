@@ -99,7 +99,13 @@ function regente(d) {
   if (bar !== null && !(Number.isInteger(bar) && bar >= 0 && bar <= 100000)) return null;
   if (!Number.isFinite(t) || t <= 0) return null;
   const txt = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
-  return { song, bar, by: txt(d.by, 64), nome: txt(d.nome, 80), t: Math.round(t) };
+  const out = { song, bar, by: txt(d.by, 64), nome: txt(d.nome, 80), t: Math.round(t) };
+  // the count (the pages turn by themselves): where the band is in the song's time line, its tempo and how far to go
+  const inteiro = v => Number.isInteger(v) && v >= 0 && v <= 20000;
+  if (d.idx != null) { if (!inteiro(d.idx)) return null; out.idx = d.idx; }
+  if (d.ritmo != null) { if (!(Number.isFinite(d.ritmo) && d.ritmo >= 0.1 && d.ritmo <= 5)) return null; out.ritmo = d.ritmo; }
+  if (d.ate != null) { if (!inteiro(d.ate)) return null; out.ate = d.ate; }
+  return out;
 }
 function ips() {
   return Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
