@@ -118,7 +118,7 @@ const musica = p => p.evaluate(() => window.salveApp.currentSong().id);
   const nAntes = (await enviados(p)).length;
   await tecla(p, 'ArrowLeft');
   confere('no começo da música, voltar não manda nada', (await enviados(p)).length === nAntes);
-  confere('sem trechos a barra diz como marcar', /toque em \+ para marcar/.test(await p.textContent('.regpill.reg .trechos')));
+  confere('sem trechos a barra diz como marcar', /toque em \+ Trecho para marcar/.test(await p.textContent('.regpill.reg .trechos')));
   await tecla(p, 'ArrowRight');
   confere('pedal vai para o 1º compasso da página 2 (9)', (await ultimo(p)).bar === 9, JSON.stringify(await ultimo(p)));
   await tecla(p, ' ');
