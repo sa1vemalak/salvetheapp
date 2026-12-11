@@ -1391,6 +1391,102 @@ body.nova #homeAdd small { color: var(--muted); }
 :root[data-theme="light"] .bt-row .av:not(.eu) { background: #e6e6ea; }
 :root[data-theme="light"] .folha .fx, :root[data-theme="light"] body.nova .sideR .sidex { background: rgba(0,0,0,.06); }
 :root[data-theme="light"] .bt-meter { background: rgba(0,0,0,.08); }
+
+/* ===== Acabamento 3 (dez/2026): arruma o que entrou depois da interface nova (Regente, Ouvir, avisos, abas).
+   Regras do Noite: papel branco, toque >= 44 px, letras >= 12 px, nada decorativo se mexe na tela da música. ===== */
+
+/* 1. Avisos rápidos ("Compasso 1 mandado para todos", "O Malak começou") descem para perto do polegar,
+      em cima dos botões de baixo, em vez de tampar o título e a barra do Regente */
+body.nova .toast { top: auto; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px); text-align: center;
+  border-radius: 16px; font-size: 14px; line-height: 1.35; animation: toastSobe .2s ease-out both; }
+@keyframes toastSobe { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+body.nova:has(.regpill.reg) .toast { bottom: calc(220px + env(safe-area-inset-bottom, 0px)); }
+@media (prefers-reduced-motion: reduce) { body.nova .toast { animation: none; } }
+
+/* 2. − e + do tamanho: saem da faixa vazia em cima da partitura (a partitura sobe ~52 px)
+      e ficam numa pilha pequena no canto de baixo, por cima da margem do papel */
+body.nova .pane { position: relative; }
+body.nova .panehead { position: absolute; z-index: 3; right: max(10px, env(safe-area-inset-right, 0px)); bottom: 12px; padding: 0; border: 0; background: none; pointer-events: none; }
+body.nova .panehead .chips:empty { display: none; }
+body.nova .panehead .zoom { flex-direction: column; gap: 0; pointer-events: auto; border-radius: 14px; overflow: hidden;
+  background: var(--chrome); border: 1px solid var(--line2); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+body.nova .panehead .zoom button { width: 44px; height: 44px; border: 0; border-radius: 0; font-size: 20px; color: var(--fg); }
+body.nova .panehead .zoom button + span + button, body.nova .panehead .zoom button + button { border-top: 1px solid var(--line); }
+body.nova .panehead .zoom span { display: none; }
+body.nova.reading .panehead, body.nova.editing-score .panehead { display: none; }
+
+/* 3. Barra "Regendo": vira um painel firme colado nos botões de baixo, com a mesma cara do resto
+      (antes flutuava no meio e tampava o alto da partitura). A partitura ganha espaço para rolar até o fim. */
+body.nova .regpill.reg { top: auto !important; bottom: calc(69px + env(safe-area-inset-bottom, 0px)); left: 0 !important; right: 0 !important; transform: none !important;
+  max-width: none !important; border-radius: 20px 20px 0 0 !important; padding: 8px max(10px, env(safe-area-inset-left, 0px)) 8px !important; gap: 8px;
+  background: var(--chrome); border: 0; border-top: 1px solid var(--line2); box-shadow: 0 -10px 30px rgba(0,0,0,.45); }
+body.nova .regpill.reg .linha, body.nova .regpill.reg .pgs { width: 100%; max-width: 640px; margin: 0 auto; }
+body.nova .regpill.reg .linha2 { width: 100%; max-width: 640px; margin: 0 auto; flex-wrap: wrap; row-gap: 6px; }
+body.nova .regpill.reg .trechos { flex: 1 1 0; }   /* num celular estreito (320 px) os botões descem para uma 2ª linha, sempre com 44 px */
+body.nova .regpill.reg .pgs { gap: 8px; }
+body.nova .regpill.reg .pg { flex: 1; min-height: 56px; border-radius: 16px; font-size: 18px; }
+body.nova .regpill.reg .meio { min-width: 92px; flex: none; }
+body.nova .regpill.reg .meio small { font: 500 12px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: #ff6b6b; }
+body.nova .regpill.reg .meio small::before { content: "● "; }
+body.nova .regpill.reg .meio b { font-size: 15px; }
+body.nova .regpill.reg .x { width: 44px; min-width: 44px; border: 1px solid var(--line2); border-radius: 50%; font-size: 17px; }
+body.nova .regpill.reg .linha2 > button, body.nova .regpill.reg .trechos button { min-height: 44px; border-radius: 12px; font-size: 14px; }
+body.nova .regpill.reg .tred { font-size: 14px; padding: 0 12px; }
+body.nova:has(.regpill.reg) .scroller { padding-bottom: 150px; }
+:root[data-theme="light"] body.nova .regpill.reg { box-shadow: 0 -8px 24px rgba(0,0,0,.1); }
+:root[data-theme="light"] body.nova .regpill.reg .meio small { color: #c0262d; }
+
+/* 4. Ouvir: uma linha só (tocar, tempo, compasso, seguir), alinhada; o aviso do Malak fica discreto */
+body.nova #player > .prow:first-child { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; }
+body.nova #player .pseek { flex: 1; min-width: 0; }
+body.nova #player .pbar { min-width: 56px; padding: 2px 8px; border: 0; }
+body.nova #player .pbar span { font-size: 12px; letter-spacing: .04em; }
+body.nova #player #pFollow { flex: none; width: 44px; height: 44px; }
+body.nova #player .pplay:disabled { opacity: .35; }
+
+/* 5. Aba Show: um botão principal (Continuar) e os outros dois iguais, lado a lado */
+body.nova .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 520px; }
+body.nova .hero-actions > #homeContinue { grid-column: 1 / -1; min-height: 60px; border-radius: 16px; }
+body.nova .hero-actions > #homeAdd, body.nova .hero-actions > .instbtn { min-height: 56px; border-radius: 16px; justify-content: center; text-align: left; }
+body.nova .hero-actions > #homeAdd:only-of-type { grid-column: 1 / -1; }
+body.nova .hero-actions > .instbtn { width: 100%; }
+/* "Malak 0%": deixa de ser etiqueta em cada linha e vira texto pequeno e calmo */
+body.nova .songrow .m .badge.work, body.nova .songrow .m .badge { background: none; border: 0; padding: 0; color: var(--muted); font: 500 12px var(--f-mono); }
+body.nova .songrow .m .badge.todo { color: #ffd36b; }
+:root[data-theme="light"] body.nova .songrow .m .badge.todo { color: #8a5a00; }
+/* música aberta: a barrinha não encosta mais no número */
+body.nova .songrow[aria-current="true"] { padding-left: 12px; border-radius: 12px; }
+
+/* 6. Abas Banda e Você: o show aberto sem brilho, e-mail comprido não estoura */
+.bt-show.cur { box-shadow: none; border-color: var(--fg); }
+.bt-me small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62vw; }
+
+/* 7. ⋯ da música: o Regente ligado não ganha caixa própria; só a palavra à direita */
+body.nova .ngrupo .iconbtn[aria-pressed="true"], body.nova .ngrupo .iconbtn.live { outline: 0; border-color: var(--line); box-shadow: none; }
+body.nova #regBtn.live::after { color: #ff6b6b; }
+:root[data-theme="light"] body.nova #regBtn.live::after { color: #c0262d; }
+
+/* 8. Abaixo de "Instalar o app" e similares: mesmo raio (16 px) em todos os botões grandes */
+body.nova .bt-big, body.nova .folha .bt-big { border-radius: 16px; }
+body.nova .hero-actions > #homeAdd { gap: 10px; padding: 0 14px; }
+body.nova .hero-actions > #homeAdd small { display: none; }
+body.nova .hero-actions > #homeAdd > span:first-child { font-size: 15px; font-weight: 600; white-space: nowrap; }
+body.nova .hero-actions > #homeAdd > span:last-child { order: -1; font-size: 20px; font-weight: 400; }
+body.nova .hero-actions > .instbtn { font-size: 15px; font-weight: 600; gap: 10px; }
+:root[data-theme="light"] body.nova .songrow .m .badge { background: none; border: 0; }
+body.nova:has(.regpill.reg) .panehead { bottom: 162px; }
+
+/* 9. Painel do Regente: cada escolha vira um cartão; das 3 formas de virar a página, só a escolhida mostra a explicação */
+.modal[aria-label="Regente"] .lgrow { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin: 0 0 8px; border: 1px solid var(--line2); border-radius: 16px; min-height: 44px; box-sizing: border-box; flex-shrink: 0; }
+.modal[aria-label="Regente"] .lgrow:has(input:checked) { border-color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.modal[aria-label="Regente"] .lgrow input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; }
+.modal[aria-label="Regente"] .rgmodo { border: 0; padding: 0; margin: 18px 0 8px; }
+.modal[aria-label="Regente"] .rgmodo legend { font: 500 12px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding: 0 0 8px; }
+.modal[aria-label="Regente"] .rgmodo legend b { font-weight: 500; }
+.modal[aria-label="Regente"] .rgmodo .lgrow:not(:has(input:checked)) small, .modal[aria-label="Regente"] .rgmodo .lgrow:not(:has(input:checked)) br { display: none; }
+.modal[aria-label="Regente"] .rgpedal { font-size: 13px; margin: 4px 2px 0; }
+.modal[aria-label="Regente"] .rgmodo:not(:has(input[value="batida"]:checked)) .rgmidi { display: none; }
+.modal[aria-label="Regente"] > * { flex-shrink: 0; }
 </style>
 
 <div class="app">
@@ -5765,7 +5861,7 @@ const Regente = (() => {
         <button type="button" class="pg pgseg" aria-label="Próxima página para todos"><span class="pgtxt">Página&nbsp;</span>›</button>
         <button type="button" class="x" aria-label="Parar de reger">✕</button></div>
         <div class="linha2"><div class="trechos" role="group" aria-label="Trechos da música"></div>
-        <button type="button" class="prox" aria-label="Próxima música para todos"><span class="lg">Próxima música</span><span class="sm">Próx.</span> ›</button></div>`;
+        <button type="button" class="prox" aria-label="Próxima música para todos">Próxima<span class="lg"> música</span> ›</button></div>`;
       $('.x', p).onclick = () => setReger(false);
       $('.prox', p).onclick = () => proximaMusica();
       $('.pg.ant', p).onclick = () => passo(-1);
@@ -5801,14 +5897,14 @@ const Regente = (() => {
     if (box.dataset.sig !== sig) {
       box.dataset.sig = sig;
       box.innerHTML = tr.length ? tr.map(t => `<button type="button" data-c="${t.c}" aria-current="${aqui === t}" aria-label="${esc(t.nome)}, compasso ${t.c}">${esc(t.nome)}</button>`).join('')
-        : `<span class="vazio">${S.canWrite && !local() ? 'Sem trechos: toque em + para marcar' : 'Esta música não tem trechos marcados'}</span>`;
+        : `<span class="vazio">${S.canWrite && !local() ? 'Sem trechos: toque em + Trecho para marcar' : 'Esta música não tem trechos marcados'}</span>`;
       box.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     // "+ Trecho" only for who edits the band (the sections are saved in the song)
     let tred = $('.tred', R.pill);
     if (S.canWrite && !local() && !tred) {
       tred = el('button', 'tred'); tred.type = 'button'; tred.setAttribute('aria-label', 'Marcar os trechos desta música'); tred.title = 'Marcar os trechos desta música';
-      tred.innerHTML = '+<span class="lg"> Trecho</span>'; tred.onclick = () => editarTrechos(); $('.prox', R.pill).before(tred);
+      tred.textContent = '+ Trecho'; tred.onclick = () => editarTrechos(); $('.prox', R.pill).before(tred);
     } else if (tred && !(S.canWrite && !local())) tred.remove();
   }
   // the owner marks the song's sections (saved in songs/{id}.trechos; the score's own rehearsal letters come by themselves)
