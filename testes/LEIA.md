@@ -11,6 +11,9 @@
 - `python3 testes/malak_orquestra.py`: o Malak com orquestra (som e transposição de cada instrumento, áudios por naipe, partes
   desenhadas da grade, piano em um PDF só, percussão no som de bateria). Grade de teste de domínio público (Bach, corpus do music21).
 - Regras da orquestra (estante, chefe de naipe, regente) no emulador: `regras_orquestra.mjs`, como o `regras_firestore.mjs`.
+- `node testes/regente_palco.js`: o aparelho do dono comanda o show: trechos da música (letras de ensaio + os que o dono marca)
+  na barra Regendo, pedal Bluetooth/teclado (próximo trecho, próxima página, próximo compasso, próxima música), "+ Trecho",
+  o músico vê o nome do trecho, a barra no celular e o modo local (sem internet) com o `servidor.js` de verdade. `FOTOS=pasta` salva os prints.
 - `node testes/daw.js`: Ferramentas › Seguir a DAW › os guias da DAW (cada DAW, Mac e Windows, o .txt) e da rede local (o .zip
   do modo local com programa, atalhos e dados). `FOTOS=pasta` salva os prints e os .txt.
 - `node testes/laterais.js`: o menu à esquerda, as ferramentas à direita e a partitura no meio, no iPad e no celular
