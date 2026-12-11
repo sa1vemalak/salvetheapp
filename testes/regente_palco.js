@@ -47,7 +47,9 @@ async function banda(p, papel) {
     localStorage.clear(); localStorage.setItem('seguirRegente', 'true');
     window.__updates = []; window.__sets = [];
     const caixas = Array.from({ length: 20 }, (_, i) => { const n = i + 1, pg = n <= 8 ? 1 : n <= 16 ? 2 : 3, k = (n - 1) % 8; return [n, n, pg, 0.1, 0.1 + k * 0.1, 0.9, 0.18 + k * 0.1]; });
-    const layout = { pagina: { parts: { trumpet: { src: '/x.pdf', boxes: caixas } } } };
+    // "capa": a cover without bars (page 1), bars on pages 2 and 4 (page 3 is a drawing)
+    const layout = { pagina: { parts: { trumpet: { src: '/x.pdf', boxes: caixas } } },
+      capa: { parts: { trumpet: { src: '/x.pdf', boxes: [[1, 1, 2, .1, .1, .9, .2], [2, 2, 2, .1, .3, .9, .4], [3, 3, 4, .1, .1, .9, .2], [4, 4, 4, .1, .3, .9, .4]] } } } };
     const col = nome => ({ onSnapshot: cb => { if (nome === 'regente') window.__reg = cb; setTimeout(() => cb({ docs: [], docChanges: () => [], metadata: {} }), 0); return () => {}; },
       where() { return this; },
       doc: id => ({ get: async () => { const d = nome === 'layout' ? layout[id] : null; return { data: () => d, exists: !!d }; },
@@ -59,6 +61,7 @@ async function banda(p, papel) {
       { id: 'trechos', title: 'Música com trechos', order: 1, parts: parte, partitura: { xml: '/trechos.musicxml' }, trechos: [{ c: 9, nome: 'Refrão' }, { c: 1, nome: 'Intro' }] },
       { id: 'pagina', title: 'Música com páginas', order: 2, parts: parte, player: { mixes: { tudo: '/x.m4a' }, measures: [[1, 0]] } },
       { id: 'simples', title: 'Música sem mapa', order: 3, parts: parte },
+      { id: 'capa', title: 'Música com capa', order: 4, parts: parte },
     ]);
     document.querySelectorAll('.gate, .novidade').forEach(g => g.remove());
     document.querySelector('#home').hidden = true; document.body.classList.remove('at-home');
@@ -102,9 +105,11 @@ const musica = p => p.evaluate(() => window.salveApp.currentSong().id);
   confere('pedal (→) vai para o próximo trecho: Refrão, compasso 9', u.bar === 9 && u.song === 'trechos', JSON.stringify(u));
   await tecla(p, 'ArrowLeft');
   confere('pedal (←) volta para o trecho anterior (A, 5)', (await ultimo(p)).bar === 5);
-  await tecla(p, 'PageDown'); await tecla(p, 'PageDown'); await p.waitForTimeout(300);
+  await tecla(p, 'PageDown'); await tecla(p, 'PageDown'); await p.waitForTimeout(200);
+  confere('depois do último trecho o pedal não derruba a música: pede para apertar de novo', await musica(p) === 'trechos' && /Aperte de novo/.test(await p.textContent('.toast')));
+  await tecla(p, 'PageDown'); await p.waitForTimeout(300);
   u = await ultimo(p);
-  confere('depois do último trecho o pedal (PageDown) leva todos para a próxima música', await musica(p) === 'pagina' && u.song === 'pagina' && u.bar === null, JSON.stringify(u));
+  confere('…e no segundo toque leva todos para a próxima música', await musica(p) === 'pagina' && u.song === 'pagina' && u.bar === null, JSON.stringify(u));
 
   console.log('Sem trechos: o pedal vira a página');
   const nAntes = (await enviados(p)).length;
@@ -120,7 +125,9 @@ const musica = p => p.evaluate(() => window.salveApp.currentSong().id);
   confere('no meio da página, voltar vai para o alto dela (12 → 9)', (await ultimo(p)).bar === 9, JSON.stringify(await ultimo(p)));
   await tecla(p, 'ArrowUp');
   confere('…e de novo, para a página anterior (1)', (await ultimo(p)).bar === 1);
-  await tecla(p, 'ArrowDown'); await tecla(p, 'ArrowDown'); await tecla(p, 'ArrowDown'); await p.waitForTimeout(300);
+  await tecla(p, 'ArrowDown'); await tecla(p, 'ArrowDown'); await tecla(p, 'ArrowDown'); await p.waitForTimeout(200);
+  confere('na última página o pedal pede um segundo toque', await musica(p) === 'pagina' && (await ultimo(p)).bar === 17 && /Aperte de novo/.test(await p.textContent('.toast')));
+  await tecla(p, 'ArrowDown'); await p.waitForTimeout(300);
   confere('depois da última página o pedal leva todos para a próxima música', await musica(p) === 'simples' && (await ultimo(p)).song === 'simples');
 
   console.log('Sem o mapa de compassos: um compasso por vez');
@@ -128,11 +135,19 @@ const musica = p => p.evaluate(() => window.salveApp.currentSong().id);
   confere('pedal anda um compasso (1, 2)', (await enviados(p)).slice(-2).map(x => x.bar).join() === '1,2');
   await tecla(p, 'ArrowLeft');
   confere('← volta um (1)', (await ultimo(p)).bar === 1);
+  await abrir(p, 'capa');
   let n = (await enviados(p)).length;
   await p.click('.regpill.reg .prox'); await p.waitForTimeout(200);
   confere('"Próxima música" na última música não manda nada e avisa', (await enviados(p)).length === n && /última música/.test(await p.textContent('.toast')));
 
   console.log('Pedal só quando deve');
+  n = (await enviados(p)).length;
+  await p.selectOption('#song', 'trechos'); await p.waitForTimeout(400);
+  confere('escolher a música na lista tira o foco dela (o pedal não troca a música da lista)', await p.evaluate(() => document.activeElement?.id !== 'song'));
+  await tecla(p, 'ArrowRight');
+  confere('…e o pedal já funciona depois de escolher', (await ultimo(p)).bar === 1 && await musica(p) === 'trechos', JSON.stringify(await ultimo(p)));
+  await p.selectOption('#song', 'simples'); await p.waitForTimeout(400);
+
   await p.evaluate(() => { const i = document.createElement('input'); i.id = 'outro'; document.body.append(i); });
   await p.focus('#outro'); n = (await enviados(p)).length;
   await tecla(p, 'ArrowRight');
@@ -147,6 +162,18 @@ const musica = p => p.evaluate(() => window.salveApp.currentSong().id);
   await p.click('#rgClose');
   await p.click('.regpill.reg .x'); n = (await enviados(p)).length; await tecla(p, 'ArrowRight');
   confere('sem reger, o pedal não manda nada', (await enviados(p)).length === n);
+
+  console.log('Páginas sem caixas e anacruse');
+  await p.evaluate(() => window.__t.Regente.setReger(true)); await abrir(p, 'capa'); await p.waitForTimeout(300);
+  await tecla(p, 'ArrowRight');
+  confere('página sem compassos (desenho) é pulada: da página 2 vai para a 4 (compasso 3)', (await ultimo(p)).bar === 3 && await musica(p) === 'capa', JSON.stringify(await ultimo(p)));
+  await tecla(p, 'ArrowLeft'); await tecla(p, 'ArrowLeft');
+  n = (await enviados(p)).length; await tecla(p, 'ArrowLeft');
+  confere('no começo da primeira página com compassos, voltar não manda nada', (await enviados(p)).length === n && (await ultimo(p)).bar === 1);
+  await abrir(p, 'pagina'); await p.waitForTimeout(300);
+  await p.fill('.regpill.reg input', '0'); await p.click('.regpill.reg .ok'); await p.waitForTimeout(300);
+  confere('compasso 0 (anacruse) marca o primeiro compasso da parte', await p.evaluate(() => !!document.querySelector('.follow')) && (await ultimo(p)).bar === 0);
+  await p.click('.regpill.reg .x');
 
   console.log('O dono marca os trechos');
   await p.evaluate(() => window.__t.Regente.setReger(true)); await abrir(p, 'trechos');
@@ -215,7 +242,7 @@ const musica = p => p.evaluate(() => window.salveApp.currentSong().id);
     fs.copyFileSync(path.join(__dirname, '..', 'modo-local', 'servidor.js'), path.join(dir, 'servidor.js'));
     fs.writeFileSync(path.join(dir, 'site', 'x.pdf'), PDF_BRANCO);
     const parte = [{ key: 'trumpet', name: 'Trompete', src: 'x.pdf' }];
-    fs.writeFileSync(path.join(dir, 'dados.json'), JSON.stringify({ songs: { um: { title: 'Primeira', order: 1, parts: parte }, dois: { title: 'Segunda', order: 2, parts: parte } }, layout: {}, logic: {}, ann: {}, regente: { agora: { song: 'um', bar: 99, t: 1 } } }));
+    fs.writeFileSync(path.join(dir, 'dados.json'), JSON.stringify({ songs: { um: { title: 'Primeira', order: 1, parts: parte }, dois: { title: 'Segunda', order: 2, parts: parte } }, layout: {}, logic: {}, ann: {}, regente: { agora: { song: 'dois', bar: 99, by: 'x', t: Date.now() } } }));
     const porta = 20000 + Math.floor(Math.random() * 20000);
     const proc = spawn(process.execPath, [path.join(dir, 'servidor.js')], { env: { ...process.env, PORT: String(porta) }, stdio: 'ignore' });
     await new Promise(r => setTimeout(r, 1200));

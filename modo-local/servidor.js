@@ -81,9 +81,10 @@ async function baixarArquivos() {
   // arrive with "Atualizar", without downloading the .zip again
   try {
     const novo = await get(`${ORIGIN}/local/servidor.js?${Date.now()}`);
-    if (novo.startsWith('#!/usr/bin/env node') && novo.includes('salvetheapp, modo local') && novo !== fs.readFileSync(__filename, 'utf8')) {
+    const compila = t => { try { new (require('vm').Script)(t.replace(/^#!.*/, ''), { filename: 'servidor.js' }); return true; } catch { return false; } };
+    if (novo.startsWith('#!/usr/bin/env node') && novo.includes('salvetheapp, modo local') && novo !== fs.readFileSync(__filename, 'utf8') && compila(novo)) {
       fs.writeFileSync(__filename + '.novo', novo); fs.renameSync(__filename + '.novo', __filename);
-      console.log('\n  o programa do modo local também foi atualizado.');
+      console.log('\n  o programa do modo local também foi atualizado (se ele estiver aberto, feche e abra de novo).');
     }
   } catch { /* the old program keeps working */ }
   console.log(`\nPronto. Versão ${man.version}. Agora pode usar sem internet.`);

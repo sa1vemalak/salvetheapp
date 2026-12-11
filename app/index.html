@@ -408,16 +408,18 @@ body.at-home .palette { display: none; }
 .regpill .trechos button[aria-current="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .regpill .trechos .vazio { font-size: 13px; color: var(--muted); align-self: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .regpill .prox .sm { display: none; }
-.trnovo { display: flex; gap: 8px; margin: 12px 0 8px; }
+.trnovo { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+.trmodal { max-height: min(calc(100% - 64px), calc(100dvh - 32px)); }
 .trnovo input { min-height: 44px; font-size: 16px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: inherit; padding: 0 10px; min-width: 0; }
 .trnovo input[type=text] { flex: 1; } .trnovo input[type=number] { width: 104px; }
 .trnovo .btn, .trmodal .tritem .btn { min-height: 44px; }
 .trsug { display: flex; flex-wrap: wrap; gap: 6px; } .trsug .chip { min-height: 44px; }
 .tritem { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .tritem small { color: var(--muted); }
+@media (max-width: 430px) { .trnovo input[type=text] { flex: 1 1 100%; } .trnovo input[type=number] { flex: 1; } .trmodal { top: calc(16px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); animation: none; } }
 .regpill.ouvir.some { opacity: 0; transition: opacity .4s; }
 /* narrow phones: the pill keeps only the bar number and its buttons, never wider than the screen */
-@media (max-width: 430px) { .regpill > span, .regpill .linha > span { display: none; } .regpill.reg { padding: 4px; border-radius: 20px; } .regpill .linha { gap: 2px; } .regpill .linha2 { gap: 4px; } .regpill .trechos button, .regpill .linha2 > button { padding: 0 10px; } .regpill .prox .lg, .regpill .tred .lg { display: none; } .regpill .prox .sm { display: inline; } .regpill.reg { left: 12px; right: 12px; transform: none; max-width: none; } .regpill .linha { justify-content: space-between; } .regpill .tred { font-size: 20px; padding: 0; } .regpill .trechos { mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); } .regpill .trechos .vazio { display: none; } .regpill { padding: 4px; gap: 2px; } .regpill input { width: 60px; } .regpill button { flex: none; } .regpill .ok { padding: 0 10px; margin: 0; } .regpill .x { margin: 0; } }
+@media (max-width: 430px) { .regpill > span, .regpill .linha > span { display: none; } .regpill.reg { padding: 4px; border-radius: 20px; } .regpill .linha { gap: 2px; } .regpill .linha2 { gap: 4px; } .regpill .trechos button, .regpill .linha2 > button { padding: 0 10px; } .regpill .prox .lg, .regpill .tred .lg { display: none; } .regpill .prox .sm { display: inline; } .regpill.reg { left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); transform: none; max-width: none; } .regpill .linha { justify-content: space-between; } .regpill .tred { font-size: 20px; padding: 0; } .regpill .trechos { mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); } .regpill .trechos .vazio { display: none; } .regpill { padding: 4px; gap: 2px; } .regpill input { width: 60px; } .regpill button { flex: none; } .regpill .ok { padding: 0 10px; margin: 0; } .regpill .x { margin: 0; } }
 /* the conductor's pills never cover the score editor or a window that is open */
 body.editing-score .regpill, body:has(.scrim) .regpill, body.abreL .regpill, body.abreR .regpill, body.at-home .regpill { display: none; }
 /* with the player open above the score, the pills go to the bottom (they would cover its bar counter and buttons) */
@@ -1937,8 +1939,8 @@ function setSongs(list) {
   const before = currentSong();
   S.songs = list.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
   renderSongSelect();
-  try { Regente.songs(); } catch {}   // the conductor's section buttons (a song's sections changed)
   if (!S.songs.find(s => s.id === S.songId)) S.songId = S.songs[0]?.id || null;
+  try { Regente.songs(); } catch {}   // the conductor's section buttons (a song's sections changed)
   const now = currentSong();
   const partsChanged = !before || !now || JSON.stringify(before.parts) !== JSON.stringify(now.parts) || before.id !== now.id;
   if (partsChanged) showSong();
@@ -1951,7 +1953,7 @@ function setSongs(list) {
   if (S.db) Logic.refresh();
   Avisos.refresh();
 }
-$('#song').addEventListener('change', e => { S.songId = e.target.value; ls.set('song', S.songId); showSong(); syncNotesDrawer(); if (S.db) Logic.resolve(); if (S.regendo) Regente.mandar(null); });
+$('#song').addEventListener('change', e => { S.songId = e.target.value; ls.set('song', S.songId); showSong(); syncNotesDrawer(); if (S.db) Logic.resolve(); if (S.regendo) { Regente.mandar(null); e.target.blur(); } });   // the conductor's pedal keys must not change the song in the list
 
 /* ---------- toolbar ---------- */
 function setTool(t) {
@@ -3731,19 +3733,27 @@ const Player = (() => {
     audio.play().then(() => { audio.pause(); done(); }, done);
   }
   // the conductor's bar: mark it and bring it into view, even without the audio of this song
-  function regente(n) { P.lastBar = n; P.holdUntil = 0; bar.textContent = n ?? '–'; followBar(n, true, 'regente'); }
-  /* the conductor's pedal without sections: the first bar of the next (d 1) or previous (d -1) page of the part open here,
-     from the bar boxes the Malak wrote; undefined = no boxes for this part, null = there is no such page */
+  // (a pickup bar 0 has no box of its own: the first one is shown)
+  function regente(n) { P.lastBar = n; P.holdUntil = 0; bar.textContent = n ?? '–'; followBar(n === 0 ? 1 : n, true, 'regente'); }
+  /* the conductor's pedal by pages: the first bar of the next (d 1) or previous (d -1) page of the part open here, from the
+     bar boxes the Malak wrote (pages without boxes, like a cover, are skipped). undefined = no boxes for this part;
+     null = no page after this one; false = nothing before */
   function pagina(n, d) {
     const song = currentSong(), pane = panes[0], part = song?.parts.find(p => p.key === pane?.part), lay = P.layout?.parts?.[pane?.part];
     if (!part || !lay?.boxes?.length || (lay.src && part.src !== lay.src)) return undefined;
-    const bx = lay.boxes, aqui = n == null ? null : bx.filter(x => x[0] <= n).pop();
-    const pg = aqui ? aqui[2] : 1, inicio = (bx.find(x => x[2] === pg) || [0])[0];
-    const alvo = d > 0 ? pg + 1 : n != null && n > inicio ? pg : pg - 1;   // back: the top of this page first, then the page before
-    const prim = bx.find(x => x[2] === Math.max(1, alvo));
-    return d > 0 && alvo > bx[bx.length - 1][2] ? null : prim ? prim[0] : null;
+    const bx = lay.boxes, pags = [...new Set(bx.map(x => x[2]))].sort((a, b) => a - b), inicio = pg => bx.find(x => x[2] === pg)[0];
+    const aqui = n == null ? null : bx.filter(x => x[0] <= n).pop(), pg = aqui ? aqui[2] : pags[0];
+    if (d > 0) { const nx = pags.find(x => x > pg); return nx == null ? null : inicio(nx); }
+    if (n != null && n > inicio(pg)) return inicio(pg);          // back: the top of this page first, then the page before
+    const pv = [...pags].reverse().find(x => x < pg); return pv == null ? false : inicio(pv);
   }
-  return { sync, renderMode, showBar, regente, pagina, pause, drive, unlock, lockCount, tocando: () => !audio.paused || !!(typeof M !== 'undefined' && M.counting) || !!P.want, open: () => { if (!P.open) setOpen(true); }, refollow: () => { if (S.logic?.active || S.logic?.following) followBar(P.lastBar, true, true); else if (pane0Ready()) followBar(P.lastBar, true); } };
+  // the song's last bar, from the boxes or the study audio (null = unknown)
+  function ultimo() {
+    const pane = panes[0], lay = P.layout?.parts?.[pane?.part];
+    if (P.layoutFor === S.songId && lay?.boxes?.length) return lay.boxes[lay.boxes.length - 1][1];
+    const m = P.songId === S.songId ? P.data?.measures : null; return m?.length ? Math.max(...m.map(x => x[0])) : null;
+  }
+  return { sync, renderMode, showBar, regente, pagina, ultimo, pause, drive, unlock, lockCount, tocando: () => !audio.paused || !!(typeof M !== 'undefined' && M.counting) || !!P.want, open: () => { if (!P.open) setOpen(true); }, refollow: () => { if (S.logic?.active || S.logic?.following) followBar(P.lastBar, true, true); else if (pane0Ready()) followBar(P.lastBar, true); } };
 })();
 
 
@@ -4987,7 +4997,7 @@ const Logic = (() => {
    Depois do fim da música, o pedal leva todos para a próxima música do show. */
 const Regente = (() => {
   const btn = $('#regBtn');
-  const R = { seguir: ls.get('seguirRegente', true), ultimo: null, visto: 0, pill: null, ouvirPill: null, ouvirT: 0, bar: null, panel: null, unsub: null, xml: {} };
+  const R = { seguir: ls.get('seguirRegente', true), ultimo: null, visto: 0, pill: null, ouvirPill: null, ouvirT: 0, bar: null, panel: null, unsub: null, xml: {}, max: {}, confirmar: 0 };
   const ctx = () => (window.SALVE ? SALVE.ctx() : {}) || {};
   const local = () => !!window.LOCAL_MODE;
   const podeReger = () => !!S.db && (S.canWrite || ctx().estante === 'grade' || local());
@@ -5018,8 +5028,8 @@ const Regente = (() => {
             const n = parseInt(m.getAttribute('number'), 10), marca = [...m.getElementsByTagName('rehearsal')].map(r => r.textContent.trim()).filter(Boolean).join(' ');
             if (marca && Number.isInteger(n) && n >= 0 && !l.some(x => x.c === n)) l.push({ c: n, nome: marca.slice(0, 40) });
           }
-          R.xml[url] = l; paintPill();
-        }).catch(() => { R.xml[url] = []; });
+          R.xml[url] = l; R.max[url] = X.measures(0).reduce((a, m) => Math.max(a, parseInt(m.getAttribute('number'), 10) || 0), 0) || null; paintPill();
+        }).catch(() => { R.xml[url] = []; setTimeout(() => { if (R.xml[url]?.length === 0) delete R.xml[url]; }, 30000); });   // offline: try again later
       }
       (R.xml[url] || []).forEach(t => out.set(t.c, t.nome));
     }
@@ -5032,14 +5042,14 @@ const Regente = (() => {
   async function mandar(n) {
     if (!S.regendo || !S.songId) return;
     const bar = n == null ? null : Math.max(0, Math.min(100000, Math.round(+n) || 0));
-    R.bar = bar; paintPill(); if (bar != null) Player.regente(bar);
+    R.bar = bar; R.confirmar = 0; paintPill(); if (bar != null) Player.regente(bar);
     const tr = trechoEm(currentSong(), bar);
     try {
       await S.db.collection('regente').doc('agora').set({ song: S.songId, bar, by: quem(), nome: eu(), t: Date.now() });
       toast(bar != null ? `${tr ? tr + ' (compasso ' + bar + ')' : 'Compasso ' + bar} mandado para todos` : 'Música mandada para todos');
     } catch (e) {
       toast(!local() ? 'Não consegui mandar o compasso. Confira a internet.'
-        : /403/.test(e?.message) ? 'O programa do modo local é antigo: baixe o .zip de novo em Seguir a DAW › Tocar sem internet.'
+        : /403/.test(e?.message) ? 'O programa do modo local é antigo: baixe o .zip de novo em Seguir a DAW › Tocar sem internet (só desta vez).'
         : 'Não consegui mandar. Confira se este aparelho está na mesma rede do computador do modo local.');
     }
   }
@@ -5054,15 +5064,26 @@ const Regente = (() => {
   function passo(d) {
     const song = currentSong(); if (!song || !S.regendo) return;
     const cur = R.bar, tr = trechos(song);
-    if (d < 0 && cur == null) return;   // at the top of the song there is nothing before
-    if (tr.length) {
-      if (d > 0) { const nx = tr.find(t => cur == null || t.c > cur); return nx ? mandar(nx.c) : proximaMusica(); }
-      const pv = [...tr].reverse().find(t => t.c < cur); return mandar(pv ? pv.c : Math.min(cur, 1));
+    if (d < 0) {
+      if (cur == null) return;   // at the top of the song there is nothing before
+      const pv = [...tr].reverse().find(t => t.c < cur); if (pv) return mandar(pv.c);
+      const pg = Player.pagina(cur, -1);
+      if (typeof pg === 'number') return mandar(pg);
+      if (pg === undefined && !tr.length && cur > 1) return mandar(cur - 1);
+      return;
     }
-    const pg = Player.pagina(cur, d);
-    if (pg === null && d > 0) return proximaMusica();
-    if (pg != null) return mandar(pg);
-    if (pg === undefined) return mandar(d > 0 ? (cur == null ? 1 : cur + 1) : Math.max(0, cur - 1));
+    const nx = tr.find(t => cur == null || t.c > cur); if (nx) return mandar(nx.c);
+    // after the last section: the pages that are left, then the end of the song
+    const pg = Player.pagina(cur, 1);
+    if (typeof pg === 'number' && (cur == null || pg > cur)) return mandar(pg);
+    if (pg === undefined && !tr.length) { const fim = Player.ultimo() ?? R.max[song.partitura?.xml]; if (fim == null || cur == null || cur < fim) return mandar(cur == null ? 1 : cur + 1); }
+    fimDaMusica();
+  }
+  // one press more than the song has never drops the band into the next song: it asks for a second press
+  function fimDaMusica() {
+    if (Date.now() - R.confirmar < 6000) { R.confirmar = 0; return proximaMusica(); }
+    R.confirmar = Date.now();
+    toast(S.songs[S.songs.findIndex(s => s.id === S.songId) + 1] ? 'Fim da música. Aperte de novo para levar todos à próxima música.' : 'Fim da última música do show.');
   }
   document.addEventListener('keydown', e => {
     if (!S.regendo || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -5086,7 +5107,7 @@ const Regente = (() => {
         <button type="button" class="ok" aria-label="Mandar este compasso a todos" style="font-size:15px"><b>Mandar</b></button>
         <button type="button" class="x" aria-label="Parar de reger">✕</button></div>
         <div class="linha2"><div class="trechos" role="group" aria-label="Trechos da música"></div>
-        <button type="button" class="prox" aria-label="Próxima música para todos"><span class="lg">Próxima música</span><span class="sm">Música</span> ›</button></div>`;
+        <button type="button" class="prox" aria-label="Próxima música para todos"><span class="lg">Próxima música</span><span class="sm">Próx.</span> ›</button></div>`;
       const inp = $('input', p);
       p.querySelectorAll('[data-d]').forEach(b => b.onclick = () => mandar(Math.max(0, (parseInt(inp.value, 10) || R.bar || 0) + +b.dataset.d)));
       $('.ok', p).onclick = () => { inp.blur(); mandar(inp.value === '' ? null : parseInt(inp.value, 10)); };
@@ -5150,7 +5171,7 @@ const Regente = (() => {
     };
     const shut = () => { scrim.remove(); m.remove(); };
     scrim.onclick = shut; $('#trFim', m).onclick = shut;
-    pinta(); nomeIn.focus();
+    pinta(); if (matchMedia('(pointer: fine)').matches) nomeIn.focus();   // on a phone the keyboard would cover the window
   }
   function setReger(on) {
     S.regendo = !!on && podeReger();
