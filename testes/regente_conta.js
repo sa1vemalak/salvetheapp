@@ -287,6 +287,13 @@ const onde = p => p.evaluate(() => {
   await reg.evaluate(() => { window.__midi([0xFA]); for (let i = 0; i < 24 * 100; i++) window.__midi([0xF8]); });
   await espera(300);
   confere('MIDI Clock no fim da música: a contagem acaba e o relógio NÃO leva a banda para a próxima música sozinho', await reg.evaluate(() => window.salveApp.currentSong().id) === 'aovivo' && /Fim da música/.test(await reg.textContent('.regpill.reg .meio')), await reg.evaluate(() => window.salveApp.currentSong().id));
+  await reg.keyboard.press('ArrowRight'); await reg.waitForTimeout(500);
+  await reg.evaluate(() => { for (let i = 0; i < 24 * 3; i++) window.__midi([0xF8]); });
+  await espera(200);
+  confere('…o pedal leva à próxima música e o relógio que continua NÃO começa a contar sozinho', await reg.evaluate(() => window.salveApp.currentSong().id) === 'partitura' && !(await reg.evaluate(() => window.__t.Regente.contando)));
+  await reg.evaluate(() => { window.__midi([0xFA]); for (let i = 0; i < 24 * 2; i++) window.__midi([0xF8]); });
+  await espera(250);
+  confere('…e só com um Start novo do MIDI a contagem começa (compasso 1)', await reg.evaluate(() => window.__t.Regente.contando) && (await ultimo(reg)).song === 'partitura' && (await ultimo(reg)).idx === 0, JSON.stringify(await ultimo(reg)));
   await reg.evaluate(() => window.__midi([0xFC]));
   await reg.evaluate(() => window.__t.Regente.pararConta(true)); await abrir(reg, 'aovivo');
   await reg.evaluate(() => { window.__midi([0x90, 60, 100]); window.__midi([0x90, 64, 100]); window.__midi([0x90, 67, 100]); });

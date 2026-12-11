@@ -5617,11 +5617,12 @@ const Regente = (() => {
   function midiRegente(ev) {
     const d = ev.data; if (!d || !d.length || !S.regendo || C.modo !== 'batida') return;
     const st = d[0];
-    if (st === 0xFA) { C.clocks = 0; C.relogio = true; return; }
+    if (st === 0xFA) { C.clocks = 0; C.relogio = true; C.acabou = false; return; }   // Start: a new count on the song open here
     if (st === 0xFB) { C.relogio = true; return; }
     if (st === 0xFC) { C.relogio = false; if (contando()) pararConta(true); return; }
-    // at the end of the song the clock stops counting: only a real press (or a new Start) goes on
-    if (st === 0xF8) { if (C.relogio && !C.acabou) { if (C.clocks % 24 === 0) batida(); C.clocks++; } return; }
+    // at the end of the song the clock stops counting (relogio off): it only counts again after a new Start, so it never
+    // takes the band to the next song nor starts it by itself
+    if (st === 0xF8) { if (C.relogio && C.acabou) C.relogio = false; if (C.relogio) { if (C.clocks % 24 === 0) batida(); C.clocks++; } return; }
     if ((st & 0xF0) === 0x90 && d.length >= 3 && d[2] > 0) {
       const agora = performance.now(); if (agora - (C.ultNota || 0) < 90) return;   // a chord or a pad bouncing: one beat
       C.ultNota = agora; batida();
