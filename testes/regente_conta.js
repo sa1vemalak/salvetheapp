@@ -77,6 +77,7 @@ async function banda(p, papel, primeira) {
     setSongs([
       { id: 'aovivo', title: 'Ao vivo', order: 1, parts: partes, player: { mixes: { tudo: '/x.m4a' }, measures: medidas, beats: medidas.map(() => 4), duration: 24 * SEG } },
       { id: 'partitura', title: 'Só partitura', order: 2, parts: partes.map(x => ({ ...x, src: '/p-' + x.key + '.pdf' })), partitura: { xml: '/so.musicxml' } },
+      { id: 'cinco', title: 'Em 5/8', order: 4, parts: partes.map(x => ({ ...x, src: '/c-' + x.key + '.pdf' })), player: { mixes: { tudo: '/x.m4a' }, measures: medidas.slice(0, 12), beats: medidas.slice(0, 12).map(() => 2.5), duration: 12 * SEG } },
       { id: 'semandamento', title: 'Sem andamento', order: 3, parts: partes.map(x => ({ ...x, src: '/s-' + x.key + '.pdf' })), partitura: { xml: '/sem.musicxml' } },
     ]);
     document.querySelectorAll('.gate, .novidade').forEach(g => g.remove());
@@ -117,11 +118,13 @@ const onde = p => p.evaluate(() => {
   const lin = await p.evaluate(async () => ({
     rep: window.__t.linhaDaPartitura(await (await fetch('/rep.musicxml')).text()),
     sem: window.__t.linhaDaPartitura(await (await fetch('/sem.musicxml')).text()),
+    depois: window.__t.linhaDaPartitura((await (await fetch('/rep.musicxml')).text()).replace('<measure number="6">', '<measure number="6"><barline location="right"><repeat direction="backward"/></barline>')),
   }));
   confere('repetição |: 2 3 [1. 4 :|] [2. 5] 6 vira 0 1 2 3 4 2 3 5 6 (anacruse e casas)', lin.rep && lin.rep.m.map(x => x[0]).join() === '0,1,2,3,4,2,3,5,6', JSON.stringify(lin.rep?.m));
   confere('os segundos seguem o andamento (♩ = 120: anacruse 0,5 s, compasso 2 s)', lin.rep && lin.rep.m.map(x => x[1]).join() === '0,0.5,2.5,4.5,6.5,8.5,10.5,12.5,14.5', JSON.stringify(lin.rep?.m));
   confere('mudança de andamento (𝅗𝅥 = 30 é ♩ = 60): o último compasso dura 4 s', lin.rep && lin.rep.dur === 18.5 && lin.rep.beats.join() === '1,4,4,4,4,4,4,4,4', JSON.stringify(lin.rep && [lin.rep.dur, lin.rep.beats]));
   confere('partitura sem andamento: sem linha do tempo (não inventa)', lin.sem === null);
+  confere('depois da casa 2, um :| sem |: repete só o que vem depois das casas (… 5 6 6)', lin.depois && lin.depois.m.map(x => x[0]).join() === '0,1,2,3,4,2,3,5,6,6', JSON.stringify(lin.depois?.m.map(x => x[0])));
   await p.context().close();
 
   console.log('A página de cada um vira sozinha (Base 8 por página, Sax 5 por página)');
@@ -174,14 +177,11 @@ const onde = p => p.evaluate(() => {
   s = await onde(sax);
   confere('o Sax acerta junto, na página dele', Math.abs(s.bar - u.bar) <= 1 && s.pg === Math.floor((s.bar - 1) / 5) + 1, JSON.stringify(s));
   // the tempo of the band: 9 s ago the band was at bar 1 and now it is at bar 19 (that is 9 s of music): ritmo 1,0
-  await reg.evaluate(() => { const a = window.__t.Regente.conta; a.idx = 0; a.t = Date.now() - 10000; });
-  await reg.evaluate(() => window.__t.Regente.mandar(19));
-  u = await ultimo(reg);
+  u = await reg.evaluate(async () => { const a = window.__t.Regente.conta; a.idx = 0; a.t = Date.now() - 10000; await window.__t.Regente.mandar(19); return window.__sets.filter(x => x[0] === 'regente').slice(-1)[0][2]; });
   confere('tocar no compasso onde a banda está ensina o andamento: a banda está mais lenta (ritmo 0,4 + 0,6 × 0,9 = 0,94)', u && u.bar === 19 && Math.abs(u.ritmo - 0.94) < 0.005, JSON.stringify(u));
-  await reg.evaluate(() => { const a = window.__t.Regente.conta; a.idx = 18; a.t = Date.now() - 1000; });
-  await reg.evaluate(() => window.__t.Regente.mandar(23));
-  u = await ultimo(reg);
-  confere('um salto (trecho pulado) não estraga o andamento aprendido', u && u.bar === 23 && u.ritmo === 0.94, JSON.stringify(u));
+  const aprendido = u.ritmo;
+  u = await reg.evaluate(async () => { const a = window.__t.Regente.conta; a.idx = 18; a.t = Date.now() - 1000; await window.__t.Regente.mandar(23); return window.__sets.filter(x => x[0] === 'regente').slice(-1)[0][2]; });
+  confere('um salto (trecho pulado) não estraga o andamento aprendido', u && u.bar === 23 && u.ritmo === aprendido, JSON.stringify(u));
   await espera(1500);
   confere('no fim da música a contagem para e a barra diz "Fim da música"', /Fim da música/.test(await reg.textContent('.regpill.reg .meio')) && !(await reg.evaluate(() => window.__t.Regente.contando)), await reg.textContent('.regpill.reg .meio'));
   await reg.keyboard.press('ArrowRight'); await reg.waitForTimeout(500);
@@ -284,6 +284,23 @@ const onde = p => p.evaluate(() => {
   confere('MIDI Clock: Start + 5 × 24 pulsos = 5 tempos (compasso 2)', r.bar === 2 && await reg.evaluate(() => window.__t.Regente.contando), JSON.stringify(r));
   await reg.evaluate(() => window.__midi([0xFC]));
   confere('Stop do MIDI para a contagem', !(await reg.evaluate(() => window.__t.Regente.contando)));
+  await reg.evaluate(() => { window.__midi([0xFA]); for (let i = 0; i < 24 * 100; i++) window.__midi([0xF8]); });
+  await espera(300);
+  confere('MIDI Clock no fim da música: a contagem acaba e o relógio NÃO leva a banda para a próxima música sozinho', await reg.evaluate(() => window.salveApp.currentSong().id) === 'aovivo' && /Fim da música/.test(await reg.textContent('.regpill.reg .meio')), await reg.evaluate(() => window.salveApp.currentSong().id));
+  await reg.evaluate(() => window.__midi([0xFC]));
+  await reg.evaluate(() => window.__t.Regente.pararConta(true)); await abrir(reg, 'aovivo');
+  await reg.evaluate(() => { window.__midi([0x90, 60, 100]); window.__midi([0x90, 64, 100]); window.__midi([0x90, 67, 100]); });
+  await reg.evaluate(() => window.__midi([0x90, 60, 100]));
+  await espera(250);
+  confere('um acorde (3 notas juntas) é um tempo só', await reg.evaluate(() => window.__t.Regente.conta?.idx === 0) && (await ultimo(reg)).idx === 0);
+  await reg.evaluate(() => window.__t.Regente.pararConta(true));
+  await abrir(reg, 'cinco');
+  n1 = (await enviados(reg)).length;
+  for (let i = 0; i < 6; i++) { await reg.keyboard.press('ArrowRight'); await espera(130); }
+  await espera(600);   // a bar shorter than half a second goes out a moment later
+  docs = (await enviados(reg)).slice(n1);
+  confere('em 5/8 (2,5 semínimas) os tempos não caem no começo do compasso, mas cada compasso novo é mandado (1, 2, 3)', docs.map(d => d.bar).join() === '1,2,3', JSON.stringify(docs.map(d => [d.bar, d.idx, d.ate])));
+  await reg.evaluate(() => window.__t.Regente.pararConta(true));
 
   console.log('Só quando eu mandar');
   await reg.evaluate(() => document.querySelector('#regBtn').click()); await reg.waitForSelector('#rgReger');
