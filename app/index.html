@@ -1518,10 +1518,12 @@ body.nova:has(.regpill.reg) .panehead { bottom: 162px; }
 .gate-ultimo { position: absolute; top: -9px; right: 12px; padding: 2px 9px; border-radius: 999px; background: var(--mark, #3D5AFE); color: #fff; font: 600 11.5px var(--f-mono); letter-spacing: .04em; line-height: 16px; }
 .gate-card > .gate-voltar { align-self: flex-start; margin: -6px 0 2px; color: var(--muted); }
 .gate-inicio .gate-card { gap: 14px; }
+.gate-inicio .gate-feats, .gate-inicio .gate-kicker { display: none; }
+.gate-inicio .gate-card { justify-content: center; }
 .gate-inicio .gate-card .gate-sub { margin-bottom: 2px; }
 @media (max-width: 860px) {
   .gate-inicio .gate-in { min-height: 100dvh; display: flex; flex-direction: column; gap: 14px; }
-  .gate-inicio .gate-hero { flex: 1 1 auto; justify-content: space-between; padding-bottom: 18px; }
+  .gate-inicio .gate-hero { flex: 1 1 auto; justify-content: center; padding-bottom: 18px; }
   .gate-inicio .gate-hero { gap: 10px; padding-top: 18px; }
   .gate-inicio .gate-kicker { display: none; }
   .gate-inicio .gate-hero h2 { font-size: clamp(28px, 8vw, 36px); }
