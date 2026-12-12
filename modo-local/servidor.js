@@ -142,6 +142,7 @@ function regente(d) {
   if (d.ritmo != null) { if (!(Number.isFinite(d.ritmo) && d.ritmo >= 0.1 && d.ritmo <= 5)) return null; out.ritmo = d.ritmo; }
   if (d.ate != null) { if (!inteiro(d.ate)) return null; out.ate = d.ate; }
   if (d.pos != null) { if (!(Number.isFinite(d.pos) && d.pos >= 0 && d.pos <= 100000)) return null; out.pos = d.pos; }
+  if (d.tempos != null) { if (!(Number.isInteger(d.tempos) && d.tempos >= 0 && d.tempos <= 32)) return null; out.tempos = d.tempos; }
   return out;
 }
 function ips() {

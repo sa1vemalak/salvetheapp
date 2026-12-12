@@ -64,7 +64,8 @@ async function banda(p, papel, primeira) {
     localStorage.clear(); localStorage.setItem('seguirRegente', 'true');
     window.__sets = [];
     const caixas = porPagina => Array.from({ length: 24 }, (_, i) => { const n = i + 1, pg = Math.floor(i / porPagina) + 1, k = i % porPagina; return [n, n, pg, 0.1, 0.1 + k * 0.15, 0.9, 0.22 + k * 0.15]; });
-    const layout = { aovivo: { parts: { base: { src: '/base.pdf', boxes: caixas(8) }, sax: { src: '/sax.pdf', boxes: caixas(5) } } } };
+    const mapa = { parts: { base: { src: '/base.pdf', boxes: caixas(8) }, sax: { src: '/sax.pdf', boxes: caixas(5) } } };
+    const layout = { aovivo: mapa, sopdf: mapa };
     const col = nome => ({ onSnapshot: cb => { if (nome === 'regente') window.__reg = cb; setTimeout(() => cb({ docs: [], docChanges: () => [], metadata: {} }), 0); return () => {}; },
       where() { return this; },
       doc: id => ({ get: async () => { const d = nome === 'layout' ? layout[id] : null; return { data: () => d, exists: !!d }; },
@@ -79,6 +80,8 @@ async function banda(p, papel, primeira) {
       { id: 'partitura', title: 'Só partitura', order: 2, parts: partes.map(x => ({ ...x, src: '/p-' + x.key + '.pdf' })), partitura: { xml: '/so.musicxml' } },
       { id: 'cinco', title: 'Em 5/8', order: 4, parts: partes.map(x => ({ ...x, src: '/c-' + x.key + '.pdf' })), player: { mixes: { tudo: '/x.m4a' }, measures: medidas.slice(0, 12), beats: medidas.slice(0, 12).map(() => 2.5), duration: 12 * SEG } },
       { id: 'semandamento', title: 'Sem andamento', order: 3, parts: partes.map(x => ({ ...x, src: '/s-' + x.key + '.pdf' })), partitura: { xml: '/sem.musicxml' } },
+      { id: 'sopdf', title: 'Só o PDF', order: 5, parts: partes },
+      { id: 'nada', title: 'Sem mapa', order: 6, parts: partes.map(x => ({ ...x, src: '/n-' + x.key + '.pdf' })) },
     ]);
     document.querySelectorAll('.gate, .novidade').forEach(g => g.remove());
     document.querySelector('#home').hidden = true; document.body.classList.remove('at-home');
@@ -205,14 +208,111 @@ const onde = p => p.evaluate(() => {
   const parado = (await onde(sax)).bar;
   await espera(1200);
   confere('…e o Sax para onde estava', (await onde(sax)).bar === parado && !(await sax.evaluate(() => window.__t.Regente.contando)));
+  console.log('Música sem andamento (sem áudio do Malak e sem ♩ = na partitura): o regente diz o andamento');
   await abrir(reg, 'semandamento');
   let n1 = (await enviados(reg)).length;
   await reg.click('.regpill.reg .conta'); await reg.waitForTimeout(400);
-  confere('música sem andamento: ▶ Começar explica o que falta e não manda nada', (await enviados(reg)).length === n1 && /não tem andamento/.test(await reg.textContent('.toast')), await reg.textContent('.toast'));
+  confere('▶ Começar abre a escolha do andamento (♩ = 100) e ainda não manda nada', await reg.isVisible('.andmodal') && await reg.inputValue('.andmodal input') === '100' && (await enviados(reg)).length === n1);
+  confere('com a partitura do app, não pergunta os tempos do compasso (vêm da partitura)', !(await reg.isVisible('.andmodal .andtempos')));
+  await foto(reg, 'ipad-3-andamento');
+  await reg.click('#andFim');
+  confere('Cancelar fecha sem mandar nada', !(await reg.isVisible('.andmodal')) && (await enviados(reg)).length === n1);
+  await reg.keyboard.press('ArrowRight'); await reg.waitForTimeout(200);
+  u = await ultimo(reg);
+  confere('sem andamento escolhido, o pedal vira como antes (compasso a compasso, sem contagem)', (await enviados(reg)).length === n1 + 1 && u.idx == null, JSON.stringify(u));
+  await reg.evaluate(() => window.__t.Regente.mandar(1, { quieto: true }));
+  await reg.waitForTimeout(200);
+  await reg.click('.regpill.reg .conta'); await reg.waitForTimeout(300);
+  await reg.fill('.andmodal input', '230'); await reg.click('.andmodal [data-d="5"]');
+  await reg.click('#andVai'); await reg.waitForTimeout(200);
+  u = await ultimo(reg);
+  confere('♩ = 235 (230 e +): manda o início com o andamento (ritmo 2,35 da linha em ♩ = 100) e tempos 0 (compassos da partitura)', u && u.song === 'semandamento' && u.bar === 1 && u.idx === 0 && u.ritmo === 2.35 && u.tempos === 0, JSON.stringify(u));
+  await espera(2700);
+  s = await onde(sax); r = await onde(reg);
+  confere('o Sax conta nesse andamento: compasso 3 depois de ~2,7 s (cada compasso ~1 s)', s.bar === 3 && r.bar === 3, JSON.stringify([s, r]));
+  confere('o andamento fica guardado nesta música', JSON.stringify(await reg.evaluate(() => JSON.parse(localStorage.getItem('estante:andamento:semandamento')))) === '{"bpm":235,"tempos":4}');
+  await reg.click('.regpill.reg .conta'); await reg.waitForTimeout(300);
+
+  console.log('Música só com o PDF (com o mapa de compassos): andamento e tempos no compasso');
+  await abrir(reg, 'sopdf'); await sax.evaluate(() => { const s = document.querySelector('#song'); s.value = 'sopdf'; s.dispatchEvent(new Event('change')); });
+  await espera(900);
+  n1 = (await enviados(reg)).length;
+  await reg.click('.regpill.reg .conta'); await reg.waitForTimeout(300);
+  confere('pergunta o andamento e os tempos no compasso (2, 3, 4, 6; 4 marcado)', await reg.isVisible('.andmodal .andtempos') && await reg.getAttribute('.andmodal [data-t="4"]', 'aria-checked') === 'true');
+  await reg.click('.andmodal [data-t="3"]'); await reg.fill('.andmodal input', '180');
+  await reg.mouse.move(5, 5); await reg.waitForTimeout(400); await foto(reg, 'ipad-4-andamento-pdf');
+  await reg.click('#andVai'); await reg.waitForTimeout(200);
+  u = await ultimo(reg);
+  confere('♩ = 180 em 3: manda compasso 1 (idx 1 = o número do compasso), ritmo 1,8 e tempos 3', u && u.song === 'sopdf' && u.bar === 1 && u.idx === 1 && u.ritmo === 1.8 && u.tempos === 3, JSON.stringify(u));
+  await espera(5600);   // 3 beats at 180 = 1 s a bar: ~ bar 6
+  r = await onde(reg); s = await onde(sax);
+  confere('o regente (Base, 8 por página) está no compasso 6, na página 1', r.bar === 6 && r.pg === 1, JSON.stringify(r));
+  confere('o Sax (5 por página) está no compasso 6, na página 2 DELE', s.bar === 6 && s.pg === 2 && s.visivel, JSON.stringify(s));
+  await reg.click('.regpill.reg .conta'); await reg.waitForTimeout(300);
+  await reg.evaluate(() => window.__t.Regente.mandar(null, { quieto: true })); await reg.waitForTimeout(200);
   n1 = (await enviados(reg)).length;
   await reg.keyboard.press('ArrowRight'); await reg.waitForTimeout(200);
   u = await ultimo(reg);
-  confere('…e o pedal continua virando como antes (compasso a compasso, sem contagem)', (await enviados(reg)).length === n1 + 1 && u.idx == null, JSON.stringify(u));
+  confere('depois, o pedal no começo já começa no andamento guardado (sem perguntar)', !(await reg.isVisible('.andmodal')) && u && u.idx === 1 && u.ritmo === 1.8 && u.tempos === 3 && (await enviados(reg)).length === n1 + 1, JSON.stringify(u));
+  await reg.click('.regpill.reg .conta'); await reg.waitForTimeout(300);
+  await reg.evaluate(() => window.__t.Regente.mandar(null, { quieto: true })); await reg.waitForTimeout(200);
+  await reg.click('.regpill.reg .conta'); await reg.waitForTimeout(300);
+  confere('▶ Começar pergunta de novo, já com o último andamento (para poder mudar)', await reg.isVisible('.andmodal') && await reg.inputValue('.andmodal input') === '180' && await reg.getAttribute('.andmodal [data-t="3"]', 'aria-checked') === 'true');
+  await reg.click('#andFim');
+  await abrir(reg, 'nada');
+  n1 = (await enviados(reg)).length;
+  await reg.click('.regpill.reg .conta'); await reg.waitForTimeout(300);
+  confere('sem o mapa de compassos e sem partitura do app: explica o que falta e não manda nada', !(await reg.isVisible('.andmodal')) && (await enviados(reg)).length === n1 && /mapa de compassos/.test(await reg.textContent('.toast')), await reg.textContent('.toast'));
+
+  {   // a new session (the app opened again): the pedal at the top of a score song with no tempo starts at the saved tempo
+    const r2 = await novo();
+    await banda(r2, { role: 'dono', uid: 'regente2' }, 'base');
+    await r2.evaluate(() => localStorage.setItem('estante:andamento:semandamento', JSON.stringify({ bpm: 235, tempos: 4 })));
+    await r2.evaluate(() => window.__t.Regente.setReger(true));
+    await abrir(r2, 'semandamento'); await r2.waitForTimeout(500);
+    await r2.keyboard.press('ArrowRight'); await r2.waitForTimeout(300);
+    const u2 = await ultimo(r2);
+    confere('app aberto de novo: o pedal no começo de uma partitura sem andamento já começa no andamento guardado', u2 && u2.song === 'semandamento' && u2.idx === 0 && u2.tempos === 0 && u2.ritmo === 2.35 && !(await r2.isVisible('.andmodal')), JSON.stringify(u2));
+    await r2.keyboard.press('Escape');
+    await r2.click('.regpill.reg .conta'); await r2.waitForTimeout(300);
+    await r2.click('.regpill.reg .conta'); await r2.waitForTimeout(300);
+    confere('Esc fecha a janela do andamento', await r2.isVisible('.andmodal') && (await r2.keyboard.press('Escape'), await r2.waitForTimeout(100), !(await r2.isVisible('.andmodal'))));
+    await r2.context().close();
+  }
+  {   // a musician who was following takes over (the conductor's device died): it goes on at the band's tempo, not ♩ = 100
+    const r3 = await novo();
+    await banda(r3, { role: 'dono', uid: 'reserva' }, 'base');
+    await r3.evaluate(() => { const d = { song: 'sopdf', bar: 4, idx: 4, ritmo: 1.8, tempos: 3, pos: 3.6, by: 'outro', nome: 'R', t: Date.now() }; window.__reg({ docs: [{ id: 'agora', data: () => d }], docChanges: () => [], metadata: {} }); });
+    await r3.waitForTimeout(1500);
+    await r3.evaluate(() => window.__t.Regente.setReger(true)); await r3.waitForTimeout(200);
+    await r3.evaluate(() => window.__t.Regente.mandar(null, { quieto: true })); await r3.waitForTimeout(200);
+    await r3.keyboard.press('ArrowRight'); await r3.waitForTimeout(300);
+    const u3 = await ultimo(r3);
+    confere('quem seguia e passa a reger começa no andamento da banda (ritmo 1,8, tempos 3)', u3 && u3.song === 'sopdf' && u3.idx === 1 && u3.ritmo === 1.8 && u3.tempos === 3, JSON.stringify(u3));
+    await r3.context().close();
+  }
+
+  console.log('O ▶ grande embaixo da partitura, regendo: toca a PARTITURA para todos (não o áudio do Malak)');
+  await abrir(reg, 'aovivo'); await sax.evaluate(() => { const s = document.querySelector('#song'); s.value = 'aovivo'; s.dispatchEvent(new Event('change')); });
+  await reg.evaluate(() => window.__t.Regente.mandar(null, { quieto: true })); await espera(600);
+  confere('regendo, o ▶ grande diz "Tocar a partitura para todos"', /Tocar a partitura para todos/.test(await reg.getAttribute('#dockOuvir', 'aria-label')) && await reg.isVisible('#dockOuvir'));
+  n1 = (await enviados(reg)).length;
+  await reg.click('#dockOuvir'); await reg.waitForTimeout(300);
+  u = await ultimo(reg);
+  confere('tocar o ▶ grande dá o início para todos (compasso 1, idx 0) sem abrir o áudio de estudo', u && u.song === 'aovivo' && u.idx === 0 && u.bar === 1 && (await enviados(reg)).length === n1 + 1 &&
+    await reg.evaluate(() => document.querySelector('#player').hidden !== false || document.querySelector('#playerBtn').getAttribute('aria-pressed') !== 'true'), JSON.stringify(u));
+  confere('o ▶ grande vira ■ (Parar a partitura de todos)', await reg.getAttribute('#dockOuvir', 'aria-label') === 'Parar a partitura de todos' && await reg.getAttribute('#dockOuvir', 'aria-pressed') === 'true');
+  await espera(1600);
+  s = await onde(sax);
+  confere('o Sax conta junto (compasso 4 ou 5 depois de ~1,6 s)', s.bar >= 4 && s.bar <= 5, JSON.stringify(s));
+  await foto(reg, 'ipad-5-play-grande');
+  await reg.click('#dockOuvir'); await reg.waitForTimeout(300);
+  u = await ultimo(reg);
+  confere('■ para todos', u && u.idx == null && !(await reg.evaluate(() => window.__t.Regente.contando)) && /Tocar a partitura/.test(await reg.getAttribute('#dockOuvir', 'aria-label')), JSON.stringify(u));
+  confere('o Ouvir (áudio do Malak) continua no ⋯', await reg.evaluate(() => !!document.querySelector('#sideR #playerBtn')));
+  await reg.evaluate(() => window.__t.Regente.setReger(false)); await reg.waitForTimeout(200);
+  confere('parando de reger, o ▶ grande volta a ser Ouvir', await reg.getAttribute('#dockOuvir', 'aria-label') === 'Ouvir');
+  await reg.evaluate(() => window.__t.Regente.setReger(true)); await reg.waitForTimeout(200);
 
   console.log('Relógios diferentes');
   await abrir(reg, 'aovivo'); await espera(400);
@@ -244,8 +344,9 @@ const onde = p => p.evaluate(() => {
   u = docs[docs.length - 1];
   confere('alguns toques dão o andamento (metade do áudio: ritmo ~0,5) e ele vai para todos', u && Math.abs(u.ritmo - 0.5) < 0.06 && u.ate == null, JSON.stringify(docs.map(d => [d.bar, d.idx, d.ritmo])));
   confere('compassos curtos: o comando leva t = começo do compasso (o app de antes entende igual) e pos = esse começo', docs.every(d => d.pos === d.idx * 0.5), JSON.stringify(docs.map(d => [d.idx, d.pos])));
+  await espera(600);   // the last change may still go out (at most 2 a second)
   let nSo = (await enviados(reg)).length;
-  await espera(2200);   // nobody taps: the count goes on by itself (1 bar per second now)
+  await espera(1600);   // nobody taps: the count goes on by itself (1 bar per second now)
   r = await onde(reg); s = await onde(sax);
   confere('sem bater mais, a contagem segue sozinha no andamento pego (compasso 3 ou 4)', r.bar >= 3 && r.bar <= 4, JSON.stringify(r));
   confere('o Sax segue junto, sem o regente mandar nada', Math.abs(s.bar - r.bar) <= 1 && (await enviados(reg)).length === nSo, JSON.stringify([s, (await enviados(reg)).length - nSo, await sax.evaluate(() => window.__t.Regente.conta), await reg.evaluate(() => window.__t.Regente.conta), (await enviados(reg)).slice(-3)]));
@@ -322,6 +423,7 @@ const onde = p => p.evaluate(() => {
   await reg.check('input[name="rgModo"][value="manual"]'); await reg.click('#rgClose');
   await abrir(reg, 'aovivo');
   confere('sem ▶ Começar na barra', !(await reg.isVisible('.regpill.reg .conta')));
+  confere('…e o ▶ grande volta a ser o Ouvir (áudio de estudo)', await reg.getAttribute('#dockOuvir', 'aria-label') === 'Ouvir' && !(await reg.getAttribute('#dockOuvir', 'data-reg')));
   await reg.keyboard.press('ArrowRight'); await reg.waitForTimeout(200);
   u = await ultimo(reg);
   confere('o pedal só vira a página, como antes (compasso 9, sem contagem)', u.bar === 9 && u.idx == null && !(await reg.evaluate(() => window.__t.Regente.contando)), JSON.stringify(u));
@@ -365,7 +467,10 @@ const onde = p => p.evaluate(() => {
     confere('contagem com valores errados é recusada', await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 9, idx: -1, by: 'a', t: Date.now() } }) === 400 &&
       await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 9, ritmo: 9, by: 'a', t: Date.now() } }) === 400 &&
       await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 9, ate: 'x', by: 'a', t: Date.now() } }) === 400 &&
-      await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 9, pos: -1, by: 'a', t: Date.now() } }) === 400);
+      await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 9, pos: -1, by: 'a', t: Date.now() } }) === 400 &&
+      await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 9, tempos: 1.5, by: 'a', t: Date.now() } }) === 400);
+    const st2 = await post({ col: 'regente', id: 'agora', data: { song: 'um', bar: 1, idx: 1, ritmo: 1.8, tempos: 3, by: 'a', t: Date.now() } });
+    confere('a contagem no andamento do regente (tempos) é guardada', st2 === 200 && (await le())?.regente?.agora?.tempos === 3);
     proc.kill(); fs.rmSync(dir, { recursive: true, force: true });
   }
 

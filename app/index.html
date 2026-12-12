@@ -431,6 +431,14 @@ body.at-home .palette { display: none; }
 .trnovo input { min-height: 44px; font-size: 16px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: inherit; padding: 0 10px; min-width: 0; }
 .trnovo input[type=text] { flex: 1; } .trnovo input[type=number] { width: 104px; }
 .trnovo .btn, .trmodal .tritem .btn { min-height: 44px; }
+.andbpm { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px 0 10px; }
+.andbpm .btn { min-width: 52px; min-height: 52px; font-size: 22px; }
+.andbpm label { font-size: 20px; display: flex; align-items: center; gap: 6px; }
+.andbpm input { width: 96px; min-height: 52px; font-size: 22px; text-align: center; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: inherit; }
+.andtempos { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.andtempos span { width: 100%; text-align: center; color: var(--muted); font-size: 14px; }
+.andtempos .chip { min-width: 52px; min-height: 44px; } .andtempos .chip[aria-checked="true"] { background: var(--fg); color: var(--bg); }
+.andmodal #andFim, .andmodal #andVai { min-height: 44px; }
 .trsug { display: flex; flex-wrap: wrap; gap: 6px; } .trsug .chip { min-height: 44px; }
 .tritem { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .tritem small { color: var(--muted); }
@@ -1391,6 +1399,111 @@ body.nova #homeAdd small { color: var(--muted); }
 :root[data-theme="light"] .bt-row .av:not(.eu) { background: #e6e6ea; }
 :root[data-theme="light"] .folha .fx, :root[data-theme="light"] body.nova .sideR .sidex { background: rgba(0,0,0,.06); }
 :root[data-theme="light"] .bt-meter { background: rgba(0,0,0,.08); }
+
+/* ===== Acabamento 3 (dez/2026): arruma o que entrou depois da interface nova (Regente, Ouvir, avisos, abas).
+   Regras do Noite: papel branco, toque >= 44 px, letras >= 12 px, nada decorativo se mexe na tela da música. ===== */
+
+/* 1. Avisos rápidos ("Compasso 1 mandado para todos", "O Malak começou") descem para perto do polegar,
+      em cima dos botões de baixo, em vez de tampar o título e a barra do Regente */
+body.nova .toast { top: auto; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px); text-align: center;
+  border-radius: 16px; font-size: 14px; line-height: 1.35; animation: toastSobe .2s ease-out both; }
+@keyframes toastSobe { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+body.nova .toast { pointer-events: none; width: max-content; }
+body.nova:has(.regpill.reg) .toast { bottom: calc(220px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 360px) { body.nova:has(.regpill.reg) .toast { bottom: calc(280px + env(safe-area-inset-bottom, 0px)); } }
+@media (prefers-reduced-motion: reduce) { body.nova .toast { animation: none; } }
+
+/* 2. − e + do tamanho: saem da faixa vazia em cima da partitura (a partitura sobe ~52 px)
+      e ficam numa pilha pequena no canto de baixo, por cima da margem do papel */
+body.nova .pane { position: relative; }
+body.nova .panehead { position: absolute; z-index: 3; right: max(10px, env(safe-area-inset-right, 0px)); bottom: 12px; padding: 0; border: 0; background: none; pointer-events: none; }
+body.nova .panehead .chips:empty { display: none; }
+body.nova .panehead .zoom { flex-direction: column; gap: 0; pointer-events: auto; border-radius: 14px; overflow: hidden;
+  background: var(--chrome); border: 1px solid var(--line2); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+body.nova .panehead .zoom button { width: 44px; height: 44px; border: 0; border-radius: 0; font-size: 20px; color: var(--fg); }
+body.nova .panehead .zoom button + span + button, body.nova .panehead .zoom button + button { border-top: 1px solid var(--line); }
+body.nova .panehead .zoom span { display: none; }
+body.nova.reading .panehead, body.nova.editing-score .panehead { display: none; }
+/* lado a lado: cada parte tem a sua escolha de parte no topo, então ali a faixa de cima continua como era */
+body.nova .stage.split .panehead { position: static; pointer-events: auto; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--chrome); }
+body.nova .stage.split .panehead .zoom { flex-direction: row; margin-left: auto; box-shadow: none; }
+body.nova .stage.split .panehead .zoom button + button { border-top: 0; border-left: 1px solid var(--line); }
+
+/* 3. Barra "Regendo": vira um painel firme colado nos botões de baixo, com a mesma cara do resto
+      (antes flutuava no meio e tampava o alto da partitura). A partitura ganha espaço para rolar até o fim. */
+body.nova .regpill.reg { top: auto !important; bottom: calc(69px + env(safe-area-inset-bottom, 0px)); left: 0 !important; right: 0 !important; transform: none !important;
+  max-width: none !important; border-radius: 20px 20px 0 0 !important; padding: 8px max(10px, env(safe-area-inset-left, 0px)) 8px !important; gap: 8px;
+  background: var(--chrome); border: 0; border-top: 1px solid var(--line2); box-shadow: 0 -10px 30px rgba(0,0,0,.45); }
+body.nova .regpill.reg .linha, body.nova .regpill.reg .pgs { width: 100%; max-width: 640px; margin: 0 auto; }
+body.nova .regpill.reg .linha2 { width: 100%; max-width: 640px; margin: 0 auto; flex-wrap: wrap; row-gap: 6px; }
+body.nova .regpill.reg .trechos { flex: 1 1 0; }   /* num celular estreito (320 px) os botões descem para uma 2ª linha, sempre com 44 px */
+body.nova .regpill.reg .pgs { gap: 8px; }
+body.nova .regpill.reg .pg { flex: 1; min-height: 56px; border-radius: 16px; font-size: 18px; }
+body.nova .regpill.reg .meio { min-width: 92px; flex: none; }
+body.nova .regpill.reg .meio small { font: 500 12px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: #ff6b6b; }
+body.nova .regpill.reg .meio small::before { content: "● "; }
+body.nova .regpill.reg .meio b { font-size: 15px; }
+body.nova .regpill.reg .x { width: 44px; min-width: 44px; border: 1px solid var(--line2); border-radius: 50%; font-size: 17px; }
+body.nova .regpill.reg .linha2 > button, body.nova .regpill.reg .trechos button { min-height: 44px; border-radius: 12px; font-size: 14px; }
+body.nova .regpill.reg .tred { font-size: 14px; padding: 0 12px; }
+body.nova:has(.regpill.reg) .scroller { padding-bottom: 150px; }
+/* com a paleta do Anotar aberta, a barra sai da frente (a paleta fica no mesmo lugar); volta ao fechar a paleta */
+body.nova:has(.palette:not(.closed)) .regpill.reg { display: none; }
+:root[data-theme="light"] body.nova .regpill.reg { box-shadow: 0 -8px 24px rgba(0,0,0,.1); }
+:root[data-theme="light"] body.nova .regpill.reg .meio small { color: #c0262d; }
+
+/* 4. Ouvir: uma linha só (tocar, tempo, compasso, seguir), alinhada; o aviso do Malak fica discreto */
+body.nova #player > .prow:first-child { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; }
+body.nova #player .pseek { flex: 1; min-width: 0; }
+body.nova #player .pbar { min-width: 56px; padding: 2px 8px; border: 0; }
+body.nova #player .pbar span { font-size: 12px; letter-spacing: .04em; }
+body.nova #player #pFollow { flex: none; width: 44px; height: 44px; }
+body.nova #player .pplay:disabled { opacity: .35; }
+
+/* 5. Aba Show: um botão principal (Continuar) e os outros dois iguais, lado a lado */
+body.nova .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 520px; }
+body.nova .hero-actions > #homeContinue { grid-column: 1 / -1; min-height: 60px; border-radius: 16px; }
+body.nova .hero-actions > #homeAdd, body.nova .hero-actions > .instbtn { min-height: 56px; border-radius: 16px; justify-content: center; text-align: left; }
+body.nova .hero-actions > #homeAdd:only-of-type { grid-column: 1 / -1; }
+body.nova .hero-actions > .instbtn { width: 100%; }
+/* "Malak 0%": deixa de ser etiqueta em cada linha e vira texto pequeno e calmo */
+body.nova .songrow .m .badge.work, body.nova .songrow .m .badge { background: none; border: 0; padding: 0; color: var(--muted); font: 500 12px var(--f-mono); }
+body.nova .songrow .m .badge.todo { color: #ffd36b; }
+:root[data-theme="light"] body.nova .songrow .m .badge.todo { color: #8a5a00; }
+/* música aberta: cantos arredondados, alinhada com as outras linhas */
+body.nova .songrow[aria-current="true"] { border-radius: 12px; }
+
+/* 6. Abas Banda e Você: o show aberto sem brilho, e-mail comprido não estoura */
+.bt-show.cur { box-shadow: none; border-color: var(--fg); }
+.bt-me small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62vw; }
+
+/* 7. ⋯ da música: o Regente ligado não ganha caixa própria; só a palavra à direita */
+body.nova .ngrupo .iconbtn[aria-pressed="true"], body.nova .ngrupo .iconbtn.live { outline: 0; border-color: var(--line); box-shadow: none; }
+body.nova #regBtn.live::after { color: #ff6b6b; }
+:root[data-theme="light"] body.nova #regBtn.live::after { color: #c0262d; }
+
+/* 8. Abaixo de "Instalar o app" e similares: mesmo raio (16 px) em todos os botões grandes */
+body.nova .bt-big, body.nova .folha .bt-big { border-radius: 16px; }
+body.nova .hero-actions > #homeAdd { gap: 10px; padding: 0 14px; }
+body.nova .hero-actions > #homeAdd small { display: none; }
+body.nova .hero-actions > #homeAdd > span:first-child { font-size: 15px; font-weight: 600; white-space: nowrap; }
+body.nova .hero-actions > #homeAdd > span:last-child { order: -1; font-size: 20px; font-weight: 400; }
+body.nova .hero-actions > .instbtn { font-size: 15px; font-weight: 600; gap: 10px; }
+:root[data-theme="light"] body.nova .songrow .m .badge { background: none; border: 0; }
+body.nova:has(.regpill.reg) .panehead { bottom: 162px; }
+@media (max-width: 360px) { body.nova:has(.regpill.reg) .panehead { bottom: 222px; } }
+
+/* 9. Painel do Regente: cada escolha vira um cartão; das 3 formas de virar a página, só a escolhida mostra a explicação */
+.modal[aria-label="Regente"] .lgrow { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin: 0 0 8px; border: 1px solid var(--line2); border-radius: 16px; min-height: 44px; box-sizing: border-box; flex-shrink: 0; }
+.modal[aria-label="Regente"] .lgrow:has(input:checked) { border-color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.modal[aria-label="Regente"] .lgrow input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; }
+.modal[aria-label="Regente"] .rgmodo { border: 0; padding: 0; margin: 18px 0 8px; }
+.modal[aria-label="Regente"] .rgmodo legend { font: 500 12px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding: 0 0 8px; }
+.modal[aria-label="Regente"] .rgmodo legend b { font-weight: 500; }
+.modal[aria-label="Regente"] .rgmodo .lgrow:not(:has(input:checked)) small, .modal[aria-label="Regente"] .rgmodo .lgrow:not(:has(input:checked)) br { display: none; }
+.modal[aria-label="Regente"] .rgpedal { font-size: 13px; margin: 4px 2px 0; }
+.modal[aria-label="Regente"] .rgmodo:not(:has(input[value="batida"]:checked)) .rgmidi { display: none; }
+.modal[aria-label="Regente"] > * { flex-shrink: 0; }
 </style>
 
 <div class="app">
@@ -4094,6 +4207,8 @@ const Player = (() => {
     if (P.layoutFor === S.songId && lay?.boxes?.length) return lay.boxes[lay.boxes.length - 1][1];
     const m = P.songId === S.songId ? P.data?.measures : null; return m?.length ? Math.max(...m.map(x => x[0])) : null;
   }
+  // the map of the part open here has bar n
+  function temCompasso(n) { const lay = P.layout?.parts?.[panes[0]?.part]; return P.layoutFor === S.songId && !!lay?.boxes?.some(x => x[0] <= n && n <= x[1]); }
   // which page of the part open here a bar is on, counting only the pages with bars: { pg, total }, null = no boxes
   function paginaDe(n) {
     const song = currentSong(), pane = panes[0], part = song?.parts.find(p => p.key === pane?.part), lay = P.layout?.parts?.[pane?.part];
@@ -4101,7 +4216,7 @@ const Player = (() => {
     const pags = [...new Set(lay.boxes.map(x => x[2]))].sort((a, b) => a - b), aqui = n == null ? null : lay.boxes.filter(x => x[0] <= n).pop();
     return { pg: aqui ? pags.indexOf(aqui[2]) + 1 : 1, total: pags.length, inicio: !!aqui && aqui[0] === n && lay.boxes.find(x => x[2] === aqui[2]) === aqui };
   }
-  return { sync, renderMode, showBar, regente, contar, paginaPerto, pagina, paginaDe, ultimo, pause, drive, unlock, lockCount, tocando: () => !audio.paused || !!(typeof M !== 'undefined' && M.counting) || !!P.want, open: () => { if (!P.open) setOpen(true); }, refollow: () => { if (S.logic?.active || S.logic?.following) followBar(P.lastBar, true, true); else if (pane0Ready()) followBar(P.lastBar, true); } };
+  return { sync, renderMode, showBar, regente, contar, paginaPerto, pagina, paginaDe, ultimo, temCompasso, pause, drive, unlock, lockCount, tocando: () => !audio.paused || !!(typeof M !== 'undefined' && M.counting) || !!P.want, open: () => { if (!P.open) setOpen(true); }, refollow: () => { if (S.logic?.active || S.logic?.following) followBar(P.lastBar, true, true); else if (pane0Ready()) followBar(P.lastBar, true); } };
 })();
 
 
@@ -5341,7 +5456,7 @@ const Logic = (() => {
    Vem do áudio de estudo do Malak (songs.player.measures, com as repetições já abertas) ou, sem ele, da partitura do
    app (MusicXML): fórmula de compasso, andamento (♩ = 96) e repetições com casa 1 e 2. Sem andamento na partitura: null.
    beats = semínimas por compasso (como o Seguir a DAW conta). */
-function linhaDaPartitura(texto) {
+function linhaDaPartitura(texto, padrao) {
   let doc; try { doc = new DOMParser().parseFromString(texto, 'application/xml'); } catch { return null; }
   if (doc.getElementsByTagName('parsererror').length) return null;
   const parts = [...doc.getElementsByTagName('part')]; if (!parts.length) return null;
@@ -5359,7 +5474,7 @@ function linhaDaPartitura(texto) {
       if (pm > 0 && u) { const v = pm * u * (filhos(mt, 'beat-unit-dot').length ? 1.5 : 1); if (v >= 20 && v <= 400) { tempos.set(i, v); return; } }
     }
   });
-  if (!tempos.size) return null;
+  if (!tempos.size) { if (!(padrao >= 20 && padrao <= 400)) return null; tempos.set(0, padrao); }   // no tempo mark: the one chosen
   // each bar: its length in quarters, its repeat signs and its ending numbers
   let div = 1, num = 4, den = 4;
   const info = ms.map(m => {
@@ -5426,7 +5541,8 @@ function linhaDaPartitura(texto) {
    correção do regente (pedal = começo da página mais perto, compasso, trecho) acerta todos e ensina o andamento real da
    banda; no modo "batida" alguns toques do pedal, de ● Tempo ou pulsos MIDI (nota ou MIDI Clock) dão o andamento e o app
    segue sozinho nele; bater de novo noutro andamento muda o de todos (os outros só recebem quando o andamento ou o tempo
-   mudam de verdade). O documento leva idx (o compasso na linha do tempo, contando as
+   mudam de verdade). Música sem andamento (sem áudio de estudo e sem ♩ = na partitura): ▶ Começar pergunta o andamento
+   (e os tempos do compasso, quando só há o PDF) e todos contam nele (tempos vai no documento). O documento leva idx (o compasso na linha do tempo, contando as
    repetições), pos (o segundo da música em que a banda estava na hora t), ritmo (segundos da música por segundo de verdade) e ate (até onde os outros podem andar sem novo aviso). */
 const Regente = (() => {
   const btn = $('#regBtn');
@@ -5481,6 +5597,12 @@ const Regente = (() => {
   }
   // the song's time line: from the study audio (repeats already open) or else from the app's score (needs a tempo mark)
   function linha(song) {
+    const p = linhaPropria(song); if (p || !song) return p;
+    if (song.partitura?.xml && C.linhas['x:' + song.partitura.xml] !== false) return null;   // the score is still being read
+    if (song.partitura?.xml && !(('xl:' + song.partitura.xml) in C.linhas)) linhaLivre(song, 0);   // its bars, ready for ▶ and the pedal
+    return C.livre?.song === song.id ? linhaLivre(song, C.livre.tempos) : null;
+  }
+  function linhaPropria(song) {
     if (!song) return null;
     const p = song.player;
     if (Array.isArray(p?.measures) && p.measures.length >= 2) {
@@ -5491,17 +5613,39 @@ const Regente = (() => {
       }
       return C.linhas[k];
     }
-    const url = song.partitura?.xml; if (!url) return null;
-    const k = 'x:' + url;
-    if (!(k in C.linhas)) { C.linhas[k] = null; textoDe(url).then(t => { C.linhas[k] = linhaDaPartitura(t) || false; paintPill(); }, () => { delete C.linhas[k]; }); }
-    return C.linhas[k] || null;
+    const url = song.partitura?.xml;
+    if (url) {
+      const k = 'x:' + url;
+      if (!(k in C.linhas)) { C.linhas[k] = null; textoDe(url).then(t => { C.linhas[k] = linhaDaPartitura(t) || false; paintPill(); }, () => { delete C.linhas[k]; }); }
+      return C.linhas[k] || null;
+    }
+    return null;
   }
+  // a song with no tempo (no study audio, no ♩ = in the score) plays at the tempo the conductor chose: its line is
+  // written at ♩ = 100 and the count goes at bpm/100 (ritmo). With the app's score: its bars, repeats and time
+  // signatures; with only the PDF: the bars of the part's map, `tempos` beats each (sent to everyone with the count)
+  const PADRAO = 100;
+  function linhaLivre(song, tempos) {
+    const url = song.partitura?.xml;
+    if (url) {
+      const k = 'xl:' + url;
+      if (!(k in C.linhas)) { C.linhas[k] = null; textoDe(url).then(t => { C.linhas[k] = linhaDaPartitura(t, PADRAO) || false; paintPill(); }, () => { delete C.linhas[k]; }); }
+      if (C.linhas[k] !== false) return C.linhas[k] || null;
+    }
+    const ult = Player.ultimo(), T = Math.max(1, Math.min(32, Math.round(+tempos) || 4));
+    if (!(ult >= 1)) return null;
+    const k = 'l:' + ult + ':' + T;   // bar n at index n (bar 0 = pickup), the same index on every part
+    if (!C.linhas[k]) { const seg = T * 60 / PADRAO, m = Array.from({ length: ult + 1 }, (_, n) => [n, Math.round(n * seg * 1000) / 1000]); C.linhas[k] = { m, beats: m.map(() => T), dur: (ult + 1) * seg, livre: true }; }
+    return C.linhas[k];
+  }
+  // a song with no tempo of its own (the score, if any, already read and without ♩ =)
+  function semTempo(song) { const u = song?.partitura?.xml; return !!song && !linhaPropria(song) && (!u || C.linhas['x:' + u] === false); }
   // why a song cannot be counted (null = it can, or it is still being read)
   function semLinha(song) {
     if (!song) return 'Abra uma música.';
     const url = song.partitura?.xml;
-    if (url && C.linhas['x:' + url] === null) return 'Lendo a partitura… tente de novo em um instante.';
-    return 'Esta música ainda não tem andamento: ponha o andamento na partitura (♩ = …) ou peça o áudio de estudo ao Malak. Por enquanto, vire com os botões de página.';
+    if (url && (C.linhas['x:' + url] === null || C.linhas['xl:' + url] === null)) return 'Lendo a partitura… tente de novo em um instante.';
+    return 'Esta parte ainda não tem o mapa de compassos, então o app não sabe onde cada compasso está. Abra a parte com o mapa (ou peça ao Malak) e por enquanto vire com os botões de página.';
   }
   // where bar n is played in the line, nearest to the place `perto` (repeats play some bars twice); -1 = not in it
   function indice(L, n, perto) {
@@ -5563,25 +5707,67 @@ const Regente = (() => {
     paintPill();
   }
   // ▶ Começar (or the first press of the pedal at the top of a song): the band starts now, from where the conductor is
-  function comecar() {
+  function comecar(ritmo) {
     const song = currentSong(); if (!song || !S.regendo) return;
-    const L = linha(song); if (!L) return toast(semLinha(song));
-    let k = R.bar == null ? 0 : indice(L, R.bar, 0);
+    const L = linha(song); if (!L) return escolherAndamento(song);
+    if (!(ritmo > 0)) ritmo = C.livre?.song === song.id && !linhaPropria(song) && C.livre.ritmo > 0 ? C.livre.ritmo : 1;   // the tempo the conductor chose
+    let k = R.bar == null ? (L.livre && !Player.temCompasso(0) ? 1 : 0) : indice(L, R.bar, 0);
     if (k < 0 && R.bar === 0) k = 0;
     if (k < 0) return toast(`O compasso ${R.bar} não aparece nesta música (confira as repetições). Escolha outro trecho ou volte ao começo.`);
     const agora = Date.now(), batida = C.modo === 'batida';
-    C.a = { song: S.songId, idx: k, t: agora, ritmo: 1, ate: null, lim: null };
-    C.q = cumQ(L)[k]; C.batidas = [agora]; C.enviado = agora; C.env = { song: S.songId, idx: k, t: agora, ritmo: 1 }; C.acabou = false;
-    mandar(L.m[k][0], { idx: k, ritmo: 1, ate: null,
+    C.a = { song: S.songId, idx: k, t: agora, ritmo, ate: null, lim: null };
+    C.q = cumQ(L)[k]; C.batidas = [agora]; C.enviado = agora; C.env = { song: S.songId, idx: k, t: agora, ritmo }; C.acabou = false;
+    mandar(L.m[k][0], { idx: k, ritmo, ate: null,
       aviso: batida ? 'Valendo! Bata alguns tempos no pedal (ou em ● Tempo): o app pega o andamento e segue sozinho.' : 'Valendo! As páginas de todos viram sozinhas. O pedal corrige.' });
     ligarTimer();
+  }
+  // ▶ Começar on a song with no tempo of its own: the conductor says the tempo (♩ = …, and the beats in a bar when
+  // there is only the PDF), the app remembers it for the song on this device and everyone counts at it
+  function escolherAndamento(song) {
+    if ($('.andmodal')) return;
+    if (song.partitura?.xml && C.linhas['x:' + song.partitura.xml] !== false) return toast(semLinha(song));   // still reading: it may have its own tempo
+    const xml = !!song.partitura?.xml, mapa = Player.ultimo() >= 1;
+    if (!xml && !mapa) return toast(semLinha(song));
+    const salvo = ls.get('andamento:' + song.id, null) || {}, bpm0 = +salvo.bpm >= 20 && +salvo.bpm <= 400 ? Math.round(+salvo.bpm) : PADRAO;
+    let T = [2, 3, 4, 6].includes(+salvo.tempos) ? +salvo.tempos : 4;
+    const scrim = el('div', 'scrim'), m = el('div', 'modal andmodal'); m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Andamento da música'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = `<h3>Andamento de “${esc(song.title)}”</h3>
+      <p class="hint">Esta música ainda não tem andamento. Diga qual é e todos começam juntos: a página de cada um vira sozinha.${C.modo === 'batida' ? ' Depois, bata no pedal (ou em ● Tempo) para mudar o andamento.' : ' O pedal corrige e o app aprende o andamento da banda.'}</p>
+      <div class="andbpm"><button class="btn" type="button" data-d="-5" aria-label="Mais devagar">−</button>
+        <label>♩ = <input type="number" inputmode="numeric" min="20" max="400" value="${bpm0}" aria-label="Batidas por minuto"></label>
+        <button class="btn" type="button" data-d="5" aria-label="Mais rápido">+</button></div>
+      ${xml ? '' : `<div class="andtempos" role="radiogroup" aria-label="Tempos em cada compasso"><span>Tempos no compasso</span>${[2, 3, 4, 6].map(n => `<button type="button" class="chip" role="radio" data-t="${n}" aria-checked="${n === T}">${n}</button>`).join('')}</div>`}
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn" type="button" id="andFim">Cancelar</button><button class="btn primary" type="button" id="andVai">▶ Começar</button></div>`;
+    document.body.append(scrim, m);
+    const tt = $('.toast'); if (tt) tt.hidden = true;   // an old notice must not cover the buttons
+    const inp = $('input', m), shut = () => { scrim.remove(); m.remove(); };
+    $('.andbpm', m).onclick = e => { const b = e.target.closest('[data-d]'); if (b) inp.value = Math.max(20, Math.min(400, (parseInt(inp.value, 10) || PADRAO) + +b.dataset.d)); };
+    const tb = $('.andtempos', m);
+    if (tb) tb.onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; T = +b.dataset.t; tb.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-checked', String(x === b))); };
+    scrim.onclick = shut; $('#andFim', m).onclick = shut;
+    m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shut(); } else if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); $('#andVai', m).click(); } });
+    $('#andVai', m).focus();   // not the number: on a phone the keyboard would cover the window
+    if (xml) linhaLivre(song, 0);   // read the score's bars while the conductor chooses
+    $('#andVai', m).onclick = async e => {
+      if (e.currentTarget.disabled) return;
+      const bpm = parseInt(inp.value, 10);
+      if (!(bpm >= 20 && bpm <= 400)) { inp.focus(); return toast('Escolha um andamento entre 20 e 400'); }
+      if (currentSong()?.id !== song.id || !S.regendo) return shut();
+      $('#andVai', m).disabled = true;   // one start, even with a second tap while the score is read
+      ls.set('andamento:' + song.id, { bpm, tempos: T });
+      C.livre = { song: song.id, tempos: xml ? 0 : T, ritmo: Math.round(bpm / PADRAO * 1000) / 1000 };
+      for (let i = 0; i < 30 && xml && !linha(song) && C.linhas['xl:' + song.partitura.xml] === null; i++) await new Promise(ok => setTimeout(ok, 100));
+      if (currentSong()?.id !== song.id || !S.regendo) return shut();
+      if (!linha(song)) { C.livre = null; shut(); return toast(semLinha(song)); }
+      shut(); comecar();
+    };
   }
   // modo batida: the conductor's taps (the pedal, ● Tempo, a MIDI note or 24 MIDI clocks) give the tempo, and the count
   // goes on by itself at that tempo; tapping again at another tempo changes it for everyone
   function qDeSeg(L, seg) { const i = idxEm(L, seg), c = cumQ(L); return c[i] + Math.max(0, seg - L.m[i][1]) / Math.max(1e-6, fimDe(L, i) - L.m[i][1]) * (L.beats[i] || 4); }
   function batida(relogio) {
-    const song = currentSong(); if (!song || !S.regendo) return;
-    const L = linha(song); if (!L) return toast(semLinha(song));
+    const song = currentSong(); if (!song || !S.regendo || $('.andmodal')) return;   // choosing the tempo: wait for it
+    const L = linha(song); if (!L) return comSalvo(song) || comecar();
     if (C.acabou) { C.acabou = false; return proximaMusica(); }
     if (!contando()) return comecar();
     const agora = Date.now(), c = cumQ(L), bt = C.batidas, n = bt.length - 1;
@@ -5625,8 +5811,19 @@ const Regente = (() => {
     return mandar(L.m[alvo][0], { k: alvo });
   }
   // the pedal / keyboard (the big buttons on the screen always turn the page)
+  // a song with no tempo of its own whose tempo the conductor already chose on this device: the pedal (or a MIDI beat)
+  // at the top starts it at once. true = started (or the score is still being read)
+  function comSalvo(song) {
+    const salvo = ls.get('andamento:' + song.id, null), u = song.partitura?.xml;
+    if (!semTempo(song) || !salvo || !(+salvo.bpm >= 20 && +salvo.bpm <= 400)) return false;
+    C.livre = { song: song.id, tempos: u ? 0 : [2, 3, 4, 6].includes(+salvo.tempos) ? +salvo.tempos : 4, ritmo: Math.round(+salvo.bpm / PADRAO * 1000) / 1000 };
+    if (linha(song)) { comecar(); return true; }
+    if (u && C.linhas['xl:' + u] === null) { toast('Lendo a partitura… tente de novo em um instante.'); return true; }
+    C.livre = null; return false;
+  }
   function pedal(d) {
     const song = currentSong(); if (!song || !S.regendo) return;
+    if (d > 0 && C.modo !== 'manual' && !linha(song) && !contando() && R.bar == null && comSalvo(song)) return;
     if (d > 0 && C.modo === 'batida' && linha(song)) return batida();
     if (d > 0 && C.acabou) { C.acabou = false; return proximaMusica(); }
     if (d > 0 && C.modo === 'andamento' && linha(song)) { if (!contando() && R.bar == null) return comecar(); if (contando()) return corrigirPagina(); }
@@ -5677,7 +5874,7 @@ const Regente = (() => {
         let ritmo = a.ritmo;
         if (C.modo === 'andamento' && real > 6 && k > a.idx) {
           const r = (L.m[k][1] - L.m[a.idx][1]) / real;
-          if (r > 0.6 && r < 1.6 && Math.abs(r / a.ritmo - 1) < 0.25) ritmo = Math.round((a.ritmo * 0.4 + r * 0.6) * 1000) / 1000;
+          if (r > 0.1 && r < 5 && Math.abs(r / a.ritmo - 1) < 0.25) ritmo = Math.round((a.ritmo * 0.4 + r * 0.6) * 1000) / 1000;
         }
         const batida = C.modo === 'batida';
         C.a = { song: S.songId, idx: k, t: agora, ritmo, ate: null, lim: null };
@@ -5686,6 +5883,8 @@ const Regente = (() => {
         C.acabou = false; ligarTimer();
       } else if (C.a) { C.a = null; pararTimer(); }   // a bar outside the line: the count stops here
     }
+    // a song counted at the conductor's tempo: everyone builds the same line (0 = the score's bars, n = n beats a bar)
+    if (doc.idx != null && C.livre?.song === S.songId && !linhaPropria(currentSong())) doc.tempos = C.livre.tempos;
     // where the band is in the line at the moment of the message (seconds; the count may be in the middle of the bar)
     if (doc.idx != null && C.a) {
       const L = linha(currentSong());
@@ -5705,6 +5904,7 @@ const Regente = (() => {
   async function gravar(doc, aviso) {
     try {
       if (doc.pos != null) R.mandeiPos = true;
+      R.mandeiTempos = doc.tempos != null;
       // remember what THIS device sent: the same account on another device (the owner's phone and iPad) still follows it
       (R.meus || (R.meus = [])).push(doc.t); if (R.meus.length > 50) R.meus.shift();
       await S.db.collection('regente').doc('agora').set(doc);
@@ -5770,7 +5970,25 @@ const Regente = (() => {
     if (naPilula) t.blur?.();
     pedal(fwd ? 1 : -1);
   });
+  function tocar() { return contando() ? pararConta(true) : semTempo(currentSong()) ? escolherAndamento(currentSong()) : comecar(); }
+  // while conducting, the big ▶ under the score plays the SCORE for everyone (not the study audio, which stays in ⋯ › Ouvir)
+  const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>', STOP = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>';
+  function paintDock() {
+    const d = $('#dockOuvir'); if (!d) return;
+    if (S.regendo && C.modo !== 'manual') {
+      const cont = contando(), sig = cont ? 'parar' : 'tocar';
+      if (d.dataset.reg !== sig) {
+        d.dataset.reg = sig; d.hidden = false; d.innerHTML = cont ? STOP : PLAY; d.setAttribute('aria-pressed', String(cont));
+        d.setAttribute('aria-label', cont ? 'Parar a partitura de todos' : 'Tocar a partitura para todos: a página de cada um vira sozinha');
+        d.title = cont ? 'Parar a partitura de todos' : 'Tocar a partitura para todos';
+      }
+    } else if (d.dataset.reg) {
+      delete d.dataset.reg; d.innerHTML = PLAY; d.setAttribute('aria-label', 'Ouvir'); d.title = 'Ouvir a música';
+      const pb = $('#playerBtn'); d.hidden = !!pb?.hidden; d.setAttribute('aria-pressed', pb?.getAttribute('aria-pressed') || 'false');
+    }
+  }
   function paintPill() {
+    paintDock();
     if (!S.regendo) { if (R.pill) { R.pill.remove(); R.pill = null; } return; }
     if (!R.pill) {
       const p = R.pill = el('div', 'regpill reg'); p.setAttribute('role', 'group'); p.setAttribute('aria-label', 'Regendo');
@@ -5779,7 +5997,7 @@ const Regente = (() => {
         <button type="button" class="pg pgseg" aria-label="Próxima página para todos"><span class="pgtxt">Página&nbsp;</span>›</button>
         <button type="button" class="x" aria-label="Parar de reger">✕</button></div>
         <div class="linha2"><div class="trechos" role="group" aria-label="Trechos da música"></div>
-        <button type="button" class="prox" aria-label="Próxima música para todos"><span class="lg">Próxima música</span><span class="sm">Próx.</span> ›</button></div>`;
+        <button type="button" class="prox" aria-label="Próxima música para todos">Próxima<span class="lg"> música</span> ›</button></div>`;
       $('.x', p).onclick = () => setReger(false);
       $('.prox', p).onclick = () => proximaMusica();
       $('.pg.ant', p).onclick = () => passo(-1);
@@ -5803,7 +6021,8 @@ const Regente = (() => {
     else if (tb) tb.remove();
     let cb = $('.conta', R.pill);
     if (C.modo !== 'manual') {
-      cb = botao('conta', '', () => contando() ? pararConta(true) : comecar());
+      // ▶ Começar on a song with no tempo of its own always asks it (filled with the last one), so it can be changed
+      cb = botao('conta', '', tocar);
       cb.textContent = cont ? '■ Parar' : '▶ Começar';
       cb.setAttribute('aria-label', cont ? 'Parar a contagem: as páginas param de virar sozinhas' : C.modo === 'batida' ? 'Começar: o primeiro tempo' : 'Começar: as páginas de todos viram sozinhas');
       cb.classList.toggle('on', cont);
@@ -5815,14 +6034,14 @@ const Regente = (() => {
     if (box.dataset.sig !== sig) {
       box.dataset.sig = sig;
       box.innerHTML = tr.length ? tr.map(t => `<button type="button" data-c="${t.c}" aria-current="${aqui === t}" aria-label="${esc(t.nome)}, compasso ${t.c}">${esc(t.nome)}</button>`).join('')
-        : `<span class="vazio">${S.canWrite && !local() ? 'Sem trechos: toque em + para marcar' : 'Esta música não tem trechos marcados'}</span>`;
+        : `<span class="vazio">${S.canWrite && !local() ? 'Sem trechos: toque em + Trecho para marcar' : 'Esta música não tem trechos marcados'}</span>`;
       box.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     // "+ Trecho" only for who edits the band (the sections are saved in the song)
     let tred = $('.tred', R.pill);
     if (S.canWrite && !local() && !tred) {
       tred = el('button', 'tred'); tred.type = 'button'; tred.setAttribute('aria-label', 'Marcar os trechos desta música'); tred.title = 'Marcar os trechos desta música';
-      tred.innerHTML = '+<span class="lg"> Trecho</span>'; tred.onclick = () => editarTrechos(); $('.prox', R.pill).before(tred);
+      tred.textContent = '+ Trecho'; tred.onclick = () => editarTrechos(); $('.prox', R.pill).before(tred);
     } else if (tred && !(S.canWrite && !local())) tred.remove();
   }
   // the owner marks the song's sections (saved in songs/{id}.trechos; the score's own rehearsal letters come by themselves)
@@ -5874,11 +6093,11 @@ const Regente = (() => {
   /* ----- quem segue ----- */
   function ouvir(v) {
     // the same message again (the connection came back) is skipped; a new tempo in the same bar is not the same message
-    const chave = v && [v.t, v.song, v.bar, v.idx, v.ritmo, v.pos].join('|');
+    const chave = v && [v.t, v.song, v.bar, v.idx, v.ritmo, v.pos, v.tempos].join('|');
     if (!v || !v.t || chave === R.visto) return;
     const primeira = !R.visto, antes = R.ultimo; R.visto = chave; R.ultimo = v; paintPanel();
     // modo local com o programa antigo: ele guarda o compasso mas joga fora a contagem, e os outros não viram sozinhos
-    if (v.by && v.by === quem() && local() && C.a && v.bar != null && (v.idx == null || (R.mandeiPos && v.pos == null)) && !R.avisouZip) {
+    if (v.by && v.by === quem() && local() && C.a && v.bar != null && (v.idx == null || (R.mandeiPos && v.pos == null) || (R.mandeiTempos && v.tempos == null)) && !R.avisouZip) {
       R.avisouZip = true; toast('Para as páginas de todos virarem sozinhas sem internet, baixe o .zip de novo em Seguir a DAW › Tocar sem internet. Só precisa fazer isso uma vez.');
     }
     if (v.by && v.by === quem() && (R.meus || []).includes(v.t)) return;   // o que este aparelho mesmo mandou
@@ -5903,6 +6122,8 @@ const Regente = (() => {
       // the clocks of two devices may disagree: if the message seems to come from the future or too late, count from now
       const agora = Date.now(), atraso = agora - v.t;
       const t = atraso > -1500 && (primeira || atraso < 2500) ? v.t : agora;
+      // a song with no tempo of its own: counted at the conductor's tempo, on the line everyone builds the same way
+      C.livre = Number.isInteger(v.tempos) && v.tempos >= 0 && v.tempos <= 32 ? { song: v.song, tempos: v.tempos, ritmo: +v.ritmo > 0 ? +v.ritmo : 1 } : null;   // a takeover goes on at the band's tempo
       C.a = { song: v.song, idx: v.idx, bar: v.bar, pos: Number.isFinite(v.pos) ? v.pos : null, t, ritmo: +v.ritmo > 0 ? +v.ritmo : 1, ate: Number.isInteger(v.ate) ? v.ate : null, lim: null };
       if (!C.timer) ligarTimer(); else tick();
     } else if (C.a) { C.a = null; pararTimer(); }
@@ -5967,7 +6188,7 @@ const Regente = (() => {
   function refresh() { if (S.db) { R.visto = 0; R.ultimo = null; C.a = null; C.acabou = false; pararTimer(); subscribe(); } }
   // a song changed (new version, the owner's sections): the conductor's buttons follow
   function songs() { if (R.pill) paintPill(); }
-  return { init, refresh, mandar, setReger, passo, pedal, comecar, batida, pararConta, trechos, songs, linha, get seguindo() { return R.seguir; }, get contando() { return contando(); }, get conta() { return C.a; }, get modo() { return C.modo; } };
+  return { init, refresh, mandar, setReger, passo, pedal, comecar, tocar, batida, pararConta, trechos, songs, linha, get seguindo() { return R.seguir; }, get contando() { return contando(); }, get conta() { return C.a; }, get modo() { return C.modo; } };
 })();
 
 /* ---------- boot ---------- */
@@ -6295,9 +6516,9 @@ const Nova = (() => {
   if (!$('#adminBtn .lbl')) $('#adminBtn').insertBefore(el('span', 'lbl', 'Painel de admin'), $('#adminPonto'));
 
   /* 2) embaixo da partitura: anterior, Anotar, Ouvir, ⋯, próxima */
-  const espelha = (de, para) => { const f = () => { para.setAttribute('aria-pressed', de.getAttribute('aria-pressed') || 'false'); para.hidden = de.hidden; }; new MutationObserver(f).observe(de, { attributes: true, attributeFilter: ['aria-pressed', 'hidden'] }); f(); };
+  const espelha = (de, para) => { const f = () => { if (para.dataset.reg) return; para.setAttribute('aria-pressed', de.getAttribute('aria-pressed') || 'false'); para.hidden = de.hidden; }; new MutationObserver(f).observe(de, { attributes: true, attributeFilter: ['aria-pressed', 'hidden'] }); f(); };
   espelha($('#playerBtn'), $('#dockOuvir')); espelha($('#annotTile'), $('#dockAnotar'));
-  $('#dockOuvir').onclick = () => $('#playerBtn').click();
+  $('#dockOuvir').onclick = () => $('#dockOuvir').dataset.reg ? Regente.tocar() : $('#playerBtn').click();   // regendo: a partitura para todos
   $('#dockAnotar').onclick = () => $('#annotTile').click();
   $('#dockMais').onclick = () => $('#sideRBtn').click();
   const vizinha = d => { const i = S.songs.findIndex(s => s.id === S.songId); return i < 0 ? null : S.songs[i + d] || null; };
