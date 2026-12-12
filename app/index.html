@@ -1508,37 +1508,9 @@ body.nova:has(.regpill.reg) .panehead { bottom: 162px; }
 .modal[aria-label="Regente"] .rgmodo:not(:has(input[value="batida"]:checked)) .rgmidi { display: none; }
 .modal[aria-label="Regente"] > * { flex-shrink: 0; }
 
-/* ===== Tela de entrar sem "cara de IA" (dez/2026): arte de verdade (partitura em papel branco com o compasso marcado),
-   Google primeiro, e-mail vira botão, etiqueta "Último usado"; no celular os botões ficam embaixo, perto do dedo ===== */
-.gate-art { display: block; width: 100%; height: auto; max-height: 300px; margin: 4px 0 -6px; pointer-events: none; }
-.gate-metodo { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 52px; border-radius: 14px; font: 600 16px var(--f-body); cursor: pointer; padding: 0 16px; }
-.gate-metodo svg { flex: none; }
-.gate-email { border: 1px solid var(--line2, var(--line)); background: var(--raise, var(--bg)); color: var(--fg); }
-.gate-email:hover { border-color: var(--fg); }
-.gate-ultimo { position: absolute; top: -9px; right: 12px; padding: 2px 9px; border-radius: 999px; background: var(--mark, #3D5AFE); color: #fff; font: 600 11.5px var(--f-mono); letter-spacing: .04em; line-height: 16px; }
-.gate-card > .gate-voltar { align-self: flex-start; margin: -6px 0 2px; color: var(--muted); }
-.gate-inicio .gate-card { gap: 14px; }
-.gate-inicio .gate-feats, .gate-inicio .gate-kicker { display: none; }
-.gate-inicio .gate-card { justify-content: center; }
-.gate-inicio .gate-card .gate-sub { margin-bottom: 2px; }
-@media (max-width: 860px) {
-  .gate-inicio .gate-in { min-height: 100dvh; display: flex; flex-direction: column; gap: 14px; }
-  .gate-inicio .gate-hero { flex: 1 1 auto; justify-content: center; padding-bottom: 18px; }
-  .gate-inicio .gate-hero { gap: 10px; padding-top: 18px; }
-  .gate-inicio .gate-kicker { display: none; }
-  .gate-inicio .gate-hero h2 { font-size: clamp(28px, 8vw, 36px); }
-  .gate-inicio .gate-art { margin: 6px auto -8px; max-height: 190px; width: auto; max-width: 100%; }
-  .gate-inicio .gate-card { flex: none; padding: 20px 18px; gap: 12px; }
-  .gate-inicio .gate-card h1 { font-size: 24px; }
-  .gate-inicio .gate-card .gate-sub { font-size: 14px; margin: -4px 0 2px; }
-  .gate-inicio .gate-card .gate-fine { margin-top: 2px; padding-top: 12px; font-size: 12.5px; }
-}
-:root[data-theme="light"] .gate-email { background: var(--chrome); }
-@media (max-width: 860px) {
-  .gate-form .gate-art, .gate-form .gate-kicker { display: none; }
-  .gate-form .gate-hero h2 { font-size: clamp(26px, 7.5vw, 32px); }
-  .gate-form .gate-card h1 { font-size: 28px; }
-}
+/* Tela de entrar (dez/2026): arte de verdade, a partitura em papel branco com o compasso marcado em azul */
+.gate-art { display: block; width: 100%; height: auto; max-height: 260px; margin: 4px 0 -6px; pointer-events: none; }
+@media (max-width: 820px) { .gate-art { max-height: 140px; width: auto; max-width: 100%; margin: 2px auto -6px; } }
 </style>
 
 <div class="app">
