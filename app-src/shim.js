@@ -315,11 +315,13 @@ async function open(band, show, listed) {
 const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); Object.entries(attrs).forEach(([k, v]) => k === 'class' ? e.className = v : k.startsWith('on') ? e[k] = v : e.setAttribute(k, v)); kids.flat().forEach(k => e.append(k?.nodeType ? k : document.createTextNode(k ?? ''))); return e; };
 let gateEl = null;
 const svg = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+const MAIL_ICO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg>';
 const G_LOGO = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
 // five staff lines with a few notes, the app's mark
-const STAFF = '<svg class="gate-staff" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><g stroke="currentColor" stroke-width="1.4" opacity=".55"><path d="M0 20H600M0 40H600M0 60H600M0 80H600M0 100H600"/></g><g fill="currentColor"><ellipse cx="120" cy="70" rx="9" ry="6.5" transform="rotate(-20 120 70)"/><ellipse cx="190" cy="50" rx="9" ry="6.5" transform="rotate(-20 190 50)"/><ellipse cx="260" cy="30" rx="9" ry="6.5" transform="rotate(-20 260 30)"/><ellipse cx="400" cy="60" rx="9" ry="6.5" transform="rotate(-20 400 60)"/><ellipse cx="470" cy="40" rx="9" ry="6.5" transform="rotate(-20 470 40)"/></g><g stroke="currentColor" stroke-width="2.2"><path d="M128 67V12M198 47V-8M268 27V-28M408 57V2M478 37V-18"/></g></svg>';
+const ART = '<svg class="gate-art" viewBox="0 0 600 266" aria-hidden="true"><defs><filter id="gsh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".55"/></filter></defs><g transform="rotate(-2.5 300 130)"><rect x="18" y="26" width="564" height="196" rx="6" fill="#fff" filter="url(#gsh)"/><g stroke="#9a9aa2" stroke-width="1.1" fill="none"><path d="M40 62H560M40 71H560M40 80H560M40 89H560M40 98H560M40 142H560M40 151H560M40 160H560M40 169H560M40 178H560"/></g><g stroke="#1d1e22" stroke-width="1.4" fill="none"><path d="M40 62V98M170 62V98M300 62V98M430 62V98M560 62V98M56.8 75.5V102.5M95.2 89.0V62.0M112.8 71.0V98.0M151.2 98.0V71.0M197.2 93.5V66.5M225.2 93.5V66.5M242.8 75.5V102.5M281.2 98.0V71.0M327.2 84.5V57.5M355.2 98.0V71.0M383.2 93.5V66.5M400.8 71.0V98.0M446.8 71.0V98.0M485.2 93.5V66.5M513.2 84.5V57.5M541.2 93.5V66.5M40 142V178M170 142V178M300 142V178M430 142V178M560 142V178M56.8 151.0V178.0M95.2 178.0V151.0M123.2 173.5V146.5M151.2 164.5V137.5M327.2 178.0V151.0M344.8 151.0V178.0M383.2 178.0V151.0M411.2 164.5V137.5M457.2 178.0V151.0M485.2 169.0V142.0M502.8 160.0V187.0M530.8 151.0V178.0"/></g><g fill="#1d1e22"><ellipse cx="62" cy="75.5" rx="5.6" ry="4.1" transform="rotate(-20 62 75.5)"/><ellipse cx="90" cy="89.0" rx="5.6" ry="4.1" transform="rotate(-20 90 89.0)"/><ellipse cx="118" cy="71.0" rx="5.6" ry="4.1" transform="rotate(-20 118 71.0)"/><ellipse cx="146" cy="98.0" rx="5.6" ry="4.1" transform="rotate(-20 146 98.0)"/><ellipse cx="192" cy="93.5" rx="5.6" ry="4.1" transform="rotate(-20 192 93.5)"/><ellipse cx="220" cy="93.5" rx="5.6" ry="4.1" transform="rotate(-20 220 93.5)"/><ellipse cx="248" cy="75.5" rx="5.6" ry="4.1" transform="rotate(-20 248 75.5)"/><ellipse cx="276" cy="98.0" rx="5.6" ry="4.1" transform="rotate(-20 276 98.0)"/><ellipse cx="322" cy="84.5" rx="5.6" ry="4.1" transform="rotate(-20 322 84.5)"/><ellipse cx="350" cy="98.0" rx="5.6" ry="4.1" transform="rotate(-20 350 98.0)"/><ellipse cx="378" cy="93.5" rx="5.6" ry="4.1" transform="rotate(-20 378 93.5)"/><ellipse cx="406" cy="71.0" rx="5.6" ry="4.1" transform="rotate(-20 406 71.0)"/><ellipse cx="452" cy="71.0" rx="5.6" ry="4.1" transform="rotate(-20 452 71.0)"/><ellipse cx="480" cy="93.5" rx="5.6" ry="4.1" transform="rotate(-20 480 93.5)"/><ellipse cx="508" cy="84.5" rx="5.6" ry="4.1" transform="rotate(-20 508 84.5)"/><ellipse cx="536" cy="93.5" rx="5.6" ry="4.1" transform="rotate(-20 536 93.5)"/><ellipse cx="62" cy="151.0" rx="5.6" ry="4.1" transform="rotate(-20 62 151.0)"/><ellipse cx="90" cy="178.0" rx="5.6" ry="4.1" transform="rotate(-20 90 178.0)"/><ellipse cx="118" cy="173.5" rx="5.6" ry="4.1" transform="rotate(-20 118 173.5)"/><ellipse cx="146" cy="164.5" rx="5.6" ry="4.1" transform="rotate(-20 146 164.5)"/><ellipse cx="322" cy="178.0" rx="5.6" ry="4.1" transform="rotate(-20 322 178.0)"/><ellipse cx="350" cy="151.0" rx="5.6" ry="4.1" transform="rotate(-20 350 151.0)"/><ellipse cx="378" cy="178.0" rx="5.6" ry="4.1" transform="rotate(-20 378 178.0)"/><ellipse cx="406" cy="164.5" rx="5.6" ry="4.1" transform="rotate(-20 406 164.5)"/><ellipse cx="452" cy="178.0" rx="5.6" ry="4.1" transform="rotate(-20 452 178.0)"/><ellipse cx="480" cy="169.0" rx="5.6" ry="4.1" transform="rotate(-20 480 169.0)"/><ellipse cx="508" cy="160.0" rx="5.6" ry="4.1" transform="rotate(-20 508 160.0)"/><ellipse cx="536" cy="151.0" rx="5.6" ry="4.1" transform="rotate(-20 536 151.0)"/></g><rect x="205" y="155.5" width="60" height="9" rx="1.5" fill="#1d1e22"/><path d="M205 151V169M265 151V169" stroke="#1d1e22" stroke-width="1.6"/><text x="235" y="141" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="22" font-weight="700" fill="#1d1e22">12</text><rect x="166" y="122" width="138" height="68" rx="10" fill="rgba(61,90,254,.10)" stroke="#3D5AFE" stroke-width="3"/><path d="M235 190V204" stroke="#3D5AFE" stroke-width="2"/><g transform="translate(52 202)"><rect width="366" height="46" rx="23" fill="#0E0E10" stroke="#3D5AFE" stroke-width="2"/><text x="183" y="30" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="21" fill="#F3F3F4">pausa 5 de 12 · faltam 8</text></g></g></svg>';
 function gate(...content) {
   if (!gateEl) { gateEl = h('div', { class: 'gate' }); document.body.append(gateEl); }
+  gateEl.classList.remove('gate-inicio', 'gate-form');
   const hero = h('section', { class: 'gate-hero' },
     h('div', { class: 'gate-logo' }, h('span', { class: 'gate-s' }, 'S'), h('span', {}, 'salvetheapp')),
     h('div', { class: 'gate-copy' },
@@ -329,7 +331,7 @@ function gate(...content) {
         h('li', {}, h('b', {}, 'Partituras'), ' de cada músico, sempre na versão certa'),
         h('li', {}, h('b', {}, 'Player'), ' com contagem antes de cada entrada'),
         h('li', {}, h('b', {}, 'Sincroniza'), ' com a sua DAW, no Mac ou no Windows'))),
-    svg(STAFF));
+    svg(ART));
   gateEl.replaceChildren(h('div', { class: 'gate-in' }, hero, h('section', { class: 'gate-card' }, ...content)));
 }
 const closeGate = () => { gateEl?.remove(); gateEl = null; };
@@ -342,11 +344,27 @@ const AUTH_ERR = {
   'auth/popup-closed-by-user': 'A janela do Google foi fechada antes de terminar.', 'auth/missing-password': 'Digite a senha.',
 };
 const authMsg = e => AUTH_ERR[e?.code] || ('Não deu certo: ' + (e?.code || e?.message || e));
+// Como a pessoa entrou da última vez ('google' ou 'email'), para marcar "Último usado".
+const ultimoMetodo = () => { try { return localStorage.getItem('salve:metodo') || (localStorage.getItem('salve:email') ? 'email' : ''); } catch { return ''; } };
+const marcarMetodo = m => { try { localStorage.setItem('salve:metodo', m); } catch {} };
 function loginScreen(note, startMode) {
   return new Promise(() => {
-    let mode = startMode || 'entrar';
+    // 'inicio': só os botões (Google primeiro, e-mail vira botão); o formulário de e-mail abre ao tocar.
+    let mode = startMode === 'criar' && !note ? 'criar' : 'inicio', emailMode = startMode || 'entrar';
     const draw = () => {
       const out = msg(note || ''); note = '';
+      const ultimo = ultimoMetodo();
+      const tag = m => ultimo === m ? h('span', { class: 'gate-ultimo' }, 'Último usado') : '';
+      if (mode === 'inicio') {
+        const google = h('button', { class: 'gate-google gate-metodo', type: 'button', onclick: () => { marcarMetodo('google'); fbAuth.signIn().catch(e => { out.textContent = authMsg(e); }); } }, svg(G_LOGO), h('span', {}, 'Continuar com Google'), tag('google'));
+        const comEmail = h('button', { class: 'gate-email gate-metodo', type: 'button', onclick: () => { mode = emailMode; draw(); } }, svg(MAIL_ICO), h('span', {}, 'Continuar com e-mail'), tag('email'));
+        gate(h('h1', {}, ultimo ? 'Bem-vindo de volta' : 'Entrar'),
+          h('p', { class: 'gate-sub' }, 'Se ainda não tem conta, ela é criada aqui mesmo.'),
+          out, google, comEmail,
+          h('p', { class: 'gate-fine' }, 'Recebeu um convite de banda? Entre ou crie sua conta com qualquer e-mail: o convite é aceito logo em seguida.'));
+        gateEl.classList.add('gate-inicio');
+        return;
+      }
       const name = h('input', { type: 'text', placeholder: 'Seu nome', autocomplete: 'name', 'aria-label': 'Seu nome' });
       const email = h('input', { type: 'email', placeholder: 'seu@email.com', autocomplete: 'email', 'aria-label': 'E-mail' });
       const pass = h('input', { type: 'password', placeholder: mode === 'criar' ? 'Crie uma senha (mín. 6)' : 'Senha', autocomplete: mode === 'criar' ? 'new-password' : 'current-password', 'aria-label': 'Senha' });
@@ -364,27 +382,25 @@ function loginScreen(note, startMode) {
             const c = await createUserWithEmailAndPassword(auth, e, pw);
             await updateProfile(c.user, { displayName: name.value.trim() });
             sendEmailVerification(c.user).catch(() => {});
-            location.reload();
-          } else { await signInWithEmailAndPassword(auth, e, pw); location.reload(); }
+            marcarMetodo('email'); location.reload();
+          } else { await signInWithEmailAndPassword(auth, e, pw); marcarMetodo('email'); location.reload(); }
         } catch (x) { out.textContent = authMsg(x); }
         finally { busy(main, false); }
       };
       [name, email, pass].forEach(i => i.onkeydown = ev => { if (ev.key === 'Enter') go(); });
       const main = h('button', { class: 'gate-btn primary gate-full', type: 'button', onclick: go }, mode === 'criar' ? 'Criar conta' : mode === 'esqueci' ? 'Mandar link de nova senha' : 'Entrar');
-      const tab = (m, t) => h('button', { class: 'gate-tab' + (mode === m ? ' on' : ''), type: 'button', 'aria-pressed': String(mode === m), onclick: () => { mode = m; draw(); } }, t);
-      const google = h('button', { class: 'gate-google', type: 'button', onclick: () => fbAuth.signIn().catch(e => { out.textContent = authMsg(e); }) }, svg(G_LOGO), 'Continuar com Google');
-      gate(h('h1', {}, mode === 'criar' ? 'Criar conta' : mode === 'esqueci' ? 'Nova senha' : 'Entrar'),
+      const tab = (m, t) => h('button', { class: 'gate-tab' + (mode === m ? ' on' : ''), type: 'button', 'aria-pressed': String(mode === m), onclick: () => { mode = emailMode = m; draw(); } }, t);
+      gate(mode === 'esqueci' ? '' : h('button', { class: 'gate-link gate-voltar', type: 'button', onclick: () => { mode = 'inicio'; draw(); } }, '← Outras formas de entrar'),
+        h('h1', {}, mode === 'criar' ? 'Criar conta' : mode === 'esqueci' ? 'Nova senha' : 'Entrar com e-mail'),
         mode === 'esqueci' ? h('p', { class: 'gate-sub' }, 'Digite o e-mail da sua conta e mandamos um link para criar uma nova senha.')
           : h('div', { class: 'gate-tabs', role: 'group' }, tab('entrar', 'Entrar'), tab('criar', 'Criar conta')),
-        mode !== 'esqueci' ? google : '',
-        mode !== 'esqueci' ? h('div', { class: 'gate-or' }, h('span', {}, 'ou com e-mail')) : '',
         mode === 'criar' ? h('label', { class: 'gate-label' }, 'Nome') : '', mode === 'criar' ? name : '',
         h('label', { class: 'gate-label' }, 'E-mail'), email,
         mode !== 'esqueci' ? h('label', { class: 'gate-label' }, 'Senha') : '', mode !== 'esqueci' ? pass : '',
         main, out,
         mode === 'entrar' ? h('button', { class: 'gate-link', type: 'button', onclick: () => { mode = 'esqueci'; draw(); } }, 'Esqueci a senha') : '',
-        mode === 'esqueci' ? h('button', { class: 'gate-link', type: 'button', onclick: () => { mode = 'entrar'; draw(); } }, '← Voltar para entrar') : '',
-        h('p', { class: 'gate-fine' }, 'Recebeu um convite de banda? Entre ou crie sua conta com qualquer e-mail: o convite é aceito logo em seguida.'));
+        mode === 'esqueci' ? h('button', { class: 'gate-link', type: 'button', onclick: () => { mode = 'entrar'; draw(); } }, '← Voltar para entrar') : '');
+      gateEl.classList.add('gate-form');
       (mode === 'criar' ? name : email.value ? (mode === 'esqueci' ? email : pass) : email).focus?.();
     };
     draw();
