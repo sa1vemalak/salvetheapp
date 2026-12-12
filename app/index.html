@@ -1274,6 +1274,9 @@ body.nova .hero-nova .linkbtn, .bt-trocar { display: inline-flex; align-items: c
 .hero-nova .linkbtn svg, .bt-trocar svg { width: 16px; height: 16px; }
 .sino, .bt-dots { position: relative; display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line2); background: none; color: var(--fg); }
 .sino svg, .bt-dots svg { width: 22px; height: 22px; }
+/* Ensaio ligado: a lua no lugar do sino, com os avisos guardados */
+.sino .lua-i, .sino.ens .sino-i { display: none; } .sino.ens .lua-i { display: block; }
+.ensbanda { width: 100%; margin-top: 8px; }
 .sino b { position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; background: var(--fg); color: var(--accent-ink); font: 600 12px var(--f-body); }
 body.nova .home-in, body.nova .tabpage { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
 body.nova .setlist li { display: flex; align-items: center; gap: 4px; }
@@ -1614,6 +1617,7 @@ body.nova:has(.regpill.reg) .panehead { bottom: 162px; }
           <span class="t"><b>Ensaio</b><small id="ensaioSub">Guarda os avisos durante o ensaio</small></span>
           <span class="ens-badge" id="ensaioBadge" hidden>0</span>
         </button>
+        <button class="btn ensbanda" id="ensaioBandaBtn" type="button" aria-pressed="false" hidden>Ligar o Ensaio para a banda toda</button>
         <p class="side-h" id="avisosH" hidden>Avisos</p>
         <div class="avisos-list" id="avisosList"></div>
       </div>
@@ -1646,7 +1650,7 @@ body.nova:has(.regpill.reg) .panehead { bottom: 162px; }
       <p class="kicker">salvetheapp <span>·</span> partituras e ensaio</p>
       <h1>Show</h1>
       <div class="hero-nova"><button class="linkbtn" id="trocarShowBtn" type="button">Trocar de show <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 10l4 4 4-4"/></svg></button>
-        <button class="sino" id="sinoBtn" type="button" aria-label="Avisos" title="Avisos do Malak, do Mestrinho e do Caio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><b id="sinoN" hidden></b></button></div>
+        <button class="sino" id="sinoBtn" type="button" aria-label="Avisos" title="Avisos do Malak, do Mestrinho e do Caio"><svg class="sino-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><svg class="lua-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><b id="sinoN" hidden></b></button></div>
       <p class="lede" id="homeLede">As partituras de cada músico, o player e as anotações do ensaio, tudo num lugar só.</p>
       <div class="hero-actions">
         <button class="cta" id="homeContinue" hidden></button>
@@ -1711,7 +1715,7 @@ window.APP_VERSION = '20261127125611';
 (() => {
   const check = () => fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.v || v.v === window.APP_VERSION || window.APP_VERSION === 'dev') return;
-    const busy = [...document.querySelectorAll('audio')].some(a => !a.paused) || window.__playing?.() || window.__playerTocando?.();
+    const busy = [...document.querySelectorAll('audio')].some(a => !a.paused) || window.__playing?.() || window.__playerTocando?.() || window.__ensaio?.();
     if (!busy) location.reload(); else setTimeout(check, 30000);
   }).catch(() => {});
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
@@ -1761,6 +1765,21 @@ function toast(msg) {
   let t = $('.toast'); if (!t) { t = el('div', 'toast'); document.body.append(t); }
   t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200);
 }
+// the owner changed this person's role or part, or took them out of the band: reopen so the buttons and the part match
+let papelMudou = false;
+addEventListener('salve:papel', e => {
+  if (papelMudou) return; papelMudou = true;
+  const d = e.detail || {}, antes = (window.SALVE && SALVE.ctx && SALVE.ctx()) || {};
+  toast(d.fora ? 'Você não faz mais parte desta banda. Abrindo de novo…'
+    : d.role !== antes.role ? `Agora você ${d.role === 'dono' ? 'é o dono' : d.role === 'editor' ? 'toca e edita' : 'só toca'} nesta banda. Abrindo de novo…`
+    : d.estante !== antes.estante ? 'O dono mudou a sua parte nesta banda. Abrindo de novo…' : 'O dono mudou quem é chefe de naipe. Abrindo de novo…');
+  // someone typing (a note, a message) finishes first (at most 30 s); with the Ensaio on or the music playing it waits for the end
+  const t0 = Date.now(), espera = () => window.__ensaio?.() || window.__playerTocando?.() || [...document.querySelectorAll('audio')].some(a => !a.paused);
+  const abrir = () => ((document.activeElement?.matches?.('input[type=text], input:not([type]), textarea') && Date.now() - t0 < 30e3) || espera()) ? setTimeout(abrir, 2000) : location.reload();
+  if (espera()) toast(d.fora ? 'Você não faz mais parte desta banda. O app abre de novo quando o Ensaio for desligado e a música parar.'
+    : 'O dono mudou o seu lugar na banda. O app abre de novo quando o Ensaio for desligado e a música parar.');
+  setTimeout(abrir, 2500);
+});
 
 /* ---------- PDF loading ---------- */
 const pdfCache = new Map();
@@ -2584,12 +2603,12 @@ const Band = (() => {
   async function baixarShow() {
     try {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(await dadosDoShow())], { type: 'application/json' })); a.download = 'dados.json'; a.click();
-      toast('Dados do show baixados (dados.json).');
+      toast('Dados do show baixados (dados.json). Troque o arquivo na pasta do computador do palco e, com internet, abra o Atualizar salvetheapp.');
     } catch { toast('Não consegui baixar os dados.'); }
   }
   function semInternet() {
     const box = el('div');
-    box.innerHTML = `<p class="flede">Para tocar num lugar sem internet, um computador no palco passa as partituras para os celulares e iPads pelo Wi-Fi. O passo a passo mostra como. Mudou o show? Baixe os dados de novo e troque o arquivo (dados.json) na pasta do computador do palco.</p>
+    box.innerHTML = `<p class="flede">Para tocar num lugar sem internet, um computador no palco passa as partituras para os celulares e iPads pelo Wi-Fi. O passo a passo mostra como. Mudou o show? Baixe os dados de novo, troque o arquivo (dados.json) na pasta do computador do palco e, com internet, abra o Atualizar salvetheapp.</p>
       <button class="btn primary bt-big" id="bGuiaRede" type="button">Ver o passo a passo</button><button class="btn bt-big" id="bExport" type="button">Baixar os dados deste show</button>`;
     box.querySelector('#bGuiaRede').onclick = () => { Folha.fecha(); Guia.show('rede', { admin: true }); };
     box.querySelector('#bExport').onclick = baixarShow;
@@ -4773,7 +4792,7 @@ echo; read -n 1 -s -r -p "  Aperte uma tecla para fechar."
       m.querySelector('#gTxt').onclick = () => { save(g.file, toTxt(g, mac ? 'no Mac' : 'no Windows'), 'text/plain;charset=utf-8'); toast('Arquivo ' + g.file + ' baixado.'); };
       const k = m.querySelector('#gKit'); if (k) k.onclick = () => kit(g, mac);
       const dd = m.querySelector('#gDados'); if (dd) dd.onclick = async () => {
-        try { save('dados.json', JSON.stringify(await dadosDoShow()), 'application/json'); toast('Dados do show baixados (dados.json). Troque o arquivo da pasta do computador do palco por este.'); }
+        try { save('dados.json', JSON.stringify(await dadosDoShow()), 'application/json'); toast('Dados do show baixados (dados.json). Troque o arquivo na pasta do computador do palco e, com internet, abra o Atualizar salvetheapp.'); }
         catch { toast('Não consegui baixar os dados.'); }
       };
     }
@@ -5893,6 +5912,8 @@ const Regente = (() => {
     try {
       if (doc.pos != null) R.mandeiPos = true;
       R.mandeiTempos = doc.tempos != null;
+      // remember what THIS device sent: the same account on another device (the owner's phone and iPad) still follows it
+      (R.meus || (R.meus = [])).push(doc.t); if (R.meus.length > 50) R.meus.shift();
       await S.db.collection('regente').doc('agora').set(doc);
       if (aviso) toast(aviso);
     } catch (e) {
@@ -6086,7 +6107,7 @@ const Regente = (() => {
     if (v.by && v.by === quem() && local() && C.a && v.bar != null && (v.idx == null || (R.mandeiPos && v.pos == null) || (R.mandeiTempos && v.tempos == null)) && !R.avisouZip) {
       R.avisouZip = true; toast('Para as páginas de todos virarem sozinhas sem internet, baixe o .zip de novo em Seguir a DAW › Tocar sem internet. Só precisa fazer isso uma vez.');
     }
-    if (v.by && v.by === quem()) return;                      // o que eu mesmo mandei
+    if (v.by && v.by === quem() && (R.meus || []).includes(v.t)) return;   // o que este aparelho mesmo mandou
     if (!R.seguir || S.regendo) { if (C.a && !S.regendo) { C.a = null; pararTimer(); } return; }
     if (primeira && Date.now() - v.t > 10 * 60e3) return;     // ao abrir o app: só um comando recente
     // the beats of the same song keep coming every bar: a musician who opened another song by himself stays there
@@ -6277,14 +6298,29 @@ const Avisos = (() => {
     if (calmo()) return fim();
     c.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(70px)', opacity: 0 }], { duration: 320, easing: 'ease-in', fill: 'forwards' }).finished.then(fim, fim);
   }
+  // the owner (or an editor) can turn the Ensaio on for the whole band: it is on the show, so every device follows it
+  const daBanda = () => !!(window.SALVE && SALVE.ctx && SALVE.ctx().ensaio);
+  const ligado = () => ensaio || daBanda();
+  const bandaBtn = $('#ensaioBandaBtn');
   function pinta() {
-    const xs = itens();
-    btn.setAttribute('aria-pressed', String(ensaio));
-    sub.textContent = ensaio ? 'Avisos guardados até desligar' : 'Guarda os avisos durante o ensaio';
-    badge.hidden = !ensaio; badge.textContent = xs.length;
-    H.hidden = ensaio || !xs.length;
-    if (ensaio) list.replaceChildren(); else list.replaceChildren(...xs.map(cartao));
+    const xs = itens(), L = ligado(), banda = daBanda();
+    btn.setAttribute('aria-pressed', String(L)); btn.disabled = banda;
+    sub.textContent = banda ? 'Ligado para a banda toda' : ensaio ? 'Avisos guardados até desligar' : 'Guarda os avisos durante o ensaio';
+    badge.hidden = !L; badge.textContent = xs.length;
+    H.hidden = L || !xs.length;
+    if (L) list.replaceChildren(); else list.replaceChildren(...xs.map(cartao));
+    bandaBtn.hidden = !(S.canWrite && window.SALVE && SALVE.setEnsaioBanda && SALVE.ctx().show);
+    bandaBtn.setAttribute('aria-pressed', String(banda));
+    bandaBtn.textContent = banda ? 'Desligar o Ensaio da banda toda' : 'Ligar o Ensaio para a banda toda';
+    window.dispatchEvent(new Event('salve:ensaio'));   // the bell and the ⋯ of the score show that it is on
   }
+  bandaBtn.onclick = async () => {
+    const on = !daBanda(); bandaBtn.disabled = true;
+    try { await SALVE.setEnsaioBanda(on); toast(on ? 'Ensaio ligado para a banda toda: os avisos ficam guardados em todos os aparelhos.' : 'Ensaio da banda desligado.'); }
+    catch { toast('Não consegui mudar. Confira a internet.'); }
+    bandaBtn.disabled = false;
+  };
+  addEventListener('salve:show', () => { if (!ocupado) pinta(); });
   function voa(cards, paraDentro) {
     const bb = badge.getBoundingClientRect();
     return Promise.all(cards.map((c, i) => {
@@ -6294,7 +6330,7 @@ const Avisos = (() => {
     }));
   }
   btn.onclick = async () => {
-    if (ocupado) return; ocupado = true;
+    if (ocupado || daBanda()) return; ocupado = true;
     ensaio = !ensaio; ls.set('ensaio', ensaio);
     if (ensaio) { const cards = [...list.children].reverse(); badge.hidden = false; badge.textContent = cards.length; if (!calmo() && cards.length) await voa(cards, true); pinta(); }
     else { pinta(); if (!calmo()) await voa([...list.children], false); [...list.children].forEach(c => c.getAnimations().forEach(x => x.cancel())); }
@@ -6302,7 +6338,7 @@ const Avisos = (() => {
   };
   function refresh() { if (typeof Robo !== 'undefined' && S.db) Robo.watch(); if (!ocupado) pinta(); }
   pinta();
-  return { refresh, ensaio: () => ensaio };
+  return { refresh, ensaio: ligado, alterna: () => btn.click() };
 })();
 async function boot() {
   setTool('read');
@@ -6349,6 +6385,7 @@ async function boot() {
   }, () => { clearTimeout(timer); status('sem conexão'); });
 }
 window.__playerTocando = () => Player.tocando();   // the auto-update (script above) also waits while the player plays
+window.__ensaio = () => Avisos.ensaio();           // ...and while the Ensaio is on (nothing reloads in the middle of the rehearsal)
 window.salveApp = { S, el, toast, currentSong, Versions, Robo, instalar: () => Instalar.show() };
 /* ---------- avisos ao abrir o app: as novidades da pessoa (users/{uid}/avisos, hoje "uso ilimitado liberado", só o dono
    da banda) e os avisos do salvetheapp para todos (comunicados/{id}, do painel de admin; "só quem instalou" aparece só
@@ -6485,9 +6522,15 @@ const Nova = (() => {
   };
   const guardados = $('#guardados');
   /* 1) as ferramentas da música ficam na folha do ⋯, em três grupos e numa lista só */
-  const grupo = (titulo, ids) => { const g = el('div', 'ngrupo'); g.append(el('p', 'side-h', titulo)); ids.forEach(id => g.append($(id))); return g; };
+  const grupo = (titulo, ids) => { const g = el('div', 'ngrupo'); g.append(el('p', 'side-h', titulo)); ids.forEach(id => g.append(typeof id === 'string' ? $(id) : id)); return g; };
   const gVer = grupo('Ver', ['#splitBtn', '#readBtn', '#notesBtn', '#versBtn', '#regenBtn']);
-  $('#sideR .side-head').after(grupo('Tocar', ['#playerBtn', '#annotTile', '#logicBtn', '#regBtn']),
+  // o Ensaio também no ⋯ da partitura: liga sem sair da música
+  const ensT = el('button', 'iconbtn'); ensT.id = 'ensaioTool'; ensT.type = 'button';
+  ensT.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span class="lbl">Ensaio</span>';
+  const pintaEnsT = () => { const b = !!(window.SALVE && SALVE.ctx && SALVE.ctx().ensaio); ensT.setAttribute('aria-pressed', String(Avisos.ensaio())); ensT.disabled = b; ensT.title = b ? 'Ligado pelo dono para a banda toda' : ''; };
+  ensT.onclick = () => { const antes = Avisos.ensaio(); Avisos.alterna(); setTimeout(() => { if (Avisos.ensaio() === antes) return; pintaEnsT(); toast(Avisos.ensaio() ? 'Ensaio ligado: os avisos ficam guardados até desligar.' : 'Ensaio desligado: os avisos estão no sino da aba Show.'); }, 50); };
+  addEventListener('salve:ensaio', pintaEnsT); pintaEnsT();
+  $('#sideR .side-head').after(grupo('Tocar', ['#playerBtn', '#annotTile', '#logicBtn', '#regBtn', ensT]),
     grupo('Mudar a partitura', ['#editScoreBtn', '#editCaioBtn', '#caioBtn']), gVer);
   // "Sugerir melhoria" também aqui: é na música que a pessoa acha o problema
   const sugAqui = $('#sugerirSide').cloneNode(true); sugAqui.id = 'sugerirAqui'; sugAqui.onclick = () => { $('#sideRClose').click(); $('#sugerirSide').click(); };
@@ -6554,11 +6597,16 @@ const Nova = (() => {
     ]);
   };
   $('#trocarShowBtn').hidden = !window.SALVE;
-  const contaAvisos = () => { const n = $('#avisosList').querySelectorAll('.aviso').length, b = $('#sinoN'); b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); $('#sinoBtn').setAttribute('aria-label', n ? `Avisos (${n})` : 'Avisos'); };
-  new MutationObserver(contaAvisos).observe($('#avisosList'), { childList: true }); contaAvisos();
+  const contaAvisos = () => {
+    const ens = Avisos.ensaio(), n = ens ? +$('#ensaioBadge').textContent || 0 : $('#avisosList').querySelectorAll('.aviso').length, b = $('#sinoN');
+    b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); $('#sinoBtn').classList.toggle('ens', ens);
+    $('#sinoBtn').setAttribute('aria-label', ens ? `Ensaio ligado${n ? `, ${n} aviso${n > 1 ? 's' : ''} guardado${n > 1 ? 's' : ''}` : ''}` : n ? `Avisos (${n})` : 'Avisos');
+    $('#sinoBtn').title = ens ? 'Ensaio ligado: os avisos ficam guardados. Toque para ver ou desligar.' : 'Avisos do Malak, do Mestrinho e do Caio';
+  };
+  new MutationObserver(contaAvisos).observe($('#avisosList'), { childList: true }); addEventListener('salve:ensaio', contaAvisos); contaAvisos();
   $('#sinoBtn').onclick = () => {
     const w = el('div', 'favisos');
-    if (!$('#avisosList .aviso')) w.append(el('p', 'flede', Avisos.ensaio() ? 'O Ensaio está ligado: os avisos ficam guardados. Toque em Ensaio para ver.' : 'Nenhum aviso agora. Quando o Malak, o Mestrinho ou o Caio terminarem alguma coisa, aparece aqui.'));
+    if (!$('#avisosList .aviso')) w.append(el('p', 'flede', Avisos.ensaio() ? (window.SALVE && SALVE.ctx && SALVE.ctx().ensaio ? 'O dono ligou o Ensaio para a banda toda: os avisos ficam guardados até ele desligar.' : 'O Ensaio está ligado: os avisos ficam guardados. Toque em Ensaio para ver.') : 'Nenhum aviso agora. Quando o Malak, o Mestrinho ou o Caio terminarem alguma coisa, aparece aqui.'));
     w.append($('#avisos'));
     Folha.abre('Avisos', w, { onClose: () => guardados.append($('#avisos')) });
   };

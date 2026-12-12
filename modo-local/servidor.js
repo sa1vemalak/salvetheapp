@@ -41,7 +41,8 @@ async function atualizar() {
   // the band's data is private now: it comes from the app (Banda › Modo local › Baixar dados deste show)
   if (fs.existsSync(DATA) && JSON.parse(fs.readFileSync(DATA, 'utf8')).show) {
     console.log('  usando o dados.json baixado do app (' + JSON.parse(fs.readFileSync(DATA, 'utf8')).show.name + ').');
-    return baixarArquivos();
+    await baixarArquivos(true);
+    return baixarBanda();
   }
   const all = {};
   for (const col of COLLECTIONS) {
@@ -58,7 +59,7 @@ async function atualizar() {
   console.log('  ok:', Object.entries(all).map(([k, v]) => `${Object.keys(v).length} ${k}`).join(', '));
   return baixarArquivos();
 }
-async function baixarArquivos() {
+async function baixarArquivos(banda) {
   console.log('Baixando o app, partituras e áudios (a primeira vez demora: ~700 MB)…');
   const man = JSON.parse(await get(`${ORIGIN}/local/manifest.json?${Date.now()}`));
   let n = 0, got = 0, bytes = 0;
@@ -76,7 +77,7 @@ async function baixarArquivos() {
   // remove files that are no longer part of the app
   const keep = new Set(man.files.map(f => path.join(SITE, f.to || f.path)));
   const walk = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]) : [];
-  walk(SITE).filter(f => !keep.has(f)).forEach(f => fs.unlinkSync(f));
+  walk(SITE).filter(f => !keep.has(f) && !f.startsWith(BANDA + path.sep)).forEach(f => fs.unlinkSync(f));   // banda/: baixarBanda
   // the program itself (this file) also gets the new version: new things for the show (the conductor's commands)
   // arrive with "Atualizar", without downloading the .zip again
   try {
@@ -87,7 +88,42 @@ async function baixarArquivos() {
       console.log('\n  o programa do modo local também foi atualizado (se ele estiver aberto, feche e abra de novo).');
     }
   } catch { /* the old program keeps working */ }
-  console.log(`\nPronto. Versão ${man.version}. Agora pode usar sem internet.`);
+  console.log(banda ? `\n  app na versão ${man.version}.` : `\nPronto. Versão ${man.version}. Agora pode usar sem internet.`);
+}
+
+// the band's own files (PDFs, study audio, the editable score) live in the app's online storage, and dados.json only has
+// their addresses: they come to this computer too, and dados.json points to the copies, so the show opens with no internet
+const BANDA = path.join(SITE, 'banda');
+const ARQ = /^https?:\/\/[^/]+\/v0\/b\/[^/]+\/o\/([^?#]+)/;   // a download address of the online storage
+const fora = d => { const n = new Set(); const achar = v => { if (typeof v === 'string') { if (ARQ.test(v)) n.add(v); } else if (v && typeof v === 'object') Object.values(v).forEach(achar); }; achar(d); return n; };
+const copia = u => {   // the name of an address's copy on this computer
+  let ext = path.extname(decodeURIComponent(ARQ.exec(u)[1])).toLowerCase();
+  if (!/^\.[a-z0-9]{1,8}$/.test(ext)) ext = '.bin';
+  return crypto.createHash('sha1').update(u).digest('hex').slice(0, 20) + ext;
+};
+const troca = (v, novo) => typeof v === 'string' ? (novo.get(v) || v) : Array.isArray(v) ? v.map(x => troca(x, novo)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, troca(x, novo)])) : v;
+async function baixarBanda() {
+  const d = JSON.parse(fs.readFileSync(DATA, 'utf8'));
+  const urls = [...fora(d)], novo = new Map();
+  console.log(`Baixando as partituras e os áudios da banda (${urls.length} arquivos)…`);
+  fs.mkdirSync(BANDA, { recursive: true });
+  let got = 0, bytes = 0, falhas = 0;
+  for (const [i, u] of urls.entries()) {
+    const nome = copia(u), dest = path.join(BANDA, nome);
+    try {
+      if (!fs.existsSync(dest)) { const b = await get(u, true); fs.writeFileSync(dest + '.parte', b); fs.renameSync(dest + '.parte', dest); got++; bytes += b.length; }
+      novo.set(u, '/banda/' + nome);
+    } catch { falhas++; }
+    process.stdout.write(`\r  ${i + 1}/${urls.length} arquivos · baixados ${got} (${Math.round(bytes / 1e6)} MB)   `);
+  }
+  // dados.json now points to the copies on this computer (written whole, then swapped, so a cut never leaves it broken)
+  const d2 = troca(d, novo);
+  fs.writeFileSync(DATA + '.novo', JSON.stringify(d2)); fs.renameSync(DATA + '.novo', DATA);
+  // copies no song uses any more go away
+  const usados = new Set(); const achar = v => { if (typeof v === 'string') { if (v.startsWith('/banda/')) usados.add(v.slice(7)); } else if (v && typeof v === 'object') Object.values(v).forEach(achar); }; achar(d2);
+  fs.readdirSync(BANDA).filter(f => !usados.has(f)).forEach(f => fs.unlinkSync(path.join(BANDA, f)));
+  if (falhas) { console.log(`\n  ${falhas} arquivo(s) da banda não baixaram. Sem internet eles não abrem: confira a internet e abra o Atualizar de novo.`); process.exitCode = 1; }
+  else console.log('\nPronto. As partituras e os áudios da banda também estão neste computador. Agora pode usar sem internet.');
 }
 
 /* ---------------- servidor local (no internet needed) ---------------- */
@@ -113,15 +149,22 @@ function ips() {
   return Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
 }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.pdf': 'application/pdf',
-  '.mp4': 'video/mp4', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
+  '.mp4': 'video/mp4', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
+  '.mp3': 'audio/mpeg', '.flac': 'audio/flac', '.ogg': 'audio/ogg', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
+  '.musicxml': 'application/vnd.recordare.musicxml+xml', '.xml': 'application/xml', '.mxl': 'application/vnd.recordare.musicxml' };
 
 function serve() {
   if (!fs.existsSync(path.join(SITE, 'index.html')) || !fs.existsSync(DATA)) {
     console.log('\nAinda não há uma cópia do app neste computador. Com internet, abra primeiro "Atualizar salvetheapp".\n');
     process.exit(1);
   }
-  const db = JSON.parse(fs.readFileSync(DATA, 'utf8'));
-  delete db.regente;   // the conductor's last bar is only for the show that is happening
+  let db = JSON.parse(fs.readFileSync(DATA, 'utf8'));
+  delete db.regente;
+  // dados.json swapped without "Atualizar": the files this computer already has are used; only the others are missing
+  const tem = new Map([...fora(db)].filter(u => fs.existsSync(path.join(BANDA, copia(u)))).map(u => [u, '/banda/' + copia(u)]));
+  if (tem.size) db = troca(db, tem);
+  const faltam = fora(db).size;
+  if (faltam) console.log(`\n  Atenção: ${faltam} partitura(s) ou áudio(s) da banda ainda não estão neste computador e não abrem sem internet.\n  Com internet, abra o "Atualizar salvetheapp" uma vez (depois de trocar o dados.json).`);   // the conductor's last bar is only for the show that is happening
   const clients = new Set();
   let saveT = null;
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => {

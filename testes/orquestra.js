@@ -408,7 +408,8 @@ const abrir = async (p, id) => { await p.evaluate(id => { const s = document.que
   confere('…e o número do compasso no Ouvir', (await p.textContent('#pBar')) === '45');
   await foto(p, 'ipad-6-segue-regente');
   await manda({ song: 'sinfonia', bar: 46, by: 'u', nome: 'Eu', t: Date.now() + 1 }); await p.waitForTimeout(200);
-  confere('o que o próprio aparelho mandou não volta para ele', /compasso 45/.test(await aviso()));
+  // a mesma conta noutro aparelho (o dono rege do iPad e lê no celular) também segue: só o que ESTE aparelho mandou não volta
+  confere('a mesma conta em outro aparelho também segue o regente', /compasso 46/.test(await aviso()), await aviso());
   await p.click('#dockMais'); await p.waitForTimeout(400); await p.click('#regBtn'); await p.waitForSelector('#rgSeguir');
   confere('músico sem a Grade não vê "Reger"', !(await p.$('#rgReger')) && await p.$eval('#rgSeguir', e => e.checked));
   confere('o painel diz o último compasso mandado', /Sinfonia de teste, compasso 46/.test(await p.textContent('#rgState')), await p.textContent('#rgState'));

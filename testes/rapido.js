@@ -285,6 +285,19 @@ const confere = (nome, cond, extra = '') => { if (cond) { ok++; console.log('  o
   console.log('Edição manual');
   confere('barra de ferramentas à vista antes de tocar numa nota', ed.antes.visivel && ed.antes.apagada, JSON.stringify(ed.antes));
   confere('tocar numa nota liga a barra e marca a nota', ed.depois.ligada && ed.depois.marcada === 1 && /D5/.test(ed.depois.info), JSON.stringify(ed.depois));
+  // quem só toca vê a partitura editável, mas sem ferramentas nem "Salvar" (o banco recusaria e o aviso falaria de internet)
+  const so = await p.evaluate(async () => {
+    window.__t.S.canWrite = false;
+    const P = new Partitura(Partitura.blank({ titulo: 't', instrumentos: ['trompete', 'base'], compassos: 4 })); P.setTokens(0, 1, 'C5:1 D5:1 E5:2');
+    await Editor.open({ id: 't', title: 'Teste', partitura: { xml: URL.createObjectURL(new Blob([P.toString()])), versao: 1 } });
+    for (let i = 0; i < 200 && !document.querySelector('.ed-page svg'); i++) await new Promise(r => setTimeout(r, 50));
+    document.querySelectorAll('.ed-page g.note')[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const vis = s => { const e = document.querySelector(s); return !!e && !e.hidden && e.offsetHeight > 0; };
+    const out = { tools: vis('.ed-tools'), save: vis('.ed-save'), undo: vis('.ed-undo'), marcada: document.querySelectorAll('.ed-sel').length, info: document.querySelector('.ed-info').textContent, svg: !!document.querySelector('.ed-page svg') };
+    document.querySelector('.ed-close').click(); window.__t.S.canWrite = true;
+    return out;
+  });
+  confere('quem só toca vê a partitura sem ferramentas nem Salvar', so.svg && !so.tools && !so.save && !so.undo && !so.marcada && /só vê/.test(so.info), JSON.stringify(so));
   // anotações à mão: as páginas da parte aberta vão como imagem (com os números de compasso), e também foto/PDF
   const tinta = await p.evaluate(async () => {
     const { S } = window.__t, out = {};
