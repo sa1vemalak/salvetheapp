@@ -28,7 +28,7 @@ const dec = v => Array.isArray(v) ? v.map(dec)
   : v && typeof v === 'object' ? (Object.keys(v).length === 1 && Array.isArray(v.__a) ? dec(v.__a) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dec(x)]))) : v;
 
 /* ---------------- where the open band and show live ---------------- */
-const CTX = { user: null, band: null, bandName: '', show: null, showName: '', role: null, order: [], estante: '', lider: false };
+const CTX = { user: null, band: null, bandName: '', show: null, showName: '', role: null, order: [], estante: '', lider: false, ensaio: false };
 const LS = 'salve:last';
 const remember = () => { try { localStorage.setItem(LS, JSON.stringify({ band: CTX.band, show: CTX.show })); } catch {} };
 const recall = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch { return null; } };
@@ -290,7 +290,7 @@ async function open(band, show, listed) {
   if (!listed || listed.role !== CTX.role || listed.name !== CTX.bandName) noteBand(band, CTX.bandName, CTX.role).catch(() => {});
   const shows = await listShows(band);
   const sh = shows.find(s => s.id === show) || shows[0];
-  CTX.show = sh ? sh.id : null; CTX.showName = sh ? sh.name : ''; CTX.order = sh ? (sh.order || []) : [];
+  CTX.show = sh ? sh.id : null; CTX.showName = sh ? sh.name : ''; CTX.order = sh ? (sh.order || []) : []; CTX.ensaio = !!sh && sh.ensaio === true;
   remember();
   marcarAcesso();
   // the owner may change this person's role or part (or take them out) while the app is open: tell the page, which reopens
@@ -306,7 +306,7 @@ async function open(band, show, listed) {
   // keep the song list in step with the show (songs added, removed or reordered)
   if (CTX.show) onSnapshot(doc(fs, 'bands', band, 'shows', CTX.show), s => {
     if (!s.exists()) return;
-    const d = s.data(); CTX.order = d.order || []; CTX.showName = d.name || '';
+    const d = s.data(); CTX.order = d.order || []; CTX.showName = d.name || ''; CTX.ensaio = d.ensaio === true;   // the owner's Ensaio for the whole band
     showListeners.forEach(f => f()); window.dispatchEvent(new CustomEvent('salve:show', { detail: { ...CTX } }));
   });
 }
@@ -488,6 +488,7 @@ window.SALVE = {
   ctx: () => ({ ...CTX }),
   token: () => auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null),
   listShows, createShow: name => createShow(CTX.band, name), saveShow, deleteShow, library,
+  setEnsaioBanda: on => saveShow(CTX.show, { ensaio: !!on }),
   makeInvite, members, setRole, setEstante, setLider, removeMember, myBands,
   signupState, novosCadastros, novidades, novidadeVista, comunicados, listCodes, newCode, setCodeActive, setSignupOpen, upload: uploadFile, teamState, team, sugerir,
   switchTo: (band, show) => { CTX.band = band; CTX.show = show; remember(); location.reload(); },

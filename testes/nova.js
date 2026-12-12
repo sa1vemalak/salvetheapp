@@ -157,6 +157,8 @@ const casa = p => p.evaluate(() => document.body.classList.contains('at-home') &
     confere('"Ok" tira o aviso e o sino conta 2', await p.$$eval('.folha #avisosList .aviso', x => x.length) === 2 && (await p.textContent('#sinoN')) === '2');
     await p.click('.folha #ensaioBtn'); await p.waitForTimeout(1300);
     confere('Ensaio guarda os avisos e mostra só o número', await p.$$eval('.folha #avisosList .aviso', x => x.length) === 0 && await p.$eval('#ensaioBadge', e => !e.hidden && e.textContent === '2'));
+    confere('com o Ensaio ligado, a lua no lugar do sino, com os 2 guardados', await p.$eval('#sinoBtn', e => e.classList.contains('ens') && /Ensaio ligado, 2 avisos guardados/.test(e.getAttribute('aria-label'))) && (await p.textContent('#sinoN')) === '2');
+    confere('e o ⋯ da partitura mostra o Ensaio ligado', await p.$eval('#ensaioTool', e => e.getAttribute('aria-pressed') === 'true'));
     await p.click('.folha #ensaioBtn'); await p.waitForTimeout(1300);
     confere('desligar o Ensaio traz os avisos de volta', await p.$$eval('.folha #avisosList .aviso', x => x.length) === 2);
     await p.click('.folha .fx:not(.vazio)'); await p.waitForTimeout(200);
