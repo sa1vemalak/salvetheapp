@@ -1776,8 +1776,8 @@ addEventListener('salve:papel', e => {
   // someone typing (a note, a message) finishes first (at most 30 s); with the Ensaio on or the music playing it waits for the end
   const t0 = Date.now(), espera = () => window.__ensaio?.() || window.__playerTocando?.() || [...document.querySelectorAll('audio')].some(a => !a.paused);
   const abrir = () => ((document.activeElement?.matches?.('input[type=text], input:not([type]), textarea') && Date.now() - t0 < 30e3) || espera()) ? setTimeout(abrir, 2000) : location.reload();
-  if (espera()) toast(d.fora ? 'Você não faz mais parte desta banda. O app abre de novo quando o ensaio acabar (Ensaio desligado).'
-    : 'O dono mudou o seu lugar na banda. O app abre de novo quando o ensaio acabar (Ensaio desligado).');
+  if (espera()) toast(d.fora ? 'Você não faz mais parte desta banda. O app abre de novo quando o Ensaio for desligado e a música parar.'
+    : 'O dono mudou o seu lugar na banda. O app abre de novo quando o Ensaio for desligado e a música parar.');
   setTimeout(abrir, 2500);
 });
 
@@ -6527,8 +6527,8 @@ const Nova = (() => {
   // o Ensaio também no ⋯ da partitura: liga sem sair da música
   const ensT = el('button', 'iconbtn'); ensT.id = 'ensaioTool'; ensT.type = 'button';
   ensT.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span class="lbl">Ensaio</span>';
-  const pintaEnsT = () => { ensT.setAttribute('aria-pressed', String(Avisos.ensaio())); ensT.disabled = !!(window.SALVE && SALVE.ctx && SALVE.ctx().ensaio); };
-  ensT.onclick = () => { Avisos.alterna(); setTimeout(() => { pintaEnsT(); toast(Avisos.ensaio() ? 'Ensaio ligado: os avisos ficam guardados até desligar.' : 'Ensaio desligado: os avisos estão no sino da aba Show.'); }, 50); };
+  const pintaEnsT = () => { const b = !!(window.SALVE && SALVE.ctx && SALVE.ctx().ensaio); ensT.setAttribute('aria-pressed', String(Avisos.ensaio())); ensT.disabled = b; ensT.title = b ? 'Ligado pelo dono para a banda toda' : ''; };
+  ensT.onclick = () => { const antes = Avisos.ensaio(); Avisos.alterna(); setTimeout(() => { if (Avisos.ensaio() === antes) return; pintaEnsT(); toast(Avisos.ensaio() ? 'Ensaio ligado: os avisos ficam guardados até desligar.' : 'Ensaio desligado: os avisos estão no sino da aba Show.'); }, 50); };
   addEventListener('salve:ensaio', pintaEnsT); pintaEnsT();
   $('#sideR .side-head').after(grupo('Tocar', ['#playerBtn', '#annotTile', '#logicBtn', '#regBtn', ensT]),
     grupo('Mudar a partitura', ['#editScoreBtn', '#editCaioBtn', '#caioBtn']), gVer);
@@ -6606,7 +6606,7 @@ const Nova = (() => {
   new MutationObserver(contaAvisos).observe($('#avisosList'), { childList: true }); addEventListener('salve:ensaio', contaAvisos); contaAvisos();
   $('#sinoBtn').onclick = () => {
     const w = el('div', 'favisos');
-    if (!$('#avisosList .aviso')) w.append(el('p', 'flede', Avisos.ensaio() ? 'O Ensaio está ligado: os avisos ficam guardados. Toque em Ensaio para ver.' : 'Nenhum aviso agora. Quando o Malak, o Mestrinho ou o Caio terminarem alguma coisa, aparece aqui.'));
+    if (!$('#avisosList .aviso')) w.append(el('p', 'flede', Avisos.ensaio() ? (window.SALVE && SALVE.ctx && SALVE.ctx().ensaio ? 'O dono ligou o Ensaio para a banda toda: os avisos ficam guardados até ele desligar.' : 'O Ensaio está ligado: os avisos ficam guardados. Toque em Ensaio para ver.') : 'Nenhum aviso agora. Quando o Malak, o Mestrinho ou o Caio terminarem alguma coisa, aparece aqui.'));
     w.append($('#avisos'));
     Folha.abre('Avisos', w, { onClose: () => guardados.append($('#avisos')) });
   };
