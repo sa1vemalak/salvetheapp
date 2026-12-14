@@ -81,11 +81,16 @@ const SONGS = [{ id: 'ceu-azul', title: 'Céu Azul', order: 1, parts: [] }, { id
 
   await p.goto(url + '?musica=zz.s.paris'); await p.waitForFunction(() => window.__t);
   await monta(); await p.waitForTimeout(200); e = await estado();
-  confere('banda de que a pessoa não é: avisa, não troca e esquece o pedido', e.troca === null && !e.pend && /não está/.test(e.toast), JSON.stringify(e));
+  confere('banda de que a pessoa não é: avisa, não troca e esquece o pedido', e.troca === null && !e.pend && /não está na banda/.test(e.toast), JSON.stringify(e));
 
   await p.goto(url + '?musica=b.s.nao-tem'); await p.waitForFunction(() => window.__t);
   await monta(); await p.waitForTimeout(200); e = await estado();
   confere('música que não está no show: avisa e fica na tela inicial', e.home && !e.pend && /não está neste show/.test(e.toast), JSON.stringify(e));
+
+  await p.goto(url + '?musica=b.s.paris'); await p.waitForFunction(() => window.__t);
+  await p.evaluate(() => { window.__t.S.regendo = true; }); await monta(); await p.waitForTimeout(200); e = await estado();
+  confere('regendo (ou tocando, ou Ensaio): o link não troca a música de ninguém, só avisa', e.song !== 'paris' && !e.pend && /não atrapalhar/.test(e.toast), JSON.stringify(e));
+  await p.evaluate(() => { window.__t.S.regendo = false; });
 
   // 3) copiar o link: no ⋯ da música (aba Show) e no ⋯ da partitura
   await p.goto(url); await p.waitForFunction(() => window.__t); await monta(); await p.waitForTimeout(200);

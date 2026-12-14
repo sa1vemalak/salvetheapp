@@ -1739,7 +1739,7 @@ body.nova:has(.regpill.reg) .panehead { bottom: 162px; }
 /* keep the app up to date: when a newer version is published, reload (only when not playing) */
 window.APP_VERSION = '20261127125611';
 (() => {
-  // also used by "puxar para atualizar" (aba Show, Banda, Você): true when a newer version is published
+  // também usado pelo "puxar para atualizar" (abas Show, Banda e Você): true quando há versão nova publicada
   window.__versaoNova = () => fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
     .then(v => !!(v && v.v && v.v !== window.APP_VERSION && window.APP_VERSION !== 'dev'), () => false);
   const check = () => fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(v => {
@@ -6496,6 +6496,9 @@ const EquipeIcone = {
    e depois cai na música (o pedido fica guardado 15 minutos neste aparelho). ---------- */
 const LinkMusica = (() => {
   const K = 'salve:musica';
+  // tocando, regendo, seguindo a DAW ou com o Ensaio ligado: o link não troca a música de ninguém no meio
+  const ocupado = () => !!(window.__playerTocando?.() || window.__playing?.() || window.__ensaio?.() || S.regendo || S.logic?.active
+    || [...document.querySelectorAll('audio')].some(a => !a.paused));
   const guarda = v => { try { if (v) sessionStorage.setItem(K, JSON.stringify(v)); else sessionStorage.removeItem(K); } catch {} };
   const pendente = () => { try { const v = JSON.parse(sessionStorage.getItem(K) || 'null'); return v && v.q && Date.now() - v.t < 15 * 60e3 ? v : null; } catch { return null; } };
   // lê o link logo ao abrir e tira o ?musica= do endereço (recarregar não abre a música de novo por cima do que a pessoa está vendo)
@@ -6510,14 +6513,16 @@ const LinkMusica = (() => {
     const [band, show, ...resto] = String(v.q).split('.'), song = resto.join('.');
     if (!band || !song) { guarda(null); return; }
     if (band !== c.band || (show && show !== c.show)) {
-      if (v.trocou) { guarda(null); toast('Esse show não existe mais. Abri o show de agora.'); return; }   // uma troca só: nada de ficar recarregando
+      if (v.trocou) { guarda(null); toast('Esse show não existe mais. Abri o show atual.'); return; }   // uma troca só: nada de ficar recarregando
       indo = true;
       const bandas = band === c.band ? [{ id: band }] : await SALVE.myBands().catch(() => []);
-      if (!bandas.some(b => b.id === band)) { guarda(null); indo = false; toast('Essa música é de uma banda em que você não está. Peça um convite a quem mandou o link.'); return; }
+      if (!bandas.some(b => b.id === band)) { guarda(null); indo = false; toast('Você não está na banda dessa música. Peça um convite a quem mandou o link.'); return; }
+      if (ocupado()) { guarda(null); indo = false; toast('A música do link não abriu para não atrapalhar quem está tocando. Abra o link de novo depois.'); return; }
       guarda({ ...v, trocou: true }); SALVE.switchTo(band, show || null); return;
     }
     if (!S.songs.length) return;   // a lista ainda vai chegar
     guarda(null);
+    if (ocupado()) { toast('A música do link não abriu para não atrapalhar quem está tocando. Abra o link de novo depois.'); return; }
     const s = S.songs.find(x => x.id === song);
     if (!s) { toast('Essa música não está neste show.'); return; }
     if (Folha.aberta()) Folha.fecha();
@@ -6558,7 +6563,7 @@ const Puxar = (() => {
     indo = true; ind.classList.add('girando'); mostra(LIM, 'Atualizando…');
     const t0 = Date.now();
     const nova = await Promise.race([window.__versaoNova ? window.__versaoNova() : false, new Promise(r => setTimeout(() => r(false), 4000))]);
-    const ocupado = window.__playerTocando?.() || window.__ensaio?.() || [...document.querySelectorAll('audio')].some(a => !a.paused);
+    const ocupado = window.__playerTocando?.() || window.__playing?.() || window.__ensaio?.() || S.regendo || S.logic?.active || [...document.querySelectorAll('audio')].some(a => !a.paused);
     if (nova && !ocupado) { mostra(LIM, 'Versão nova, abrindo…'); setTimeout(() => location.reload(), 300); return; }
     const aba = document.querySelector('#tabbar [aria-current="page"]')?.dataset.aba || 'show';
     try { if (aba === 'banda') Band.render(); else if (aba === 'voce') Nova.voce(); else Home.render(); } catch {}
