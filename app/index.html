@@ -1,4 +1,18 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#060607;color:#f3f3f4}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body class="nova">
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#060607;color:#f3f3f4}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<!-- prévia do link (Open Graph): o que aparece no WhatsApp, no Instagram e no iMessage quando alguém manda o link do app,
+     um convite ou o link de uma música -->
+<meta name="description" content="A partitura de cada músico, no compasso da banda: o player, as anotações do ensaio e o regente, tudo num lugar só.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="salvetheapp">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="salvetheapp">
+<meta property="og:description" content="A partitura de cada músico, no compasso da banda. Toque no link para abrir.">
+<meta property="og:image" content="https://salvetheapp.com.br/og.png?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="salvetheapp: a partitura de cada músico, no compasso da banda">
+<meta name="twitter:card" content="summary_large_image">
+</head><body class="nova">
 <title>salvetheapp</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png?v=2">
@@ -1507,6 +1521,18 @@ body.nova:has(.regpill.reg) .panehead { bottom: 162px; }
 .modal[aria-label="Regente"] .rgpedal { font-size: 13px; margin: 4px 2px 0; }
 .modal[aria-label="Regente"] .rgmodo:not(:has(input[value="batida"]:checked)) .rgmidi { display: none; }
 .modal[aria-label="Regente"] > * { flex-shrink: 0; }
+/* puxar para atualizar (abas Show, Banda e Você): uma pílula que desce do alto; nunca na partitura */
+.home { overscroll-behavior-y: contain; }   /* o navegador não recarrega a página sozinho: quem atualiza é o puxar */
+.puxar { position: fixed; z-index: 40; left: 50%; top: calc(env(safe-area-inset-top, 0px) - 44px); display: flex; align-items: center; gap: 8px;
+  padding: 8px 14px; border-radius: 999px; background: var(--raise); color: var(--fg); border: 1px solid var(--line2); box-shadow: var(--shadow);
+  font-size: 13px; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-50%, var(--puxa, 0px)); }
+.puxar.on { opacity: 1; }
+.puxar svg { width: 16px; height: 16px; flex: none; transition: transform .2s cubic-bezier(.23,1,.32,1); }
+.puxar.pronto svg { transform: rotate(180deg); }
+.puxar.girando svg { animation: puxaGira .8s linear infinite; }
+@keyframes puxaGira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .puxar.girando svg { animation: none; } .puxar svg { transition: none; } }
+
 </style>
 
 <div class="app">
@@ -1713,6 +1739,9 @@ body.nova:has(.regpill.reg) .panehead { bottom: 162px; }
 /* keep the app up to date: when a newer version is published, reload (only when not playing) */
 window.APP_VERSION = '20261127125611';
 (() => {
+  // also used by "puxar para atualizar" (aba Show, Banda, Você): true when a newer version is published
+  window.__versaoNova = () => fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+    .then(v => !!(v && v.v && v.v !== window.APP_VERSION && window.APP_VERSION !== 'dev'), () => false);
   const check = () => fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.v || v.v === window.APP_VERSION || window.APP_VERSION === 'dev') return;
     const busy = [...document.querySelectorAll('audio')].some(a => !a.paused) || window.__playing?.() || window.__playerTocando?.() || window.__ensaio?.();
@@ -2300,6 +2329,7 @@ function showSong() {
   S.undo = [];
   subscribeAnn(S.songId);
   layoutPanes();
+  if (typeof Home !== 'undefined') Home.titulo();
   if (!song) { $('#stage').replaceChildren(emptyState()); return; }
   panes.slice(0, S.split ? 2 : 1).forEach(p => loadPart(p));
 }
@@ -2325,6 +2355,7 @@ function setSongs(list) {
   const now = currentSong();
   const partsChanged = !before || !now || JSON.stringify(before.parts) !== JSON.stringify(now.parts) || before.id !== now.id;
   if (partsChanged) showSong();
+  if (typeof LinkMusica !== 'undefined') LinkMusica.tenta();
   // every song says which desk each part is (not only the ones the owner opened), so a section leader can write on
   // their part of any song; only a song whose list changed is written again
   if (S.canWrite && window.Partitura) S.songs.forEach(s => Estante.naipes(s));
@@ -4293,7 +4324,9 @@ const Home = (() => {
     hide();
   }
   function show() { Nova.mostraAba('show'); render(); home.hidden = false; document.body.classList.add('at-home'); home.scrollTop = 0; const f = list.querySelector('[aria-current="true"]') || list.querySelector('button'); f?.focus({ preventScroll: true }); }
-  function hide() { home.hidden = true; document.body.classList.remove('at-home'); }
+  function hide() { home.hidden = true; document.body.classList.remove('at-home'); titulo(); }
+  // o nome da aba do navegador (e do app aberto no computador) diz a música aberta; na tela inicial, o show
+  function titulo() { const s = currentSong(); if (!home.hidden) names(); else document.title = (s ? s.title + ' · ' : '') + 'salvetheapp'; }
   function setRole(admin, open) {
     const r = $('#homeRole'); r.replaceChildren();
     const c = window.SALVE ? SALVE.ctx() : null;
@@ -4310,7 +4343,7 @@ const Home = (() => {
   }
   $('#homeBtn').onclick = show;
   document.body.classList.add('at-home');
-  return { render, show, hide, setRole, bpmOf, isOpen: () => !home.hidden, refresh: () => { if (!home.hidden) render(); } };
+  return { render, show, hide, open, titulo, setRole, bpmOf, isOpen: () => !home.hidden, refresh: () => { if (!home.hidden) render(); } };
 })();
 
 /* ---------- tema claro ou escuro (botão no canto de baixo; o app lembra neste aparelho) ---------- */
@@ -6458,6 +6491,84 @@ const EquipeIcone = {
 };
 /* ---------- folhas que sobem de baixo (interface nova): os ⋯ de cada coisa, convidar, montar show... Uma de cada vez;
    fecha no ✕, tocando fora ou no Esc. Só se mexe quando você toca. ---------- */
+/* ---------- link direto para uma música (deep link): ⋯ da música › "Copiar link desta música". Quem é da banda e abre o
+   link cai direto nela, no show certo (troca de banda ou de show sozinho, uma vez só). Quem não está logado entra primeiro
+   e depois cai na música (o pedido fica guardado 15 minutos neste aparelho). ---------- */
+const LinkMusica = (() => {
+  const K = 'salve:musica';
+  const guarda = v => { try { if (v) sessionStorage.setItem(K, JSON.stringify(v)); else sessionStorage.removeItem(K); } catch {} };
+  const pendente = () => { try { const v = JSON.parse(sessionStorage.getItem(K) || 'null'); return v && v.q && Date.now() - v.t < 15 * 60e3 ? v : null; } catch { return null; } };
+  // lê o link logo ao abrir e tira o ?musica= do endereço (recarregar não abre a música de novo por cima do que a pessoa está vendo)
+  try {
+    const u = new URL(location.href), q = u.searchParams.get('musica');
+    if (q) { guarda({ q, t: Date.now() }); u.searchParams.delete('musica'); history.replaceState(null, '', u); }
+  } catch {}
+  let indo = false;
+  async function tenta() {
+    const v = pendente(); if (!v || indo || !window.SALVE || !SALVE.ctx) return;
+    const c = SALVE.ctx(); if (!c.band || !c.user) return;
+    const [band, show, ...resto] = String(v.q).split('.'), song = resto.join('.');
+    if (!band || !song) { guarda(null); return; }
+    if (band !== c.band || (show && show !== c.show)) {
+      if (v.trocou) { guarda(null); toast('Esse show não existe mais. Abri o show de agora.'); return; }   // uma troca só: nada de ficar recarregando
+      indo = true;
+      const bandas = band === c.band ? [{ id: band }] : await SALVE.myBands().catch(() => []);
+      if (!bandas.some(b => b.id === band)) { guarda(null); indo = false; toast('Essa música é de uma banda em que você não está. Peça um convite a quem mandou o link.'); return; }
+      guarda({ ...v, trocou: true }); SALVE.switchTo(band, show || null); return;
+    }
+    if (!S.songs.length) return;   // a lista ainda vai chegar
+    guarda(null);
+    const s = S.songs.find(x => x.id === song);
+    if (!s) { toast('Essa música não está neste show.'); return; }
+    if (Folha.aberta()) Folha.fecha();
+    Home.open(s.id);
+  }
+  async function copia(s) {
+    const c = SALVE.ctx(), link = `${location.origin}/?musica=${encodeURIComponent(c.band)}.${encodeURIComponent(c.show)}.${encodeURIComponent(s.id)}`;
+    const texto = `${s.title}${c.showName ? ` (${c.showName})` : ''} no salvetheapp:\n${link}`;
+    try { await navigator.clipboard.writeText(texto); toast('Link copiado. Quem é da banda abre direto nesta música.'); }
+    catch { prompt('Copie e mande:', texto); }
+  }
+  return { tenta, copia, pendente };
+})();
+
+/* ---------- puxar para atualizar (pull to refresh) nas abas Show, Banda e Você: puxe a tela para baixo e solte. Se tem
+   versão nova do app, abre a nova; se não, lê de novo a lista. Nunca na partitura (lá a página não pode se mexer). ---------- */
+const Puxar = (() => {
+  const home = $('#home'), LIM = 64;
+  const ind = el('div', 'puxar'); ind.setAttribute('aria-hidden', 'true');
+  ind.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span></span>';
+  document.body.append(ind);
+  const txt = ind.querySelector('span');
+  let y0 = null, d = 0, indo = false;
+  const mostra = (px, t) => { ind.style.setProperty('--puxa', px + 'px'); ind.classList.toggle('on', px > 4); if (t) txt.textContent = t; };
+  const pode = () => !indo && !home.hidden && home.scrollTop <= 0 && !Folha.aberta() && !document.querySelector('.modal:not([hidden]), .gate')
+    && !document.activeElement?.matches?.('input, textarea, select');
+  home.addEventListener('touchstart', e => { y0 = e.touches.length === 1 && pode() ? e.touches[0].clientY : null; d = 0; }, { passive: true });
+  home.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    d = (e.touches[0].clientY - y0) * .5;
+    if (d <= 0 || home.scrollTop > 0) { d = 0; mostra(0); return; }
+    d = Math.min(d, 96); mostra(d, d >= LIM ? 'Solte para atualizar' : 'Puxe para atualizar');
+    ind.classList.toggle('pronto', d >= LIM);
+  }, { passive: true });
+  const solta = () => { if (y0 == null) return; y0 = null; if (d >= LIM) atualiza(); else mostra(0); d = 0; };
+  home.addEventListener('touchend', solta); home.addEventListener('touchcancel', () => { y0 = null; d = 0; mostra(0); });
+  async function atualiza() {
+    indo = true; ind.classList.add('girando'); mostra(LIM, 'Atualizando…');
+    const t0 = Date.now();
+    const nova = await Promise.race([window.__versaoNova ? window.__versaoNova() : false, new Promise(r => setTimeout(() => r(false), 4000))]);
+    const ocupado = window.__playerTocando?.() || window.__ensaio?.() || [...document.querySelectorAll('audio')].some(a => !a.paused);
+    if (nova && !ocupado) { mostra(LIM, 'Versão nova, abrindo…'); setTimeout(() => location.reload(), 300); return; }
+    const aba = document.querySelector('#tabbar [aria-current="page"]')?.dataset.aba || 'show';
+    try { if (aba === 'banda') Band.render(); else if (aba === 'voce') Nova.voce(); else Home.render(); } catch {}
+    await new Promise(r => setTimeout(r, Math.max(0, 600 - (Date.now() - t0))));
+    mostra(LIM, nova ? 'Versão nova: abre quando a música parar' : 'Tudo em dia');
+    setTimeout(() => { ind.classList.remove('girando', 'pronto'); mostra(0); indo = false; }, 900);
+  }
+  return { atualiza };
+})();
+
 const Folha = (() => {
   let atual = null;
   const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>';
@@ -6518,7 +6629,7 @@ const Nova = (() => {
     lixo: sv('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'), nome: sv('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
     baixa: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'), sino: sv('<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/>'),
     banda: sv('<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/>'), ok: sv('<path d="M5 12l5 5 9-10"/>'),
-    ordem: sv('<path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/>'), sair: sv('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'),
+    ordem: sv('<path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/>'), link: sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'), sair: sv('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'),
   };
   const guardados = $('#guardados');
   /* 1) as ferramentas da música ficam na folha do ⋯, em três grupos e numa lista só */
@@ -6530,6 +6641,13 @@ const Nova = (() => {
   const pintaEnsT = () => { const b = !!(window.SALVE && SALVE.ctx && SALVE.ctx().ensaio); ensT.setAttribute('aria-pressed', String(Avisos.ensaio())); ensT.disabled = b; ensT.title = b ? 'Ligado pelo dono para a banda toda' : ''; };
   ensT.onclick = () => { const antes = Avisos.ensaio(); Avisos.alterna(); setTimeout(() => { if (Avisos.ensaio() === antes) return; pintaEnsT(); toast(Avisos.ensaio() ? 'Ensaio ligado: os avisos ficam guardados até desligar.' : 'Ensaio desligado: os avisos estão no sino da aba Show.'); }, 50); };
   addEventListener('salve:ensaio', pintaEnsT); pintaEnsT();
+  // "Copiar link desta música" também no ⋯ da partitura (quem está na música manda para a banda sem voltar ao show)
+  const linkT = el('button', 'iconbtn'); linkT.id = 'linkTool'; linkT.type = 'button';
+  linkT.innerHTML = IC.link + '<span class="lbl">Copiar link desta música</span>';
+  linkT.onclick = () => { const s = currentSong(); $('#sideRClose').click(); if (s) LinkMusica.copia(s); };
+  const pintaLinkT = () => { const c = window.SALVE && SALVE.ctx ? SALVE.ctx() : {}; linkT.hidden = !(c.band && c.show); };
+  addEventListener('salve:show', pintaLinkT); $('#sideRBtn').addEventListener('click', pintaLinkT); pintaLinkT();
+  gVer.append(linkT);
   $('#sideR .side-head').after(grupo('Tocar', ['#playerBtn', '#annotTile', '#logicBtn', '#regBtn', ensT]),
     grupo('Mudar a partitura', ['#editScoreBtn', '#editCaioBtn', '#caioBtn']), gVer);
   // "Sugerir melhoria" também aqui: é na música que a pessoa acha o problema
@@ -6633,6 +6751,7 @@ const Nova = (() => {
       visivel('#logicBtn') && { t: 'Seguir a DAW', ic: IC.daw, fn: () => abreEFaz(s, '#logicBtn') },
       { t: 'Notas do ensaio', ic: IC.notas, fn: () => abreEFaz(s, '#notesBtn') },
       { t: 'Versões antigas', ic: IC.hist, fn: () => abreEFaz(s, '#versBtn') },
+      c && c.band && c.show && { t: 'Copiar link desta música', ic: IC.link, fn: () => LinkMusica.copia(s) },
       visivel('#regenBtn') && { t: 'Refazer o áudio de estudo', ic: IC.refaz, fn: () => abreEFaz(s, '#regenBtn') },
       editor && S.assets && { t: 'Mandar mais partes', ic: IC.mais, fn: () => { if (s.id !== S.songId) vai(s); openAdd(); const t = document.querySelector('#newTitle'); if (t) t.value = s.title; } },
       editor && c && c.show && i > 0 && { t: 'Subir no show', ic: IC.sobe, fn: () => { const o = order.slice(); [o[i - 1], o[i]] = [o[i], o[i - 1]]; mexe(o); } },
