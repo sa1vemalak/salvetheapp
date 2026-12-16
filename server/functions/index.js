@@ -566,6 +566,9 @@ exports.juri = onDocumentCreated({ document: 'sugestoes/{id}', region: 'southame
     if (m && m.exists) { banda = s.banda; verba = await gasto.livre(db, banda); }
   }
   if (verba && !verba.ok) return espera('A banda já usou a verba de robôs do mês: o júri avalia na rotina diária.');
+  // nobody's R$ 20 pays for it (no band, or a band with no limit): a cap for the whole app per day
+  if ((!verba || verba.semLimite) && !(await juri.vagaSemVerba(db, new Date().toISOString().slice(0, 10))))
+    return espera('Muitas sugestões no app hoje: o júri avalia na rotina diária.');
   const imagem = await fotoDaSugestao(s.foto);
   const r = await juri.avaliar(s, { imagem, reaisDoUso: gasto.reaisDoUso,
     turn: o => bus.turn(db, { ...o, quem: { banda: banda || '', uid: s.uid, sugestao: event.params.id } }) });
