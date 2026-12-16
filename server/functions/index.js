@@ -557,7 +557,9 @@ exports.juri = onDocumentCreated({ document: 'sugestoes/{id}', region: 'southame
   const espera = motivo => ref.update({ juri: { estado: 'espera', motivo, em: Date.now() } });
   // more than POR_DIA from one person in 24 h: kept, and the daily routine judges them
   const minhas = await db.collection('sugestoes').where('uid', '==', s.uid).get().catch(() => null);
-  const hoje = minhas ? minhas.docs.filter(d => (d.data().criadoEm || 0) > Date.now() - 864e5).length : 0;
+  // the time the server saved each one (criadoEm comes from the app, so a sender could write 0 and never count)
+  const quando = d => (d.createTime && d.createTime.toMillis) ? d.createTime.toMillis() : (d.data().criadoEm || 0);
+  const hoje = minhas ? minhas.docs.filter(d => quando(d) > Date.now() - 864e5).length : 0;
   if (hoje > juri.POR_DIA) return espera(`Mais de ${juri.POR_DIA} sugestões desta pessoa hoje: o júri avalia na rotina diária.`);
   // the cost goes to the sender's band, only if they really are in it; a band over its R$ 20 waits for the routine
   let banda = null, verba = null;

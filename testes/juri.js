@@ -44,9 +44,10 @@ const voto = (tipo, nota, vale, resumo = 'Resumo') => ({ content: [{ type: 'tool
   const vagas = []; for (let i = 0; i < 5; i++) vagas.push(await juri.vagaSemVerba(fakeDb, '2026-12-16', 3));
   confere('limite do dia sem verba: 3 vão ao júri na hora, as outras esperam', vagas.join() === 'true,true,true,false,false', vagas.join());
   confere('o dia seguinte começa do zero', await juri.vagaSemVerba(fakeDb, '2026-12-17', 3));
-  confere('a conta fica em sistema/uso/{dia}/juri-sem-verba (só o servidor)', banco['sistema/uso/2026-12-16/juri-sem-verba'].n === 5);
+  confere('a conta fica em sistema/uso-juri/{dia}/sem-verba (só o servidor, fora da conta do Caio no painel)', banco['sistema/uso-juri/2026-12-16/sem-verba'].n === 5);
   confere('o limite do app inteiro é 40 por dia', juri.SEM_VERBA_POR_DIA === 40);
   const idx = require('fs').readFileSync(require('path').join(__dirname, '../server/functions/index.js'), 'utf8');
+  confere('as 10 por pessoa contam pela hora do servidor, não pelo criadoEm que o app manda', /d\.createTime\.toMillis\(\)/.test(idx) && /quando\(d\) > Date\.now\(\) - 864e5/.test(idx));
   confere('o júri na hora usa o limite quando ninguém paga a verba', /\(!verba \|\| verba\.semLimite\) && !\(await juri\.vagaSemVerba\(/.test(idx));
 
   console.log(`\n${ok} ok, ${falhas.length} falharam`);

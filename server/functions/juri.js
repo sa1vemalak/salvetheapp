@@ -19,10 +19,10 @@ const POR_DIA = 10;   // sugestões avaliadas na hora por pessoa por dia (as out
 // alguém criando contas de e-mail sem parar faria o Claude ser chamado sem fim (limite de pedidos, "rate limiting").
 const SEM_VERBA_POR_DIA = 40;
 
-/* one more evaluation paid by the app owner today? Counted in sistema/uso/{dia}/juri-sem-verba (server only, no rule
+/* one more evaluation paid by the app owner today? Counted in sistema/uso-juri/{dia}/sem-verba (like uso-robo, uso-mestrinho) (server only, no rule
    lets the app read or write sistema). true while under the cap; false = wait for the routine. */
 async function vagaSemVerba(db, dia, limite = SEM_VERBA_POR_DIA) {
-  const ref = db.collection('sistema').doc('uso').collection(dia).doc('juri-sem-verba');
+  const ref = db.collection('sistema').doc('uso-juri').collection(dia).doc('sem-verba');
   const n = await db.runTransaction(async t => { const d = await t.get(ref); const n = (d.exists ? Number((d.data() || {}).n) || 0 : 0) + 1; t.set(ref, { n }, { merge: true }); return n; });
   return n <= limite;
 }
