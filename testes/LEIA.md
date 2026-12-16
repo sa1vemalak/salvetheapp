@@ -57,7 +57,7 @@
   o aviso que aparece ao abrir o app (uma vez, nada com o Ensaio ligado) e "Avisos no celular" no ⋯ da aba Banda. `FOTOS=pasta` salva os prints.
 - `node testes/painel.js` (depois de `cd server/functions && npm ci`): a função `painel` só responde ao admin (401/403 para os outros)
   e junta cadastros, frequência, custo por banda e sugestões; as ações mexem só no "visto", no limite e em quem entra na Equipe do Salve (equipe/{uid}).
-- `node testes/juri.js`: o júri das sugestões (três avaliadores, a maioria decide, bug confirmado vai para a correção
+- `node testes/juri.js`: o júri das sugestões (três avaliadores, a maioria decide, limite de 40 por dia no app inteiro para o que nenhuma banda paga, bug confirmado vai para a correção
   automática, o texto de quem mandou é tratado como dado).
 - `node testes/cadastros.js`: cada conta nova e cada entrada em banda viram um registro em `cadastros/{uid}` (nome, e-mail,
   banda, papel, link de convite de quem ou código de acesso) que só o dono do app lê.

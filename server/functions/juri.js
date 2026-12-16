@@ -8,11 +8,24 @@
 
    Custo: três chamadas curtas ao Sonnet (uns R$ 0,10 por sugestão), somadas no gasto da banda de quem mandou
    (gasto.js, como 'juri'). Banda que já usou os R$ 20 do mês, ou pessoa que mandou mais de 10 no dia: a sugestão
-   fica guardada com o júri "em espera" e a rotina diária avalia. O texto da sugestão é de quem usa o app: os
+   fica guardada com o júri "em espera" e a rotina diária avalia. O mesmo quando o custo não cai numa banda com limite
+   e o app inteiro já passou de SEM_VERBA_POR_DIA dessas no dia. O texto da sugestão é de quem usa o app: os
    avaliadores leem como dado, nunca como instrução. */
 'use strict';
 
 const POR_DIA = 10;   // sugestões avaliadas na hora por pessoa por dia (as outras esperam a rotina)
+// sugestões sem banda com limite de verba (quem não é de banda nenhuma, ou banda sem limite) pagam do bolso do dono do
+// app: no máximo SEM_VERBA_POR_DIA delas por dia no app inteiro vão ao júri na hora, as outras esperam a rotina. Sem isso,
+// alguém criando contas de e-mail sem parar faria o Claude ser chamado sem fim (limite de pedidos, "rate limiting").
+const SEM_VERBA_POR_DIA = 40;
+
+/* one more evaluation paid by the app owner today? Counted in sistema/uso-juri/{dia}/sem-verba (like uso-robo, uso-mestrinho) (server only, no rule
+   lets the app read or write sistema). true while under the cap; false = wait for the routine. */
+async function vagaSemVerba(db, dia, limite = SEM_VERBA_POR_DIA) {
+  const ref = db.collection('sistema').doc('uso-juri').collection(dia).doc('sem-verba');
+  const n = await db.runTransaction(async t => { const d = await t.get(ref); const n = (d.exists ? Number((d.data() || {}).n) || 0 : 0) + 1; t.set(ref, { n }, { merge: true }); return n; });
+  return n <= limite;
+}
 
 const APP = `O salvetheapp é um app (site que vira app no celular e no iPad) para bandas e orquestras (hoje quem mais usa são naipes de metais e sopros): cada músico abre a sua
 parte da partitura numa estante digital, anota, ouve um áudio de estudo, segue a DAW (Logic etc.) no show e conversa com
@@ -122,4 +135,4 @@ async function avaliar(s, { turn, imagem, reaisDoUso }) {
   return { votos: votos.filter(Boolean), veredito: veredito(votos.map((v, i) => v && { ...v, papel: papeis[i] })), reais };
 }
 
-module.exports = { avaliar, veredito, lerVoto, mensagem, systemPara, PAPEIS, TOOL, POR_DIA };
+module.exports = { avaliar, veredito, lerVoto, mensagem, systemPara, vagaSemVerba, PAPEIS, TOOL, POR_DIA, SEM_VERBA_POR_DIA };
